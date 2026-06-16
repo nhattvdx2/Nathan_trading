@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -21,9 +21,9 @@ TIMEFRAMES = {
 }
 
 SPOT_SYMBOLS = {
-    "XAU": ["XAUUSD=X", "GC=F"],
-    "XAUUSD": ["XAUUSD=X", "GC=F"],
-    "GOLD": ["XAUUSD=X", "GC=F"],
+    "XAU": ["GC=F"],
+    "XAUUSD": ["GC=F"],
+    "GOLD": ["GC=F"],
     "NAS": ["^NDX", "NQ=F"],
     "NAS100": ["^NDX", "NQ=F"],
     "NASDAQ100": ["^NDX", "NQ=F"],
@@ -32,6 +32,15 @@ SPOT_SYMBOLS = {
     "SP500": ["^GSPC", "ES=F"],
     "S&P500": ["^GSPC", "ES=F"],
     "US500": ["^GSPC", "ES=F"],
+}
+
+INTRADAY_LIMIT_DAYS = {
+    "M1": 7,
+    "M2": 60,
+    "M5": 60,
+    "M15": 60,
+    "M30": 60,
+    "H1": 730,
 }
 
 FUTURES_SYMBOLS = {
@@ -63,6 +72,23 @@ def parse_date(value: str) -> datetime:
 def resolve_symbols(symbol: str, use_futures: bool) -> list[str]:
     aliases = FUTURES_SYMBOLS if use_futures else SPOT_SYMBOLS
     return aliases.get(symbol.upper(), [symbol])
+
+
+def validate_timeframe_range(timeframe_name: str, start: datetime) -> None:
+    limit_days = INTRADAY_LIMIT_DAYS.get(timeframe_name)
+    if limit_days is None:
+        return
+
+    cutoff = datetime.now() - timedelta(days=limit_days)
+    if start < cutoff:
+        raise SystemExit(
+            f"Yahoo Finance only provides {timeframe_name} data for about the last "
+            f"{limit_days} days. Your start date is {start.date()}, but it must be "
+            f"on or after {cutoff.date()} for this timeframe.\n\n"
+            f"For older history, use --timeframe D1, for example:\n"
+            f"python3 market_history_export.py --symbols XAU NAS100 SP500 "
+            f"--timeframe D1 --start {start.date()} --end YYYY-MM-DD"
+        )
 
 
 def normalize_history(df: pd.DataFrame, requested_symbol: str, yahoo_symbol: str) -> pd.DataFrame:
@@ -177,6 +203,8 @@ def main() -> None:
 
     if args.end <= args.start:
         raise SystemExit("--end must be later than --start")
+
+    validate_timeframe_range(args.timeframe, args.start)
 
     export_history(
         symbols=args.symbols,
