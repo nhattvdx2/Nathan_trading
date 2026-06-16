@@ -2,45 +2,77 @@ from __future__ import annotations
 
 import argparse
 import csv
+import os
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 import requests
 
 
-BASE_URL = "https://api.bybit.com"
+OANDA_URLS = {
+    "practice": "https://api-fxpractice.oanda.com",
+    "live": "https://api-fxtrade.oanda.com",
+}
 
 TIMEFRAMES = {
-    "M1": "1",
-    "M3": "3",
-    "M5": "5",
-    "M15": "15",
-    "M30": "30",
-    "H1": "60",
-    "H2": "120",
-    "H4": "240",
-    "H6": "360",
-    "H12": "720",
+    "M1": "M1",
+    "M2": "M2",
+    "M4": "M4",
+    "M5": "M5",
+    "M10": "M10",
+    "M15": "M15",
+    "M30": "M30",
+    "H1": "H1",
+    "H2": "H2",
+    "H3": "H3",
+    "H4": "H4",
+    "H6": "H6",
+    "H8": "H8",
+    "H12": "H12",
     "D1": "D",
     "W1": "W",
     "MN1": "M",
 }
 
-DEFAULT_CATEGORIES = ["spot", "linear"]
-DEFAULT_KEYWORDS = ["XAUT", "PAXG", "GOLD", "XAU"]
+TIMEFRAME_DELTAS = {
+    "M1": timedelta(minutes=1),
+    "M2": timedelta(minutes=2),
+    "M4": timedelta(minutes=4),
+    "M5": timedelta(minutes=5),
+    "M10": timedelta(minutes=10),
+    "M15": timedelta(minutes=15),
+    "M30": timedelta(minutes=30),
+    "H1": timedelta(hours=1),
+    "H2": timedelta(hours=2),
+    "H3": timedelta(hours=3),
+    "H4": timedelta(hours=4),
+    "H6": timedelta(hours=6),
+    "H8": timedelta(hours=8),
+    "H12": timedelta(hours=12),
+    "D1": timedelta(days=1),
+    "W1": timedelta(weeks=1),
+    "MN1": timedelta(days=31),
+}
+
+INSTRUMENT_ALIASES = {
+    "XAU": "XAU_USD",
+    "XAUUSD": "XAU_USD",
+    "XAUUSD.S": "XAU_USD",
+    "XAU_USD": "XAU_USD",
+    "GOLD": "XAU_USD",
+}
 
 CSV_COLUMNS = [
     "time",
-    "category",
-    "symbol",
+    "instrument",
     "open",
     "high",
     "low",
     "close",
     "volume",
-    "turnover",
+    "complete",
 ]
 
 
@@ -55,138 +87,88 @@ def parse_date(value: str) -> datetime:
     )
 
 
-def to_ms(value: datetime) -> int:
-    return int(value.timestamp() * 1000)
+def resolve_instrument(value: str) -> str:
+    normalized = value.upper().replace("/", "_").replace("-", "_")
+    return INSTRUMENT_ALIASES.get(normalized, normalized)
 
 
-def bybit_get(path: str, params: dict[str, Any]) -> dict[str, Any]:
-    response = requests.get(f"{BASE_URL}{path}", params=params, timeout=30)
+def format_oanda_time(value: datetime) -> str:
+    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def oanda_get(
+    base_url: str,
+    token: str,
+    path: str,
+    params: dict[str, Any],
+) -> dict[str, Any]:
+    response = requests.get(
+        f"{base_url}{path}",
+        headers={"Authorization": f"Bearer {token}"},
+        params=params,
+        timeout=30,
+    )
+    if response.status_code == 401:
+        raise RuntimeError("OANDA rejected the API token. Check OANDA_API_TOKEN.")
+    if response.status_code == 404:
+        raise RuntimeError("OANDA instrument not found. Check the instrument name.")
     response.raise_for_status()
-    payload = response.json()
-    if payload.get("retCode") != 0:
-        raise RuntimeError(f"Bybit API error {payload.get('retCode')}: {payload.get('retMsg')}")
-    return payload["result"]
+    return response.json()
 
 
-def instrument_matches(item: dict[str, Any], keywords: list[str]) -> bool:
-    text = " ".join(
-        str(item.get(field, ""))
-        for field in ("symbol", "baseCoin", "quoteCoin", "displayName", "contractType")
-    ).upper()
-    return any(keyword.upper() in text for keyword in keywords)
+def candle_to_row(instrument: str, candle: dict[str, Any]) -> dict[str, str]:
+    mid = candle["mid"]
+    return {
+        "time": candle["time"],
+        "instrument": instrument,
+        "open": mid["o"],
+        "high": mid["h"],
+        "low": mid["l"],
+        "close": mid["c"],
+        "volume": str(candle.get("volume", "")),
+        "complete": str(candle.get("complete", "")),
+    }
 
 
-def fetch_instruments(category: str, keywords: list[str]) -> list[dict[str, str]]:
-    instruments: list[dict[str, str]] = []
-    cursor = ""
-
-    while True:
-        params: dict[str, Any] = {"category": category, "limit": 1000}
-        if cursor:
-            params["cursor"] = cursor
-
-        result = bybit_get("/v5/market/instruments-info", params)
-        for item in result.get("list", []):
-            if item.get("status") != "Trading":
-                continue
-            if not instrument_matches(item, keywords):
-                continue
-            instruments.append(
-                {
-                    "category": category,
-                    "symbol": item["symbol"],
-                    "baseCoin": item.get("baseCoin", ""),
-                    "quoteCoin": item.get("quoteCoin", ""),
-                }
-            )
-
-        cursor = result.get("nextPageCursor") or ""
-        if not cursor:
-            break
-
-    return instruments
-
-
-def discover_gold_instruments(categories: list[str], keywords: list[str]) -> list[dict[str, str]]:
-    found: list[dict[str, str]] = []
-    seen = set()
-
-    for category in categories:
-        for item in fetch_instruments(category, keywords):
-            key = (item["category"], item["symbol"])
-            if key in seen:
-                continue
-            seen.add(key)
-            found.append(item)
-
-    return sorted(found, key=lambda item: (item["category"], item["symbol"]))
-
-
-def normalize_user_symbols(symbols: list[str], categories: list[str]) -> list[dict[str, str]]:
-    instruments = []
-    for symbol in symbols:
-        clean_symbol = symbol.upper().replace("/", "").replace("-", "")
-        for category in categories:
-            instruments.append(
-                {
-                    "category": category,
-                    "symbol": clean_symbol,
-                    "baseCoin": "",
-                    "quoteCoin": "",
-                }
-            )
-    return instruments
-
-
-def fetch_klines(
-    category: str,
-    symbol: str,
-    interval: str,
-    start_ms: int,
-    end_ms: int,
+def fetch_oanda_candles(
+    base_url: str,
+    token: str,
+    instrument: str,
+    timeframe_name: str,
+    start: datetime,
+    end: datetime,
     sleep_seconds: float,
 ) -> list[dict[str, str]]:
-    rows_by_time: dict[int, dict[str, str]] = {}
-    page_end = end_ms
+    rows_by_time: dict[str, dict[str, str]] = {}
+    cursor = start
+    step = TIMEFRAME_DELTAS[timeframe_name]
+    granularity = TIMEFRAMES[timeframe_name]
 
-    while page_end > start_ms:
-        result = bybit_get(
-            "/v5/market/kline",
+    while cursor < end:
+        payload = oanda_get(
+            base_url,
+            token,
+            f"/v3/instruments/{instrument}/candles",
             {
-                "category": category,
-                "symbol": symbol,
-                "interval": interval,
-                "start": start_ms,
-                "end": page_end,
-                "limit": 1000,
+                "from": format_oanda_time(cursor),
+                "to": format_oanda_time(end),
+                "granularity": granularity,
+                "price": "M",
+                "count": 5000,
             },
         )
-        klines = result.get("list", [])
-        if not klines:
+        candles = payload.get("candles", [])
+        if not candles:
             break
 
-        oldest_time = page_end
-        for item in klines:
-            open_time = int(item[0])
-            if open_time < start_ms or open_time > end_ms:
-                continue
-            oldest_time = min(oldest_time, open_time)
-            rows_by_time[open_time] = {
-                "time": datetime.fromtimestamp(open_time / 1000, tz=timezone.utc).isoformat(),
-                "category": category,
-                "symbol": symbol,
-                "open": item[1],
-                "high": item[2],
-                "low": item[3],
-                "close": item[4],
-                "volume": item[5],
-                "turnover": item[6],
-            }
+        for candle in candles:
+            rows_by_time[candle["time"]] = candle_to_row(instrument, candle)
 
-        next_page_end = oldest_time - 1
-        if next_page_end >= page_end:
+        last_time = datetime.fromisoformat(candles[-1]["time"].replace("Z", "+00:00"))
+        next_cursor = last_time + step
+        if next_cursor <= cursor:
             break
-        page_end = next_page_end
+        cursor = next_cursor
 
         if sleep_seconds > 0:
             time.sleep(sleep_seconds)
@@ -203,62 +185,47 @@ def export_csv(rows: list[dict[str, str]], output_path: Path) -> None:
 
 
 def export_history(
-    instruments: list[dict[str, str]],
+    instruments: list[str],
     timeframe_name: str,
     start: datetime,
     end: datetime,
     output_dir: Path,
+    environment: str,
+    token: str,
     sleep_seconds: float,
 ) -> None:
-    start_ms = to_ms(start)
-    end_ms = to_ms(end)
-    interval = TIMEFRAMES[timeframe_name]
+    base_url = OANDA_URLS[environment]
 
-    if not instruments:
-        raise SystemExit(
-            "No Bybit gold instruments found. Try passing symbols directly, for example: "
-            "--symbols XAUTUSDT PAXGUSDT"
+    for requested in instruments:
+        instrument = resolve_instrument(requested)
+        rows = fetch_oanda_candles(
+            base_url=base_url,
+            token=token,
+            instrument=instrument,
+            timeframe_name=timeframe_name,
+            start=start,
+            end=end,
+            sleep_seconds=sleep_seconds,
         )
-
-    for instrument in instruments:
-        category = instrument["category"]
-        symbol = instrument["symbol"]
-        try:
-            rows = fetch_klines(category, symbol, interval, start_ms, end_ms, sleep_seconds)
-        except (requests.RequestException, RuntimeError) as exc:
-            print(f"Skipped {category}:{symbol} because Bybit returned an error: {exc}")
-            continue
-
         if not rows:
-            print(f"Skipped {category}:{symbol} because Bybit returned no candles.")
+            print(f"Skipped {requested} -> {instrument} because OANDA returned no candles.")
             continue
 
-        output_path = output_dir / f"bybit_{category}_{symbol}_{timeframe_name}_{start.date()}_{end.date()}.csv"
+        safe_instrument = instrument.replace("/", "_")
+        output_path = output_dir / f"oanda_{safe_instrument}_{timeframe_name}_{start.date()}_{end.date()}.csv"
         export_csv(rows, output_path)
-        print(f"Saved {len(rows):,} candles: {category}:{symbol} -> {output_path}")
+        print(f"Saved {len(rows):,} candles: {requested} -> {instrument} -> {output_path}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Export gold-related Bybit candle history to CSV."
+        description="Export TradFi spot XAU/USD candle history from OANDA to CSV."
     )
     parser.add_argument(
         "--symbols",
         nargs="+",
-        help="Specific Bybit symbols. If omitted, the script discovers symbols by keywords.",
-    )
-    parser.add_argument(
-        "--categories",
-        nargs="+",
-        default=DEFAULT_CATEGORIES,
-        choices=["spot", "linear", "inverse"],
-        help="Bybit market categories to query.",
-    )
-    parser.add_argument(
-        "--keywords",
-        nargs="+",
-        default=DEFAULT_KEYWORDS,
-        help="Keywords used to discover gold-related instruments.",
+        default=["XAUUSD.s"],
+        help="Symbols or aliases. XAUUSD.s, XAUUSD, XAU, GOLD all map to OANDA XAU_USD.",
     )
     parser.add_argument(
         "--timeframe",
@@ -270,30 +237,40 @@ def main() -> None:
     parser.add_argument("--end", required=True, type=parse_date, help="UTC end date.")
     parser.add_argument("--output-dir", default="data", type=Path, help="Folder for CSV files.")
     parser.add_argument(
+        "--environment",
+        choices=sorted(OANDA_URLS),
+        default=os.getenv("OANDA_ENVIRONMENT", "practice"),
+        help="OANDA environment.",
+    )
+    parser.add_argument(
+        "--token",
+        default=os.getenv("OANDA_API_TOKEN"),
+        help="OANDA API token. You can also set OANDA_API_TOKEN.",
+    )
+    parser.add_argument(
         "--sleep",
         type=float,
         default=0.1,
-        help="Seconds to sleep between paginated Bybit requests.",
+        help="Seconds to sleep between paginated OANDA requests.",
     )
     args = parser.parse_args()
 
     if args.end <= args.start:
         raise SystemExit("--end must be later than --start")
-
-    if args.symbols:
-        instruments = normalize_user_symbols(args.symbols, args.categories)
-    else:
-        instruments = discover_gold_instruments(args.categories, args.keywords)
-        print("Discovered instruments:")
-        for item in instruments:
-            print(f"- {item['category']}:{item['symbol']}")
+    if not args.token:
+        raise SystemExit(
+            "Missing OANDA API token. Set OANDA_API_TOKEN or pass --token.\n"
+            "Example: export OANDA_API_TOKEN='your_token_here'"
+        )
 
     export_history(
-        instruments=instruments,
+        instruments=args.symbols,
         timeframe_name=args.timeframe,
         start=args.start,
         end=args.end,
         output_dir=args.output_dir,
+        environment=args.environment,
+        token=args.token,
         sleep_seconds=args.sleep,
     )
 

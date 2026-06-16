@@ -1,8 +1,8 @@
 # Get Data Trading
 
-Export candle history for gold-related trading pairs on Bybit to CSV.
+Export TradFi spot XAU/USD candle history to CSV.
 
-This version uses Bybit public market data APIs, so it runs on Linux, macOS, or Windows and does not require MT5.
+Important: `XAUUSD.s` is usually a broker-specific MT5 symbol suffix. Public APIs normally do not expose that exact suffix. This source maps `XAUUSD.s`, `XAUUSD`, `XAU`, and `GOLD` to OANDA's spot CFD instrument `XAU_USD`, not a futures contract and not a Bybit tokenized gold pair.
 
 ## Install
 
@@ -12,19 +12,22 @@ source venv/bin/activate
 python3 -m pip install -r requirements.txt
 ```
 
-## Discover Gold Pairs And Export
+## Configure OANDA
 
-By default, the script searches Bybit `spot` and `linear` instruments with these keywords:
+Create an OANDA API token, then set it on the VPS:
 
-- `XAUT`
-- `PAXG`
-- `GOLD`
-- `XAU`
+```bash
+export OANDA_API_TOKEN="your_oanda_token_here"
+export OANDA_ENVIRONMENT="practice"
+```
 
-Run:
+Use `practice` for demo accounts and `live` for live accounts.
+
+## Export XAUUSD.s
 
 ```bash
 python3 market_history_export.py \
+  --symbols XAUUSD.s \
   --timeframe H1 \
   --start 2024-01-01 \
   --end 2024-12-31
@@ -32,29 +35,28 @@ python3 market_history_export.py \
 
 Output CSV files are saved to `data/`.
 
-## Export Specific Symbols
+## Supported Aliases
 
-If you know the exact Bybit symbols:
+These inputs all map to OANDA `XAU_USD`:
 
-```bash
-python3 market_history_export.py \
-  --symbols XAUTUSDT PAXGUSDT \
-  --categories spot linear \
-  --timeframe H1 \
-  --start 2024-01-01 \
-  --end 2024-12-31
-```
+- `XAUUSD.s`
+- `XAUUSD`
+- `XAU`
+- `GOLD`
+- `XAU_USD`
 
 ## Timeframes
 
 Supported values:
 
-- `M1`, `M3`, `M5`, `M15`, `M30`
-- `H1`, `H2`, `H4`, `H6`, `H12`
+- `M1`, `M2`, `M4`, `M5`, `M10`, `M15`, `M30`
+- `H1`, `H2`, `H3`, `H4`, `H6`, `H8`, `H12`
 - `D1`, `W1`, `MN1`
 
-## Notes
+## CSV Columns
 
-- Bybit returns crypto/tokenized gold instruments, not MT5 broker CFD symbols like `XAUUSD`.
-- Public API access does not require an API key for this script.
-- CSV columns: `time`, `category`, `symbol`, `open`, `high`, `low`, `close`, `volume`, `turnover`.
+`time`, `instrument`, `open`, `high`, `low`, `close`, `volume`, `complete`.
+
+## Exact Broker Data
+
+If you need the exact chart for a broker symbol named `XAUUSD.s`, you must use that broker's own API or MT5 terminal data. OANDA `XAU_USD` is a TradFi spot CFD replacement source, but it will not be byte-for-byte identical to another broker's `XAUUSD.s` chart.
