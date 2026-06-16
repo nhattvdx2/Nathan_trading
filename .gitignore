@@ -17,6 +17,8 @@ ENV/
 .env.*
 
 # Exported market data
+data/
+*.csv
 
 
 # OS/editor files

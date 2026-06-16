@@ -1,67 +1,60 @@
 # Get Data Trading
 
-Export candle history for Gold/XAU, Nasdaq 100, and S&P 500 to CSV on macOS, Linux, or Windows.
+Export candle history for gold-related trading pairs on Bybit to CSV.
 
-This version does not require MetaTrader 5. It uses Yahoo Finance through `yfinance`, so the data source is different from broker MT5 candles.
+This version uses Bybit public market data APIs, so it runs on Linux, macOS, or Windows and does not require MT5.
 
 ## Install
 
 ```bash
+python3 -m venv venv
+source venv/bin/activate
 python3 -m pip install -r requirements.txt
 ```
 
-On Windows, use:
+## Discover Gold Pairs And Export
 
-```powershell
-py -m pip install -r requirements.txt
-```
+By default, the script searches Bybit `spot` and `linear` instruments with these keywords:
 
-## Run
+- `XAUT`
+- `PAXG`
+- `GOLD`
+- `XAU`
 
-Spot/index tickers:
-
-```bash
-python3 market_history_export.py --symbols XAU NAS100 SP500 --timeframe D1 --start 2024-01-01 --end 2024-12-31
-```
-
-Futures tickers:
+Run:
 
 ```bash
-python3 market_history_export.py --symbols XAU NAS100 SP500 --futures --timeframe D1 --start 2024-01-01 --end 2024-12-31
+python3 market_history_export.py \
+  --timeframe H1 \
+  --start 2024-01-01 \
+  --end 2024-12-31
 ```
 
 Output CSV files are saved to `data/`.
 
-## Default symbol mapping
+## Export Specific Symbols
 
-Spot/index mode:
-
-- `XAU` -> `GC=F`
-- `NAS100` -> `^NDX`
-- `SP500` -> `^GSPC`
-
-Futures mode:
-
-- `XAU` -> `GC=F`
-- `NAS100` -> `NQ=F`
-- `SP500` -> `ES=F`
-
-You can also pass Yahoo Finance tickers directly:
+If you know the exact Bybit symbols:
 
 ```bash
-python3 market_history_export.py --symbols GC=F NQ=F ES=F --timeframe D1 --start 2020-01-01 --end 2024-12-31
+python3 market_history_export.py \
+  --symbols XAUTUSDT PAXGUSDT \
+  --categories spot linear \
+  --timeframe H1 \
+  --start 2024-01-01 \
+  --end 2024-12-31
 ```
 
 ## Timeframes
 
-Supported values: `M1`, `M2`, `M5`, `M15`, `M30`, `H1`, `D1`, `W1`, `MN1`.
+Supported values:
 
-Yahoo Finance limits how far back intraday data can be downloaded. If you need many years of minute/hour candles, use `D1` or a paid market data API.
+- `M1`, `M3`, `M5`, `M15`, `M30`
+- `H1`, `H2`, `H4`, `H6`, `H12`
+- `D1`, `W1`, `MN1`
 
-Typical Yahoo Finance intraday limits:
+## Notes
 
-- `M1`: about the last 7 days
-- `M2`, `M5`, `M15`, `M30`: about the last 60 days
-- `H1`: about the last 730 days
-
-For old ranges such as 2024 data, use `D1`.
+- Bybit returns crypto/tokenized gold instruments, not MT5 broker CFD symbols like `XAUUSD`.
+- Public API access does not require an API key for this script.
+- CSV columns: `time`, `category`, `symbol`, `open`, `high`, `low`, `close`, `volume`, `turnover`.
