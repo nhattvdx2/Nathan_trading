@@ -1,10 +1,24 @@
 # Get Data Trading
 
-Export TradFi spot XAU/USD candle history to CSV.
+Export chart candles for TradingView symbol `OANDA:XAUUSD` to CSV.
 
-Important: `XAUUSD.s` is usually a broker-specific MT5 symbol suffix. Public APIs normally do not expose that exact suffix. This source maps `XAUUSD.s`, `XAUUSD`, `XAU`, and `GOLD` to OANDA's spot CFD instrument `XAU_USD`, not a futures contract and not a Bybit tokenized gold pair.
+The link:
+
+```text
+https://vn.tradingview.com/chart/?symbol=OANDA%3AXAUUSD
+```
+
+maps to TradingView symbol:
+
+```text
+OANDA:XAUUSD
+```
+
+`XAUUSD.s` is accepted as a local alias and is mapped to `OANDA:XAUUSD`.
 
 ## Install
+
+No third-party Python package is required for the TradingView exporter.
 
 ```bash
 python3 -m venv venv
@@ -12,18 +26,17 @@ source venv/bin/activate
 python3 -m pip install -r requirements.txt
 ```
 
-## Configure OANDA
-
-Create an OANDA API token, then set it on the VPS:
+## Export XAUUSD From TradingView
 
 ```bash
-export OANDA_API_TOKEN="your_oanda_token_here"
-export OANDA_ENVIRONMENT="practice"
+python3 market_history_export.py \
+  --symbols OANDA:XAUUSD \
+  --timeframe H1 \
+  --start 2024-01-01 \
+  --end 2024-12-31
 ```
 
-Use `practice` for demo accounts and `live` for live accounts.
-
-## Export XAUUSD.s
+You can also use your familiar alias:
 
 ```bash
 python3 market_history_export.py \
@@ -35,28 +48,33 @@ python3 market_history_export.py \
 
 Output CSV files are saved to `data/`.
 
-## Supported Aliases
-
-These inputs all map to OANDA `XAU_USD`:
-
-- `XAUUSD.s`
-- `XAUUSD`
-- `XAU`
-- `GOLD`
-- `XAU_USD`
-
 ## Timeframes
 
 Supported values:
 
-- `M1`, `M2`, `M4`, `M5`, `M10`, `M15`, `M30`
-- `H1`, `H2`, `H3`, `H4`, `H6`, `H8`, `H12`
+- `M1`, `M3`, `M5`, `M15`, `M30`
+- `H1`, `H2`, `H4`
 - `D1`, `W1`, `MN1`
+
+## Bars Limit
+
+TradingView returns recent bars from the chart stream. The script estimates how many bars are needed from your start date and filters the requested date range afterward.
+
+If your date range is old and the output is empty, increase `--bars`:
+
+```bash
+python3 market_history_export.py \
+  --symbols OANDA:XAUUSD \
+  --timeframe H1 \
+  --start 2024-01-01 \
+  --end 2024-12-31 \
+  --bars 30000
+```
 
 ## CSV Columns
 
-`time`, `instrument`, `open`, `high`, `low`, `close`, `volume`, `complete`.
+`time`, `symbol`, `open`, `high`, `low`, `close`, `volume`, `source`.
 
-## Exact Broker Data
+## Note
 
-If you need the exact chart for a broker symbol named `XAUUSD.s`, you must use that broker's own API or MT5 terminal data. OANDA `XAU_USD` is a TradFi spot CFD replacement source, but it will not be byte-for-byte identical to another broker's `XAUUSD.s` chart.
+TradingView does not provide a public official REST API for historical candles. This script connects to the same chart data stream used by the TradingView web chart for public symbols. For critical production use, a broker/data-vendor API is usually safer.

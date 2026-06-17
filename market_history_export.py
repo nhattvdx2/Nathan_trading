@@ -1,79 +1,169 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
+import hashlib
+import json
 import os
-import time
+import random
+import socket
+import ssl
+import string
+import struct
+from json import JSONDecodeError
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-import requests
 
-
-OANDA_URLS = {
-    "practice": "https://api-fxpractice.oanda.com",
-    "live": "https://api-fxtrade.oanda.com",
-}
+TRADINGVIEW_HOST = "data.tradingview.com"
+TRADINGVIEW_PATH = "/socket.io/websocket"
 
 TIMEFRAMES = {
-    "M1": "M1",
-    "M2": "M2",
-    "M4": "M4",
-    "M5": "M5",
-    "M10": "M10",
-    "M15": "M15",
-    "M30": "M30",
-    "H1": "H1",
-    "H2": "H2",
-    "H3": "H3",
-    "H4": "H4",
-    "H6": "H6",
-    "H8": "H8",
-    "H12": "H12",
-    "D1": "D",
-    "W1": "W",
-    "MN1": "M",
+    "M1": ("1", timedelta(minutes=1)),
+    "M3": ("3", timedelta(minutes=3)),
+    "M5": ("5", timedelta(minutes=5)),
+    "M15": ("15", timedelta(minutes=15)),
+    "M30": ("30", timedelta(minutes=30)),
+    "H1": ("60", timedelta(hours=1)),
+    "H2": ("120", timedelta(hours=2)),
+    "H4": ("240", timedelta(hours=4)),
+    "D1": ("D", timedelta(days=1)),
+    "W1": ("W", timedelta(weeks=1)),
+    "MN1": ("M", timedelta(days=31)),
 }
 
-TIMEFRAME_DELTAS = {
-    "M1": timedelta(minutes=1),
-    "M2": timedelta(minutes=2),
-    "M4": timedelta(minutes=4),
-    "M5": timedelta(minutes=5),
-    "M10": timedelta(minutes=10),
-    "M15": timedelta(minutes=15),
-    "M30": timedelta(minutes=30),
-    "H1": timedelta(hours=1),
-    "H2": timedelta(hours=2),
-    "H3": timedelta(hours=3),
-    "H4": timedelta(hours=4),
-    "H6": timedelta(hours=6),
-    "H8": timedelta(hours=8),
-    "H12": timedelta(hours=12),
-    "D1": timedelta(days=1),
-    "W1": timedelta(weeks=1),
-    "MN1": timedelta(days=31),
-}
-
-INSTRUMENT_ALIASES = {
-    "XAU": "XAU_USD",
-    "XAUUSD": "XAU_USD",
-    "XAUUSD.S": "XAU_USD",
-    "XAU_USD": "XAU_USD",
-    "GOLD": "XAU_USD",
+SYMBOL_ALIASES = {
+    "XAU": "OANDA:XAUUSD",
+    "XAUUSD": "OANDA:XAUUSD",
+    "XAUUSD.S": "OANDA:XAUUSD",
+    "OANDA:XAUUSD": "OANDA:XAUUSD",
+    "GOLD": "OANDA:XAUUSD",
 }
 
 CSV_COLUMNS = [
     "time",
-    "instrument",
+    "symbol",
     "open",
     "high",
     "low",
     "close",
     "volume",
-    "complete",
+    "source",
 ]
+
+
+class TradingViewSocket:
+    def __init__(self, timeout: int = 30) -> None:
+        self.timeout = timeout
+        self.sock: ssl.SSLSocket | None = None
+
+    def __enter__(self) -> "TradingViewSocket":
+        raw_sock = socket.create_connection((TRADINGVIEW_HOST, 443), timeout=self.timeout)
+        context = ssl.create_default_context()
+        self.sock = context.wrap_socket(raw_sock, server_hostname=TRADINGVIEW_HOST)
+        self.sock.settimeout(self.timeout)
+        self._handshake()
+        return self
+
+    def __exit__(self, *_args: object) -> None:
+        if self.sock:
+            self.sock.close()
+
+    def _handshake(self) -> None:
+        key = base64.b64encode(os.urandom(16)).decode("ascii")
+        request = (
+            f"GET {TRADINGVIEW_PATH} HTTP/1.1\r\n"
+            f"Host: {TRADINGVIEW_HOST}\r\n"
+            "Upgrade: websocket\r\n"
+            "Connection: Upgrade\r\n"
+            f"Sec-WebSocket-Key: {key}\r\n"
+            "Sec-WebSocket-Version: 13\r\n"
+            "Origin: https://www.tradingview.com\r\n"
+            "User-Agent: Mozilla/5.0\r\n"
+            "\r\n"
+        )
+        self._send_raw(request.encode("ascii"))
+        response = self._recv_until(b"\r\n\r\n")
+        if b" 101 " not in response.split(b"\r\n", 1)[0]:
+            raise RuntimeError(f"TradingView websocket handshake failed: {response[:200]!r}")
+
+        accept_source = (key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode("ascii")
+        expected_accept = base64.b64encode(hashlib.sha1(accept_source).digest())
+        if expected_accept not in response:
+            raise RuntimeError("TradingView websocket handshake returned an invalid accept key")
+
+    def _send_raw(self, data: bytes) -> None:
+        if not self.sock:
+            raise RuntimeError("Socket is not connected")
+        self.sock.sendall(data)
+
+    def _recv_exact(self, length: int) -> bytes:
+        if not self.sock:
+            raise RuntimeError("Socket is not connected")
+        chunks = []
+        remaining = length
+        while remaining > 0:
+            chunk = self.sock.recv(remaining)
+            if not chunk:
+                raise RuntimeError("TradingView websocket closed unexpectedly")
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        return b"".join(chunks)
+
+    def _recv_until(self, marker: bytes) -> bytes:
+        if not self.sock:
+            raise RuntimeError("Socket is not connected")
+        data = b""
+        while marker not in data:
+            chunk = self.sock.recv(4096)
+            if not chunk:
+                raise RuntimeError("TradingView websocket closed during handshake")
+            data += chunk
+        return data
+
+    def send_text(self, text: str) -> None:
+        payload = text.encode("utf-8")
+        header = bytearray([0x81])
+        mask_bit = 0x80
+        length = len(payload)
+        if length < 126:
+            header.append(mask_bit | length)
+        elif length < 65536:
+            header.append(mask_bit | 126)
+            header.extend(struct.pack("!H", length))
+        else:
+            header.append(mask_bit | 127)
+            header.extend(struct.pack("!Q", length))
+
+        mask = os.urandom(4)
+        masked_payload = bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
+        self._send_raw(bytes(header) + mask + masked_payload)
+
+    def recv_text(self) -> str:
+        while True:
+            first, second = self._recv_exact(2)
+            opcode = first & 0x0F
+            masked = bool(second & 0x80)
+            length = second & 0x7F
+
+            if length == 126:
+                length = struct.unpack("!H", self._recv_exact(2))[0]
+            elif length == 127:
+                length = struct.unpack("!Q", self._recv_exact(8))[0]
+
+            mask = self._recv_exact(4) if masked else b""
+            payload = self._recv_exact(length)
+            if masked:
+                payload = bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
+
+            if opcode == 0x1:
+                return payload.decode("utf-8", errors="replace")
+            if opcode == 0x8:
+                raise RuntimeError("TradingView websocket closed")
+            if opcode == 0x9:
+                self.send_text(payload.decode("utf-8", errors="replace"))
 
 
 def parse_date(value: str) -> datetime:
@@ -87,91 +177,124 @@ def parse_date(value: str) -> datetime:
     )
 
 
-def resolve_instrument(value: str) -> str:
-    normalized = value.upper().replace("/", "_").replace("-", "_")
-    return INSTRUMENT_ALIASES.get(normalized, normalized)
+def resolve_symbol(value: str) -> str:
+    normalized = value.upper().replace("/", "").replace("-", "")
+    return SYMBOL_ALIASES.get(normalized, value.upper())
 
 
-def format_oanda_time(value: datetime) -> str:
-    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+def random_session(prefix: str) -> str:
+    suffix = "".join(random.choice(string.ascii_lowercase) for _ in range(12))
+    return f"{prefix}_{suffix}"
 
 
-def oanda_get(
-    base_url: str,
-    token: str,
-    path: str,
-    params: dict[str, Any],
-) -> dict[str, Any]:
-    response = requests.get(
-        f"{base_url}{path}",
-        headers={"Authorization": f"Bearer {token}"},
-        params=params,
-        timeout=30,
-    )
-    if response.status_code == 401:
-        raise RuntimeError("OANDA rejected the API token. Check OANDA_API_TOKEN.")
-    if response.status_code == 404:
-        raise RuntimeError("OANDA instrument not found. Check the instrument name.")
-    response.raise_for_status()
-    return response.json()
+def tv_packet(method: str, params: list[Any]) -> str:
+    payload = json.dumps({"m": method, "p": params}, separators=(",", ":"))
+    return f"~m~{len(payload)}~m~{payload}"
 
 
-def candle_to_row(instrument: str, candle: dict[str, Any]) -> dict[str, str]:
-    mid = candle["mid"]
+def parse_tv_packets(text: str) -> list[dict[str, Any]]:
+    packets = []
+    index = 0
+    while index < len(text):
+        if text.startswith("~h~", index):
+            break
+        if not text.startswith("~m~", index):
+            index += 1
+            continue
+
+        length_start = index + 3
+        length_end = text.find("~m~", length_start)
+        if length_end == -1:
+            break
+        length = int(text[length_start:length_end])
+        payload_start = length_end + 3
+        payload = text[payload_start : payload_start + length]
+        index = payload_start + length
+        if payload.startswith("~h~"):
+            continue
+        try:
+            packets.append(json.loads(payload))
+        except JSONDecodeError:
+            continue
+
+    return packets
+
+
+def estimate_bar_count(start: datetime, timeframe_name: str, requested_bars: int | None) -> int:
+    if requested_bars:
+        return requested_bars
+    _interval, delta = TIMEFRAMES[timeframe_name]
+    seconds = max((datetime.now(timezone.utc) - start).total_seconds(), delta.total_seconds())
+    estimated = int(seconds / delta.total_seconds()) + 500
+    return min(max(estimated, 500), 50000)
+
+
+def tv_bar_to_row(symbol: str, values: list[Any]) -> dict[str, str]:
+    timestamp = datetime.fromtimestamp(values[0], tz=timezone.utc).isoformat()
+    volume = values[5] if len(values) > 5 else ""
     return {
-        "time": candle["time"],
-        "instrument": instrument,
-        "open": mid["o"],
-        "high": mid["h"],
-        "low": mid["l"],
-        "close": mid["c"],
-        "volume": str(candle.get("volume", "")),
-        "complete": str(candle.get("complete", "")),
+        "time": timestamp,
+        "symbol": symbol,
+        "open": str(values[1]),
+        "high": str(values[2]),
+        "low": str(values[3]),
+        "close": str(values[4]),
+        "volume": str(volume),
+        "source": "TradingView",
     }
 
 
-def fetch_oanda_candles(
-    base_url: str,
-    token: str,
-    instrument: str,
+def fetch_tradingview_bars(
+    symbol: str,
     timeframe_name: str,
     start: datetime,
     end: datetime,
-    sleep_seconds: float,
+    bars: int | None,
 ) -> list[dict[str, str]]:
+    interval, _delta = TIMEFRAMES[timeframe_name]
+    bar_count = estimate_bar_count(start, timeframe_name, bars)
+    chart_session = random_session("cs")
+    resolved_symbol = "=" + json.dumps(
+        {"symbol": symbol, "adjustment": "splits", "session": "regular"},
+        separators=(",", ":"),
+    )
+
     rows_by_time: dict[str, dict[str, str]] = {}
-    cursor = start
-    step = TIMEFRAME_DELTAS[timeframe_name]
-    granularity = TIMEFRAMES[timeframe_name]
+    completed = False
 
-    while cursor < end:
-        payload = oanda_get(
-            base_url,
-            token,
-            f"/v3/instruments/{instrument}/candles",
-            {
-                "from": format_oanda_time(cursor),
-                "to": format_oanda_time(end),
-                "granularity": granularity,
-                "price": "M",
-                "count": 5000,
-            },
+    with TradingViewSocket(timeout=30) as tv:
+        tv.send_text(tv_packet("set_auth_token", ["unauthorized_user_token"]))
+        tv.send_text(tv_packet("chart_create_session", [chart_session, ""]))
+        tv.send_text(tv_packet("resolve_symbol", [chart_session, "symbol_1", resolved_symbol]))
+        tv.send_text(
+            tv_packet(
+                "create_series",
+                [chart_session, "series_1", "series_1", "symbol_1", interval, bar_count],
+            )
         )
-        candles = payload.get("candles", [])
-        if not candles:
-            break
 
-        for candle in candles:
-            rows_by_time[candle["time"]] = candle_to_row(instrument, candle)
+        while not completed:
+            text = tv.recv_text()
+            if "~h~" in text:
+                tv.send_text(text)
 
-        last_time = datetime.fromisoformat(candles[-1]["time"].replace("Z", "+00:00"))
-        next_cursor = last_time + step
-        if next_cursor <= cursor:
-            break
-        cursor = next_cursor
-
-        if sleep_seconds > 0:
-            time.sleep(sleep_seconds)
+            for packet in parse_tv_packets(text):
+                method = packet.get("m")
+                params = packet.get("p", [])
+                if method == "timescale_update":
+                    series = params[1].get("series_1", {}) if len(params) > 1 else {}
+                    for item in series.get("s", []):
+                        values = item.get("v", [])
+                        if len(values) < 5:
+                            continue
+                        candle_time = datetime.fromtimestamp(values[0], tz=timezone.utc)
+                        if start <= candle_time < end:
+                            row = tv_bar_to_row(symbol, values)
+                            rows_by_time[row["time"]] = row
+                elif method == "series_completed":
+                    completed = True
+                elif method == "critical_error":
+                    raise RuntimeError(f"TradingView returned a critical error: {params}")
 
     return [rows_by_time[key] for key in sorted(rows_by_time)]
 
@@ -184,48 +307,15 @@ def export_csv(rows: list[dict[str, str]], output_path: Path) -> None:
         writer.writerows(rows)
 
 
-def export_history(
-    instruments: list[str],
-    timeframe_name: str,
-    start: datetime,
-    end: datetime,
-    output_dir: Path,
-    environment: str,
-    token: str,
-    sleep_seconds: float,
-) -> None:
-    base_url = OANDA_URLS[environment]
-
-    for requested in instruments:
-        instrument = resolve_instrument(requested)
-        rows = fetch_oanda_candles(
-            base_url=base_url,
-            token=token,
-            instrument=instrument,
-            timeframe_name=timeframe_name,
-            start=start,
-            end=end,
-            sleep_seconds=sleep_seconds,
-        )
-        if not rows:
-            print(f"Skipped {requested} -> {instrument} because OANDA returned no candles.")
-            continue
-
-        safe_instrument = instrument.replace("/", "_")
-        output_path = output_dir / f"oanda_{safe_instrument}_{timeframe_name}_{start.date()}_{end.date()}.csv"
-        export_csv(rows, output_path)
-        print(f"Saved {len(rows):,} candles: {requested} -> {instrument} -> {output_path}")
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Export TradFi spot XAU/USD candle history from OANDA to CSV."
+        description="Export TradingView OANDA:XAUUSD candle history to CSV."
     )
     parser.add_argument(
         "--symbols",
         nargs="+",
-        default=["XAUUSD.s"],
-        help="Symbols or aliases. XAUUSD.s, XAUUSD, XAU, GOLD all map to OANDA XAU_USD.",
+        default=["OANDA:XAUUSD"],
+        help="TradingView symbols or aliases. Example: OANDA:XAUUSD or XAUUSD.s",
     )
     parser.add_argument(
         "--timeframe",
@@ -237,42 +327,35 @@ def main() -> None:
     parser.add_argument("--end", required=True, type=parse_date, help="UTC end date.")
     parser.add_argument("--output-dir", default="data", type=Path, help="Folder for CSV files.")
     parser.add_argument(
-        "--environment",
-        choices=sorted(OANDA_URLS),
-        default=os.getenv("OANDA_ENVIRONMENT", "practice"),
-        help="OANDA environment.",
-    )
-    parser.add_argument(
-        "--token",
-        default=os.getenv("OANDA_API_TOKEN"),
-        help="OANDA API token. You can also set OANDA_API_TOKEN.",
-    )
-    parser.add_argument(
-        "--sleep",
-        type=float,
-        default=0.1,
-        help="Seconds to sleep between paginated OANDA requests.",
+        "--bars",
+        type=int,
+        help="Override how many recent bars to request from TradingView before filtering by date.",
     )
     args = parser.parse_args()
 
     if args.end <= args.start:
         raise SystemExit("--end must be later than --start")
-    if not args.token:
-        raise SystemExit(
-            "Missing OANDA API token. Set OANDA_API_TOKEN or pass --token.\n"
-            "Example: export OANDA_API_TOKEN='your_token_here'"
-        )
 
-    export_history(
-        instruments=args.symbols,
-        timeframe_name=args.timeframe,
-        start=args.start,
-        end=args.end,
-        output_dir=args.output_dir,
-        environment=args.environment,
-        token=args.token,
-        sleep_seconds=args.sleep,
-    )
+    for requested_symbol in args.symbols:
+        symbol = resolve_symbol(requested_symbol)
+        rows = fetch_tradingview_bars(
+            symbol=symbol,
+            timeframe_name=args.timeframe,
+            start=args.start,
+            end=args.end,
+            bars=args.bars,
+        )
+        if not rows:
+            print(
+                f"No candles returned for {requested_symbol} -> {symbol}. "
+                "Try increasing --bars or choose a closer date range."
+            )
+            continue
+
+        safe_symbol = symbol.replace(":", "_").replace("/", "_")
+        output_path = args.output_dir / f"tradingview_{safe_symbol}_{args.timeframe}_{args.start.date()}_{args.end.date()}.csv"
+        export_csv(rows, output_path)
+        print(f"Saved {len(rows):,} candles: {requested_symbol} -> {symbol} -> {output_path}")
 
 
 if __name__ == "__main__":

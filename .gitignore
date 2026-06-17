@@ -16,6 +16,9 @@ ENV/
 .env
 .env.*
 
+# Exported market data
+data/
+*.csv
 
 # OS/editor files
 .DS_Store
