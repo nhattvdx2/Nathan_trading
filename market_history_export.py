@@ -43,7 +43,7 @@ SYMBOL_ALIASES = {
 }
 
 CSV_COLUMNS = [
-    "time",
+    "timestamp",
     "symbol",
     "open",
     "high",
@@ -60,7 +60,9 @@ class TradingViewSocket:
         self.sock: ssl.SSLSocket | None = None
 
     def __enter__(self) -> "TradingViewSocket":
-        raw_sock = socket.create_connection((TRADINGVIEW_HOST, 443), timeout=self.timeout)
+        raw_sock = socket.create_connection(
+            (TRADINGVIEW_HOST, 443), timeout=self.timeout
+        )
         context = ssl.create_default_context()
         self.sock = context.wrap_socket(raw_sock, server_hostname=TRADINGVIEW_HOST)
         self.sock.settimeout(self.timeout)
@@ -87,12 +89,16 @@ class TradingViewSocket:
         self._send_raw(request.encode("ascii"))
         response = self._recv_until(b"\r\n\r\n")
         if b" 101 " not in response.split(b"\r\n", 1)[0]:
-            raise RuntimeError(f"TradingView websocket handshake failed: {response[:200]!r}")
+            raise RuntimeError(
+                f"TradingView websocket handshake failed: {response[:200]!r}"
+            )
 
         accept_source = (key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode("ascii")
         expected_accept = base64.b64encode(hashlib.sha1(accept_source).digest())
         if expected_accept not in response:
-            raise RuntimeError("TradingView websocket handshake returned an invalid accept key")
+            raise RuntimeError(
+                "TradingView websocket handshake returned an invalid accept key"
+            )
 
     def _send_raw(self, data: bytes) -> None:
         if not self.sock:
@@ -138,7 +144,9 @@ class TradingViewSocket:
             header.extend(struct.pack("!Q", length))
 
         mask = os.urandom(4)
-        masked_payload = bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
+        masked_payload = bytes(
+            byte ^ mask[index % 4] for index, byte in enumerate(payload)
+        )
         self._send_raw(bytes(header) + mask + masked_payload)
 
     def recv_text(self) -> str:
@@ -156,7 +164,9 @@ class TradingViewSocket:
             mask = self._recv_exact(4) if masked else b""
             payload = self._recv_exact(length)
             if masked:
-                payload = bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
+                payload = bytes(
+                    byte ^ mask[index % 4] for index, byte in enumerate(payload)
+                )
 
             if opcode == 0x1:
                 return payload.decode("utf-8", errors="replace")
@@ -220,11 +230,15 @@ def parse_tv_packets(text: str) -> list[dict[str, Any]]:
     return packets
 
 
-def estimate_bar_count(start: datetime, timeframe_name: str, requested_bars: int | None) -> int:
+def estimate_bar_count(
+    start: datetime, timeframe_name: str, requested_bars: int | None
+) -> int:
     if requested_bars:
         return requested_bars
     _interval, delta = TIMEFRAMES[timeframe_name]
-    seconds = max((datetime.now(timezone.utc) - start).total_seconds(), delta.total_seconds())
+    seconds = max(
+        (datetime.now(timezone.utc) - start).total_seconds(), delta.total_seconds()
+    )
     estimated = int(seconds / delta.total_seconds()) + 500
     return min(max(estimated, 500), 5000)
 
@@ -233,7 +247,7 @@ def tv_bar_to_row(symbol: str, values: list[Any]) -> dict[str, str]:
     timestamp = datetime.fromtimestamp(values[0], tz=timezone.utc).isoformat()
     volume = values[5] if len(values) > 5 else ""
     return {
-        "time": timestamp,
+        "timestamp": timestamp,
         "symbol": symbol,
         "open": str(values[1]),
         "high": str(values[2]),
@@ -269,11 +283,20 @@ def fetch_tradingview_bars(
     with TradingViewSocket(timeout=30) as tv:
         tv.send_text(tv_packet("set_auth_token", ["unauthorized_user_token"]))
         tv.send_text(tv_packet("chart_create_session", [chart_session, ""]))
-        tv.send_text(tv_packet("resolve_symbol", [chart_session, "symbol_1", resolved_symbol]))
+        tv.send_text(
+            tv_packet("resolve_symbol", [chart_session, "symbol_1", resolved_symbol])
+        )
         tv.send_text(
             tv_packet(
                 "create_series",
-                [chart_session, "series_1", "series_1", "symbol_1", interval, bar_count],
+                [
+                    chart_session,
+                    "series_1",
+                    "series_1",
+                    "symbol_1",
+                    interval,
+                    bar_count,
+                ],
             )
         )
 
@@ -296,7 +319,7 @@ def fetch_tradingview_bars(
                             oldest_seen = candle_time
                         if start <= candle_time < end:
                             row = tv_bar_to_row(symbol, values)
-                            rows_by_time[row["time"]] = row
+                            rows_by_time[row["timestamp"]] = row
 
                     if oldest_seen is not None and oldest_seen <= start:
                         completed = True
@@ -307,10 +330,15 @@ def fetch_tradingview_bars(
                             completed = True
                         else:
                             tv.send_text(
-                                tv_packet("request_more_data", [chart_session, "series_1", bar_count])
+                                tv_packet(
+                                    "request_more_data",
+                                    [chart_session, "series_1", bar_count],
+                                )
                             )
                 elif method == "series_completed":
-                    completion_info = params[-1] if params and isinstance(params[-1], dict) else {}
+                    completion_info = (
+                        params[-1] if params and isinstance(params[-1], dict) else {}
+                    )
                     if oldest_seen is None or oldest_seen <= start:
                         completed = True
                     elif completion_info.get("data_completed") == "limit":
@@ -320,7 +348,9 @@ def fetch_tradingview_bars(
                 elif method == "symbol_error":
                     raise RuntimeError(f"TradingView returned a symbol error: {params}")
                 elif method == "critical_error":
-                    raise RuntimeError(f"TradingView returned a critical error: {params}")
+                    raise RuntimeError(
+                        f"TradingView returned a critical error: {params}"
+                    )
 
     if not rows_by_time and oldest_seen is not None and oldest_seen > start:
         print(
@@ -355,9 +385,13 @@ def main() -> None:
         choices=sorted(TIMEFRAMES),
         help="Candle timeframe.",
     )
-    parser.add_argument("--start", required=True, type=parse_date, help="UTC start date.")
+    parser.add_argument(
+        "--start", required=True, type=parse_date, help="UTC start date."
+    )
     parser.add_argument("--end", required=True, type=parse_date, help="UTC end date.")
-    parser.add_argument("--output-dir", default="data", type=Path, help="Folder for CSV files.")
+    parser.add_argument(
+        "--output-dir", default="data", type=Path, help="Folder for CSV files."
+    )
     parser.add_argument(
         "--bars",
         type=int,
@@ -385,9 +419,14 @@ def main() -> None:
             continue
 
         safe_symbol = symbol.replace(":", "_").replace("/", "_")
-        output_path = args.output_dir / f"tradingview_{safe_symbol}_{args.timeframe}_{args.start.date()}_{args.end.date()}.csv"
+        output_path = (
+            args.output_dir
+            / f"tradingview_{safe_symbol}_{args.timeframe}_{args.start.date()}_{args.end.date()}.csv"
+        )
         export_csv(rows, output_path)
-        print(f"Saved {len(rows):,} candles: {requested_symbol} -> {symbol} -> {output_path}")
+        print(
+            f"Saved {len(rows):,} candles: {requested_symbol} -> {symbol} -> {output_path}"
+        )
 
 
 if __name__ == "__main__":

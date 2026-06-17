@@ -73,8 +73,33 @@ python3 market_history_export.py \
 
 ## CSV Columns
 
-`time`, `symbol`, `open`, `high`, `low`, `close`, `volume`, `source`.
+`timestamp`, `symbol`, `open`, `high`, `low`, `close`, `volume`, `source`.
 
 ## Note
 
 TradingView does not provide a public official REST API for historical candles. This script connects to the same chart data stream used by the TradingView web chart for public symbols. For critical production use, a broker/data-vendor API is usually safer.
+
+
+get theo nên 15p
+python3 market_history_export.py \
+  --symbols OANDA:XAUUSD \
+  --timeframe D1 \
+  --start 2026-03-02 \
+  --end 2026-06-15 \
+  --bars 5000
+
+get theo nến H1
+python3 market_history_export.py \
+  --symbols OANDA:XAUUSD \
+  --timeframe H1 \
+  --start 2025-01-02 \
+  --end 2026-06-15 \
+  --bars 5000
+
+get theo nên D1
+python3 market_history_export.py \
+  --symbols OANDA:XAUUSD \
+  --timeframe D1 \
+  --start 2023-01-02 \
+  --end 2026-06-15 \
+  --bars 5000
