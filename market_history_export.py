@@ -226,7 +226,7 @@ def estimate_bar_count(start: datetime, timeframe_name: str, requested_bars: int
     _interval, delta = TIMEFRAMES[timeframe_name]
     seconds = max((datetime.now(timezone.utc) - start).total_seconds(), delta.total_seconds())
     estimated = int(seconds / delta.total_seconds()) + 500
-    return min(max(estimated, 500), 50000)
+    return min(max(estimated, 500), 5000)
 
 
 def tv_bar_to_row(symbol: str, values: list[Any]) -> dict[str, str]:
@@ -261,6 +261,10 @@ def fetch_tradingview_bars(
 
     rows_by_time: dict[str, dict[str, str]] = {}
     completed = False
+    oldest_seen: datetime | None = None
+    previous_oldest: datetime | None = None
+    more_requests = 0
+    max_more_requests = 50
 
     with TradingViewSocket(timeout=30) as tv:
         tv.send_text(tv_packet("set_auth_token", ["unauthorized_user_token"]))
@@ -288,13 +292,41 @@ def fetch_tradingview_bars(
                         if len(values) < 5:
                             continue
                         candle_time = datetime.fromtimestamp(values[0], tz=timezone.utc)
+                        if oldest_seen is None or candle_time < oldest_seen:
+                            oldest_seen = candle_time
                         if start <= candle_time < end:
                             row = tv_bar_to_row(symbol, values)
                             rows_by_time[row["time"]] = row
+
+                    if oldest_seen is not None and oldest_seen <= start:
+                        completed = True
+                    elif oldest_seen is not None and oldest_seen != previous_oldest:
+                        previous_oldest = oldest_seen
+                        more_requests += 1
+                        if more_requests > max_more_requests:
+                            completed = True
+                        else:
+                            tv.send_text(
+                                tv_packet("request_more_data", [chart_session, "series_1", bar_count])
+                            )
                 elif method == "series_completed":
-                    completed = True
+                    completion_info = params[-1] if params and isinstance(params[-1], dict) else {}
+                    if oldest_seen is None or oldest_seen <= start:
+                        completed = True
+                    elif completion_info.get("data_completed") == "limit":
+                        completed = True
+                elif method == "series_error":
+                    raise RuntimeError(f"TradingView returned a series error: {params}")
+                elif method == "symbol_error":
+                    raise RuntimeError(f"TradingView returned a symbol error: {params}")
                 elif method == "critical_error":
                     raise RuntimeError(f"TradingView returned a critical error: {params}")
+
+    if not rows_by_time and oldest_seen is not None and oldest_seen > start:
+        print(
+            f"TradingView public stream reached its oldest available {timeframe_name} candle "
+            f"at {oldest_seen.isoformat()}, which is newer than your start date {start.isoformat()}."
+        )
 
     return [rows_by_time[key] for key in sorted(rows_by_time)]
 
@@ -348,7 +380,7 @@ def main() -> None:
         if not rows:
             print(
                 f"No candles returned for {requested_symbol} -> {symbol}. "
-                "Try increasing --bars or choose a closer date range."
+                "Try D1 for older history, increase --bars, or choose a closer date range."
             )
             continue
 
