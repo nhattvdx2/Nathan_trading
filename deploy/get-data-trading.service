@@ -6,9 +6,9 @@ After=network-online.target
 [Service]
 Type=oneshot
 User=__SERVICE_USER__
-WorkingDirectory="__PROJECT_DIR__"
+WorkingDirectory=__PROJECT_DIR__
 EnvironmentFile=-/etc/get-data-trading.env
-ExecStart="__PROJECT_DIR__/scripts/update_and_push.sh"
+ExecStart=__PROJECT_DIR__/scripts/update_and_push.sh
 TimeoutStartSec=30min
 
 # Basic service hardening. The job still needs network and write access to the repo.
@@ -16,7 +16,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths="__PROJECT_DIR__"
+ReadWritePaths=__PROJECT_DIR__
 
 [Install]
 WantedBy=multi-user.target

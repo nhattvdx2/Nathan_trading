@@ -6,6 +6,11 @@ SERVICE_USER="${SERVICE_USER:-$(id -un)}"
 SERVICE_TEMPLATE="$PROJECT_DIR/deploy/get-data-trading.service"
 TIMER_TEMPLATE="$PROJECT_DIR/deploy/get-data-trading.timer"
 
+if [[ "$PROJECT_DIR" =~ [[:space:]] ]]; then
+  printf 'Project path must not contain spaces for this systemd unit: %s\n' "$PROJECT_DIR" >&2
+  exit 1
+fi
+
 if ! id "$SERVICE_USER" >/dev/null 2>&1; then
   printf 'Service user %s does not exist. Create it before installing.\n' "$SERVICE_USER" >&2
   exit 1
