@@ -34,13 +34,53 @@ TIMEFRAMES = {
     "MN1": ("M", timedelta(days=31)),
 }
 
-SYMBOL_ALIASES = {
-    "XAU": "OANDA:XAUUSD",
-    "XAUUSD": "OANDA:XAUUSD",
-    "XAUUSD.S": "OANDA:XAUUSD",
-    "OANDA:XAUUSD": "OANDA:XAUUSD",
-    "GOLD": "OANDA:XAUUSD",
+TIMEFRAME_ALIASES = {
+    "1M": "M1",
+    "3M": "M3",
+    "5M": "M5",
+    "15M": "M15",
+    "30M": "M30",
+    "1H": "H1",
+    "2H": "H2",
+    "4H": "H4",
+    "D": "D1",
+    "1D": "D1",
+    "W": "W1",
+    "1W": "W1",
+    "MN": "MN1",
+    "1MN": "MN1",
+    **{name: name for name in TIMEFRAMES},
 }
+
+OUTPUT_TIMEFRAMES = {
+    "M1": "1M",
+    "M3": "3M",
+    "M5": "5M",
+    "M15": "15M",
+    "M30": "30M",
+    "H1": "1H",
+    "H2": "2H",
+    "H4": "4H",
+    "D1": "D",
+    "W1": "W",
+    "MN1": "MN",
+}
+
+INITIAL_HISTORY = {
+    "M1": timedelta(days=14),
+    "M3": timedelta(days=30),
+    "M5": timedelta(days=60),
+    "M15": timedelta(days=120),
+    "M30": timedelta(days=240),
+    "H1": timedelta(days=730),
+    "H2": timedelta(days=730),
+    "H4": timedelta(days=1460),
+    "D1": timedelta(days=3650),
+    "W1": timedelta(days=3650 * 5),
+    "MN1": timedelta(days=3650 * 10),
+}
+
+OANDA_SYMBOL = "OANDA:XAUUSD"
 
 CSV_COLUMNS = [
     "timestamp",
@@ -176,20 +216,15 @@ class TradingViewSocket:
                 self.send_text(payload.decode("utf-8", errors="replace"))
 
 
-def parse_date(value: str) -> datetime:
-    for fmt in ("%Y-%m-%d", "%Y-%m-%d %H:%M:%S"):
-        try:
-            return datetime.strptime(value, fmt).replace(tzinfo=timezone.utc)
-        except ValueError:
-            pass
-    raise argparse.ArgumentTypeError(
-        f"Invalid date '{value}'. Use YYYY-MM-DD or 'YYYY-MM-DD HH:MM:SS'."
-    )
-
-
-def resolve_symbol(value: str) -> str:
-    normalized = value.upper().replace("/", "").replace("-", "")
-    return SYMBOL_ALIASES.get(normalized, value.upper())
+def parse_timeframe(value: str) -> str:
+    normalized = value.upper()
+    try:
+        return TIMEFRAME_ALIASES[normalized]
+    except KeyError as error:
+        supported = ", ".join(OUTPUT_TIMEFRAMES.values())
+        raise argparse.ArgumentTypeError(
+            f"Unsupported timeframe '{value}'. Supported values: {supported}."
+        ) from error
 
 
 def random_session(prefix: str) -> str:
@@ -254,7 +289,7 @@ def tv_bar_to_row(symbol: str, values: list[Any]) -> dict[str, str]:
         "low": str(values[3]),
         "close": str(values[4]),
         "volume": str(volume),
-        "source": "TradingView",
+        "source": "OANDA",
     }
 
 
@@ -317,7 +352,7 @@ def fetch_tradingview_bars(
                         candle_time = datetime.fromtimestamp(values[0], tz=timezone.utc)
                         if oldest_seen is None or candle_time < oldest_seen:
                             oldest_seen = candle_time
-                        if start <= candle_time < end:
+                        if start <= candle_time < end and candle_time + _delta <= end:
                             row = tv_bar_to_row(symbol, values)
                             rows_by_time[row["timestamp"]] = row
 
@@ -361,72 +396,128 @@ def fetch_tradingview_bars(
     return [rows_by_time[key] for key in sorted(rows_by_time)]
 
 
-def export_csv(rows: list[dict[str, str]], output_path: Path) -> None:
+def parse_timestamp(value: str, output_path: Path) -> datetime:
+    try:
+        timestamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise RuntimeError(
+            f"Invalid timestamp '{value}' in {output_path}."
+        ) from error
+    if timestamp.tzinfo is None:
+        raise RuntimeError(f"Timestamp '{value}' in {output_path} is not UTC-aware.")
+    if timestamp.utcoffset() != timedelta(0):
+        raise RuntimeError(f"Timestamp '{value}' in {output_path} must use UTC.")
+    return timestamp.astimezone(timezone.utc)
+
+
+def read_existing_rows(output_path: Path) -> list[dict[str, str]]:
+    if not output_path.exists() or output_path.stat().st_size == 0:
+        return []
+
+    with output_path.open(newline="", encoding="utf-8") as file:
+        reader = csv.DictReader(file)
+        if reader.fieldnames != CSV_COLUMNS:
+            raise RuntimeError(
+                f"Invalid CSV columns in {output_path}. Expected: {', '.join(CSV_COLUMNS)}."
+            )
+        rows = list(reader)
+
+    previous: datetime | None = None
+    for row in rows:
+        current = parse_timestamp(row["timestamp"], output_path)
+        if previous is not None and current <= previous:
+            raise RuntimeError(
+                f"Timestamps in {output_path} must be unique and sorted ascending."
+            )
+        row["timestamp"] = current.isoformat()
+        previous = current
+    return rows
+
+
+def export_csv_atomic(rows: list[dict[str, str]], output_path: Path) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    with output_path.open("w", newline="", encoding="utf-8") as file:
-        writer = csv.DictWriter(file, fieldnames=CSV_COLUMNS, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
+    temporary_path = output_path.with_suffix(output_path.suffix + ".tmp")
+    try:
+        with temporary_path.open("w", newline="", encoding="utf-8") as file:
+            writer = csv.DictWriter(
+                file, fieldnames=CSV_COLUMNS, lineterminator="\n"
+            )
+            writer.writeheader()
+            writer.writerows(rows)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary_path, output_path)
+    finally:
+        if temporary_path.exists():
+            temporary_path.unlink()
+
+
+def update_timeframe(
+    timeframe_name: str, output_dir: Path, bars: int | None
+) -> None:
+    output_label = OUTPUT_TIMEFRAMES[timeframe_name]
+    output_path = output_dir / f"OANDA_XAUUSD_{output_label}.csv"
+    existing_rows = read_existing_rows(output_path)
+    now = datetime.now(timezone.utc)
+    _interval, delta = TIMEFRAMES[timeframe_name]
+
+    if existing_rows:
+        last_timestamp = parse_timestamp(existing_rows[-1]["timestamp"], output_path)
+        start = last_timestamp - delta
+    else:
+        start = now - INITIAL_HISTORY[timeframe_name]
+
+    new_rows = fetch_tradingview_bars(
+        symbol=OANDA_SYMBOL,
+        timeframe_name=timeframe_name,
+        start=start,
+        end=now,
+        bars=bars,
+    )
+    rows_by_time = {row["timestamp"]: row for row in existing_rows}
+    rows_by_time.update({row["timestamp"]: row for row in new_rows})
+    merged_rows = [rows_by_time[key] for key in sorted(rows_by_time)]
+
+    if merged_rows == existing_rows:
+        print(f"Up to date: {output_path} ({len(existing_rows):,} candles)")
+        return
+
+    export_csv_atomic(merged_rows, output_path)
+    added = len(merged_rows) - len(existing_rows)
+    print(
+        f"Updated {output_path}: {len(merged_rows):,} candles "
+        f"({added:+,} net new)"
+    )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Export TradingView OANDA:XAUUSD candle history to CSV."
+        description="Incrementally update OANDA XAUUSD candle history files."
     )
-    parser.add_argument(
-        "--symbols",
-        nargs="+",
-        default=["OANDA:XAUUSD"],
-        help="TradingView symbols or aliases. Example: OANDA:XAUUSD or XAUUSD.s",
-    )
-    parser.add_argument(
+    timeframe_group = parser.add_mutually_exclusive_group(required=True)
+    timeframe_group.add_argument(
         "--timeframe",
-        default="H1",
-        choices=sorted(TIMEFRAMES),
-        help="Candle timeframe.",
+        type=parse_timeframe,
+        help="Update one timeframe, for example: D, 4H, 1H, 15M.",
     )
-    parser.add_argument(
-        "--start", required=True, type=parse_date, help="UTC start date."
+    timeframe_group.add_argument(
+        "--timeframes",
+        nargs="+",
+        type=parse_timeframe,
+        help="Update multiple timeframes, for example: D 4H 1H 15M.",
     )
-    parser.add_argument("--end", required=True, type=parse_date, help="UTC end date.")
     parser.add_argument(
         "--output-dir", default="data", type=Path, help="Folder for CSV files."
     )
     parser.add_argument(
         "--bars",
         type=int,
-        help="Override how many recent bars to request from TradingView before filtering by date.",
+        help="Override the number of recent chart bars requested per batch.",
     )
     args = parser.parse_args()
-
-    if args.end <= args.start:
-        raise SystemExit("--end must be later than --start")
-
-    for requested_symbol in args.symbols:
-        symbol = resolve_symbol(requested_symbol)
-        rows = fetch_tradingview_bars(
-            symbol=symbol,
-            timeframe_name=args.timeframe,
-            start=args.start,
-            end=args.end,
-            bars=args.bars,
-        )
-        if not rows:
-            print(
-                f"No candles returned for {requested_symbol} -> {symbol}. "
-                "Try D1 for older history, increase --bars, or choose a closer date range."
-            )
-            continue
-
-        safe_symbol = symbol.replace(":", "_").replace("/", "_")
-        output_path = (
-            args.output_dir
-            / f"tradingview_{safe_symbol}_{args.timeframe}_{args.start.date()}_{args.end.date()}.csv"
-        )
-        export_csv(rows, output_path)
-        print(
-            f"Saved {len(rows):,} candles: {requested_symbol} -> {symbol} -> {output_path}"
-        )
+    selected_timeframes = args.timeframes or [args.timeframe]
+    for timeframe_name in dict.fromkeys(selected_timeframes):
+        update_timeframe(timeframe_name, args.output_dir, args.bars)
 
 
 if __name__ == "__main__":

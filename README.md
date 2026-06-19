@@ -1,6 +1,8 @@
 # Get Data Trading
 
-Export chart candles for TradingView symbol `OANDA:XAUUSD` to CSV.
+Incrementally update OANDA XAUUSD candle history in CSV files. The price feed is
+`OANDA:XAUUSD`, read from TradingView's public chart stream, so no OANDA token or
+third-party Python package is required.
 
 The link:
 
@@ -14,8 +16,6 @@ maps to TradingView symbol:
 OANDA:XAUUSD
 ```
 
-`XAUUSD.s` is accepted as a local alias and is mapped to `OANDA:XAUUSD`.
-
 ## Install
 
 No third-party Python package is required for the TradingView exporter.
@@ -26,49 +26,53 @@ source venv/bin/activate
 python3 -m pip install -r requirements.txt
 ```
 
-## Export XAUUSD From TradingView
+## Update One Timeframe
 
 ```bash
-python3 market_history_export.py \
-  --symbols OANDA:XAUUSD \
-  --timeframe H1 \
-  --start 2024-01-01 \
-  --end 2024-12-31
+python3 market_history_export.py --timeframe 1H
 ```
 
-You can also use your familiar alias:
+## Update Multiple Timeframes
 
 ```bash
-python3 market_history_export.py \
-  --symbols XAUUSD.s \
-  --timeframe H1 \
-  --start 2024-01-01 \
-  --end 2024-12-31
+python3 market_history_export.py --timeframes D 4H 1H 15M
 ```
 
-Output CSV files are saved to `data/`.
+Output files are saved to `data/` with stable names:
+
+- `OANDA_XAUUSD_D.csv`
+- `OANDA_XAUUSD_4H.csv`
+- `OANDA_XAUUSD_1H.csv`
+- `OANDA_XAUUSD_15M.csv`
+
+Legacy timeframe names such as `D1`, `H4`, `H1`, and `M15` are also accepted.
 
 ## Timeframes
 
-Supported values:
+Preferred values:
 
-- `M1`, `M3`, `M5`, `M15`, `M30`
-- `H1`, `H2`, `H4`
-- `D1`, `W1`, `MN1`
+- `1M`, `3M`, `5M`, `15M`, `30M`
+- `1H`, `2H`, `4H`
+- `D`, `W`, `MN`
 
-## Bars Limit
+## Update Behavior
 
-TradingView returns recent bars from the chart stream. The script estimates how many bars are needed from your start date and filters the requested date range afterward.
+- All timestamps are stored in UTC.
+- If a file exists, the script starts one candle before its latest timestamp.
+- Existing and downloaded candles are merged by timestamp and sorted ascending.
+- Only closed candles are stored.
+- The completed CSV is written to a temporary file and atomically replaces the
+  destination file.
+- Existing files are validated before an update. Invalid columns, timestamps,
+  duplicates, or ordering stop the update with a clear error.
+- A missing or empty file is initialized using a timeframe-specific history
+  window. The provider may return less data than requested.
 
-If your date range is old and the output is empty, increase `--bars`:
+The optional `--bars` argument overrides the number of chart bars requested per
+batch:
 
 ```bash
-python3 market_history_export.py \
-  --symbols OANDA:XAUUSD \
-  --timeframe H1 \
-  --start 2024-01-01 \
-  --end 2024-12-31 \
-  --bars 30000
+python3 market_history_export.py --timeframe 15M --bars 5000
 ```
 
 ## CSV Columns
@@ -78,28 +82,3 @@ python3 market_history_export.py \
 ## Note
 
 TradingView does not provide a public official REST API for historical candles. This script connects to the same chart data stream used by the TradingView web chart for public symbols. For critical production use, a broker/data-vendor API is usually safer.
-
-
-get theo nên 15p
-python3 market_history_export.py \
-  --symbols OANDA:XAUUSD \
-  --timeframe D1 \
-  --start 2026-03-02 \
-  --end 2026-06-15 \
-  --bars 5000
-
-get theo nến H1
-python3 market_history_export.py \
-  --symbols OANDA:XAUUSD \
-  --timeframe H1 \
-  --start 2025-01-02 \
-  --end 2026-06-15 \
-  --bars 5000
-
-get theo nên D1
-python3 market_history_export.py \
-  --symbols OANDA:XAUUSD \
-  --timeframe D1 \
-  --start 2023-01-02 \
-  --end 2026-06-15 \
-  --bars 5000
