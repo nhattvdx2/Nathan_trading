@@ -1,15 +1,26 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-if [[ "${EUID}" -eq 0 ]]; then
-  printf 'Run this script as the normal VPS user, not root. It will use sudo when needed.\n' >&2
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SERVICE_USER="${SERVICE_USER:-$(id -un)}"
+SERVICE_TEMPLATE="$PROJECT_DIR/deploy/get-data-trading.service"
+TIMER_TEMPLATE="$PROJECT_DIR/deploy/get-data-trading.timer"
+
+if ! id "$SERVICE_USER" >/dev/null 2>&1; then
+  printf 'Service user %s does not exist. Create it before installing.\n' "$SERVICE_USER" >&2
+  exit 1
+fi
+if [[ "${EUID}" -eq 0 && "$SERVICE_USER" == "root" ]]; then
+  printf 'Do not run the data job as root. Set SERVICE_USER to a dedicated user.\n' >&2
+  printf 'Example: SERVICE_USER=tradingbot ./deploy/install-systemd.sh\n' >&2
   exit 1
 fi
 
-PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SERVICE_USER="$(id -un)"
-SERVICE_TEMPLATE="$PROJECT_DIR/deploy/get-data-trading.service"
-TIMER_TEMPLATE="$PROJECT_DIR/deploy/get-data-trading.timer"
+if [[ "${EUID}" -eq 0 ]]; then
+  SUDO=()
+else
+  SUDO=(sudo)
+fi
 
 command -v systemctl >/dev/null || {
   printf 'systemd is required but systemctl was not found.\n' >&2
@@ -32,10 +43,10 @@ sed \
   -e "s|__SERVICE_USER__|$escaped_service_user|g" \
   "$SERVICE_TEMPLATE" >"$temporary_service"
 
-sudo install -m 0644 "$temporary_service" /etc/systemd/system/get-data-trading.service
-sudo install -m 0644 "$TIMER_TEMPLATE" /etc/systemd/system/get-data-trading.timer
-sudo systemctl daemon-reload
-sudo systemctl enable --now get-data-trading.timer
+"${SUDO[@]}" install -m 0644 "$temporary_service" /etc/systemd/system/get-data-trading.service
+"${SUDO[@]}" install -m 0644 "$TIMER_TEMPLATE" /etc/systemd/system/get-data-trading.timer
+"${SUDO[@]}" systemctl daemon-reload
+"${SUDO[@]}" systemctl enable --now get-data-trading.timer
 
 printf '\nInstalled for user %s and project %s\n' "$SERVICE_USER" "$PROJECT_DIR"
 printf 'Test now: sudo systemctl start get-data-trading.service\n'

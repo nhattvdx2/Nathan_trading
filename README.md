@@ -104,6 +104,15 @@ git config user.email "trading-bot@localhost"
 ./deploy/install-systemd.sh
 ```
 
+If you are logged in as root, create a dedicated service user and install for
+that user instead of running the data job as root:
+
+```bash
+useradd --system --create-home --shell /bin/bash tradingbot
+chown -R tradingbot:tradingbot /opt/apps/get_data_trading
+SERVICE_USER=tradingbot ./deploy/install-systemd.sh
+```
+
 Test the complete update and push flow immediately:
 
 ```bash
