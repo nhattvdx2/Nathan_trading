@@ -82,3 +82,51 @@ python3 market_history_export.py --timeframe 15M --bars 5000
 ## Note
 
 TradingView does not provide a public official REST API for historical candles. This script connects to the same chart data stream used by the TradingView web chart for public symbols. For critical production use, a broker/data-vendor API is usually safer.
+
+## Run Automatically On A VPS Every 4 Hours
+
+The included systemd timer updates all current CSV timeframes, commits changes,
+and pushes them to Git at `00:05`, `04:05`, `08:05`, `12:05`, `16:05`, and
+`20:05` UTC. A small randomized delay prevents every installed instance from
+connecting at exactly the same second.
+
+On an Ubuntu/Debian VPS, clone the repository using SSH and configure a GitHub
+deploy key (with write access) or another non-interactive Git credential. Then:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git python3 util-linux
+git clone git@github.com:nhattvdx2/get_data_trading.git
+cd get_data_trading
+chmod +x scripts/update_and_push.sh deploy/install-systemd.sh
+git config user.name "Trading Data Bot"
+git config user.email "trading-bot@localhost"
+./deploy/install-systemd.sh
+```
+
+Test the complete update and push flow immediately:
+
+```bash
+sudo systemctl start get-data-trading.service
+journalctl -u get-data-trading.service -n 100 --no-pager
+```
+
+Check the next scheduled runs:
+
+```bash
+systemctl list-timers get-data-trading.timer
+```
+
+Optional settings can be placed in `/etc/get-data-trading.env`:
+
+```bash
+TIMEFRAMES="D 4H 1H 15M 5M 1M"
+GIT_REMOTE=origin
+GIT_BRANCH=main
+PYTHON_BIN=python3
+```
+
+After changing that file, no daemon reload is needed. The new values are read on
+the next run. The runner uses `flock`, so a slow update cannot overlap the next
+scheduled one. If the VPS was offline at a scheduled time, `Persistent=true`
+runs one catch-up job after it boots.
