@@ -151,8 +151,13 @@ function collectPhase(root) {
 }
 function collectLevels() { return $$(".level-row").map(row => ({ id: row.dataset.id, cap: $('[data-field="cap"]', row).value, p1: collectPhase($('[data-phase="p1"]', row)), p2: collectPhase($('[data-phase="p2"]', row)), p3: collectPhase($('[data-phase="p3"]', row)) })); }
 
+async function loadCashFlowsSafely() {
+  try { return await api("/api/trading/cash-flows"); }
+  catch (_) { return { cash_flows: [] }; }
+}
+
 async function loadJournal() {
-  const [settings, levels, tradeData, cashFlowData] = await Promise.all([api("/api/trading/settings"), api("/api/trading/levels"), api("/api/trading/trades"), api("/api/trading/cash-flows")]);
+  const [settings, levels, tradeData, cashFlowData] = await Promise.all([api("/api/trading/settings"), api("/api/trading/levels"), api("/api/trading/trades"), loadCashFlowsSafely()]);
   state.settings = settings; state.levels = levels.levels; state.trades = tradeData.trades; state.cashFlows = cashFlowData.cash_flows; state.currentCapital = tradeData.current_cap;
   $("#initialCap").value = settings.initial_cap; $("#contractXau").value = settings.contract_sizes.XAU; $("#contractNas").value = settings.contract_sizes.NAS100; $("#contractSp").value = settings.contract_sizes.SP500;
   renderLevels(); renderHistory(); renderCashFlows(); renderReport();
@@ -291,7 +296,7 @@ function renderReport() {
 }
 async function loadTrades() { const result = await api("/api/trading/trades"); state.trades = result.trades; state.currentCapital = result.current_cap; renderHistory(); renderReport(); }
 async function refreshFinancialData() {
-  const [tradeData, cashFlowData] = await Promise.all([api("/api/trading/trades"), api("/api/trading/cash-flows")]);
+  const [tradeData, cashFlowData] = await Promise.all([api("/api/trading/trades"), loadCashFlowsSafely()]);
   state.trades = tradeData.trades; state.currentCapital = tradeData.current_cap; state.cashFlows = cashFlowData.cash_flows;
   renderHistory(); renderCashFlows(); renderReport();
 }
