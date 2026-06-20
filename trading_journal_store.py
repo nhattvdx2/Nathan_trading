@@ -94,6 +94,9 @@ def _normalize_phase(payload: Any) -> dict[str, Any]:
     target_expect_to = _number(raw.get("target_expect_to", legacy_target))
     if target_expect_from is not None and target_expect_to is not None and target_expect_from > target_expect_to:
         raise ValueError("Target Expect From không được lớn hơn Target Expect To")
+    max_position = _number(raw.get("max_position"))
+    if max_position is not None and not max_position.is_integer():
+        raise ValueError("Max Position phải là số nguyên")
     instruments_raw = raw.get("instruments")
     instruments_raw = instruments_raw if isinstance(instruments_raw, dict) else {}
     instruments = {}
@@ -111,6 +114,7 @@ def _normalize_phase(payload: Any) -> dict[str, Any]:
         "target_expect_from": target_expect_from,
         "target_expect_to": target_expect_to,
         "max_drawdown": _number(raw.get("max_drawdown")),
+        "max_position": int(max_position) if max_position is not None else None,
         "strategy": _text(raw.get("strategy"), 1000),
         "instruments": instruments,
     }

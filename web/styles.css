@@ -150,7 +150,6 @@ label input, label select, label textarea { margin-top: 6px; color: var(--text);
 .phase-editor h3 { color: var(--accent); }
 .phase-time { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .phase-targets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-.phase-target-wide { grid-column: 1 / -1; }
 .phase-editor textarea { min-height: 58px; }
 .instrument-head, .instrument-row { display: grid; grid-template-columns: 64px repeat(3, 1fr); gap: 6px; align-items: center; }
 .instrument-head { margin-top: 10px; color: var(--muted); font-size: 10px; font-weight: 800; text-transform: uppercase; }

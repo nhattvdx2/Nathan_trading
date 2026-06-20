@@ -89,14 +89,16 @@ class TradingJournalStoreTests(unittest.TestCase):
             self.assertIsNone(levels[0]["p1"]["target_expect_from"])
             self.assertIsNone(levels[0]["p1"]["target_expect_to"])
             self.assertIsNone(levels[0]["p1"]["max_drawdown"])
+            self.assertIsNone(levels[0]["p1"]["max_position"])
 
     def test_level_phase_keeps_target_and_max_drawdown(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TradingJournalStore(Path(directory) / "journal.json")
-            levels = store.update_levels([{"cap": 100, "p1": {"entry_start": "08:00", "entry_end": "12:00", "target_expect_from": 20, "target_expect_to": 30, "max_drawdown": 10}}])
+            levels = store.update_levels([{"cap": 100, "p1": {"entry_start": "08:00", "entry_end": "12:00", "target_expect_from": 20, "target_expect_to": 30, "max_drawdown": 10, "max_position": 4}}])
             self.assertEqual(20, levels[0]["p1"]["target_expect_from"])
             self.assertEqual(30, levels[0]["p1"]["target_expect_to"])
             self.assertEqual(10, levels[0]["p1"]["max_drawdown"])
+            self.assertEqual(4, levels[0]["p1"]["max_position"])
             self.assertEqual("08:00", levels[0]["p1"]["entry_start"])
             self.assertEqual("12:00", levels[0]["p1"]["entry_end"])
 
@@ -106,6 +108,12 @@ class TradingJournalStoreTests(unittest.TestCase):
             level = store.update_levels([{"cap": 100, "p1": {"target_total": 25}}])[0]
             self.assertEqual(25, level["p1"]["target_expect_from"])
             self.assertEqual(25, level["p1"]["target_expect_to"])
+
+    def test_level_rejects_fractional_max_position(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            with self.assertRaisesRegex(ValueError, "Max Position"):
+                store.update_levels([{"cap": 100, "p1": {"max_position": 1.5}}])
 
     def test_delete_recalculates_cap(self):
         with tempfile.TemporaryDirectory() as directory:
