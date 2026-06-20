@@ -122,11 +122,11 @@ label input, label select, label textarea { margin-top: 6px; color: var(--text);
 .table-toolbar p { margin: 0; }
 .wide-table { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: #0d1217; }
 .wide-table table { margin: 0; }
-.level-table { min-width: 920px; }
+.level-table { min-width: 970px; }
 .level-table th:nth-child(1) { width: 70px; }
 .level-table th:nth-child(2) { width: 130px; }
 .level-table th:nth-child(3), .level-table th:nth-child(4), .level-table th:nth-child(5) { width: 205px; }
-.level-table th:last-child { width: 155px; }
+.level-table th:last-child { width: 195px; }
 .level-table td { vertical-align: middle; }
 .level-number { color: var(--accent); font-size: 18px; font-weight: 800; text-align: center; }
 .level-cap { font-size: 16px; font-weight: 750; }

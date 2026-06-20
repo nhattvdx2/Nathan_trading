@@ -143,7 +143,7 @@ function phaseInfo(value = {}, name = "P") {
 function renderLevels() {
   $("#levelTableBody").innerHTML = state.levels.map((level, index) => {
     const phases = [level.p1 || emptyPhase(), level.p2 || emptyPhase(), level.p3 || emptyPhase()];
-    const actions = `<div class="row-actions level-actions"><button class="icon-button edit-level" data-index="${index}" type="button" aria-label="Sửa Level" title="Sửa">✎</button><button class="icon-button move-level-up" data-index="${index}" type="button" aria-label="Đưa lên" title="Đưa lên">↑</button><button class="icon-button move-level-down" data-index="${index}" type="button" aria-label="Đưa xuống" title="Đưa xuống">↓</button><button class="icon-button delete-level" data-index="${index}" type="button" aria-label="Xóa Level" title="Xóa">×</button></div>`;
+    const actions = `<div class="row-actions level-actions"><button class="icon-button edit-level" data-index="${index}" type="button" aria-label="Sửa Level" title="Sửa">✎</button><button class="icon-button clone-level" data-index="${index}" type="button" aria-label="Clone Level" title="Clone">⧉</button><button class="icon-button move-level-up" data-index="${index}" type="button" aria-label="Đưa lên" title="Đưa lên">↑</button><button class="icon-button move-level-down" data-index="${index}" type="button" aria-label="Đưa xuống" title="Đưa xuống">↓</button><button class="icon-button delete-level" data-index="${index}" type="button" aria-label="Xóa Level" title="Xóa">×</button></div>`;
     return `<tr class="level-summary-row"><td rowspan="3" class="level-number">L${index + 1}</td><td rowspan="3" class="level-cap">${money(level.cap)}</td>${phases.map((phase, phaseIndex) => `<td class="phase-time-summary"><div class="phase-time-content"><span>${phaseTime(phase)}</span>${phaseInfo(phase, `P${phaseIndex + 1}`)}</div></td>`).join("")}<td rowspan="3">${actions}</td></tr>
       <tr class="level-detail-row">${phases.map(phase => `<td><span>Target Expect:</span> <strong>${targetExpect(phase)}</strong></td>`).join("")}</tr>
       <tr class="level-detail-row">${phases.map(phase => `<td><span>Max Drawdown:</span> <strong>${money(phase.max_drawdown)}</strong></td>`).join("")}</tr>`;
@@ -151,6 +151,7 @@ function renderLevels() {
   $("#levelEmpty").classList.toggle("hidden", state.levels.length > 0);
   $(".level-table-wrap").classList.toggle("hidden", state.levels.length === 0);
   $$(".edit-level").forEach(button => button.addEventListener("click", () => openLevel(Number(button.dataset.index))));
+  $$(".clone-level").forEach(button => button.addEventListener("click", () => cloneLevel(Number(button.dataset.index))));
   $$(".move-level-up").forEach(button => button.addEventListener("click", () => moveLevel(Number(button.dataset.index), -1)));
   $$(".move-level-down").forEach(button => button.addEventListener("click", () => moveLevel(Number(button.dataset.index), 1)));
   $$(".delete-level").forEach(button => button.addEventListener("click", () => deleteLevel(Number(button.dataset.index))));
@@ -178,6 +179,12 @@ async function moveLevel(index, offset) {
   const destination = index + offset; if (destination < 0 || destination >= state.levels.length) return;
   [state.levels[index], state.levels[destination]] = [state.levels[destination], state.levels[index]];
   try { await persistLevels("Đã sắp xếp Level"); } catch (error) { showToast(error.message, true); await loadJournal(); }
+}
+async function cloneLevel(index) {
+  const previous = [...state.levels], cloned = JSON.parse(JSON.stringify(state.levels[index]));
+  cloned.id = crypto.randomUUID(); state.levels.splice(index + 1, 0, cloned);
+  try { await persistLevels(`Đã clone Level L${index + 1}`); }
+  catch (error) { state.levels = previous; renderLevels(); showToast(error.message, true); }
 }
 async function deleteLevel(index) {
   if (!confirm(`Xóa Level L${index + 1}?`)) return;
