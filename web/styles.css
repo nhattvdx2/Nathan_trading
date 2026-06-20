@@ -158,6 +158,15 @@ label input, label select, label textarea { margin-top: 6px; color: var(--text);
 .trade-table { min-width: 1420px; }
 .trade-table-wrap { margin-top: 18px; }
 .note-cell { min-width: 220px; max-width: 320px; white-space: pre-wrap; }
+.history-settings { margin-top: 18px; }
+.history-settings .inline-heading h3 { margin-bottom: 0; }
+.collapse-button { width: 32px; height: 32px; font-size: 20px; }
+.settings-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+.pagination-bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.pagination-controls { display: flex; align-items: end; gap: 8px; }
+.pagination-controls label { min-width: 110px; }
+.pagination-controls select { padding: 7px 9px; }
+.pagination-controls .button:disabled { cursor: not-allowed; }
 .bucket-0 { background: #152019; }
 .bucket-1 { background: #171b26; }
 .bucket-2 { background: #211a16; }
@@ -183,4 +192,6 @@ label input, label select, label textarea { margin-top: 6px; color: var(--text);
   .table-toolbar, .history-filters { align-items: stretch; flex-direction: column; }
   .table-toolbar .button { width: 100%; }
   .chart-wide { grid-column: span 1; }
+  .pagination-bar, .pagination-controls { align-items: stretch; flex-direction: column; }
+  .pagination-controls .button, .pagination-controls label { width: 100%; }
 }

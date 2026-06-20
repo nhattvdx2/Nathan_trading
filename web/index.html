@@ -17,7 +17,7 @@
 
   <nav class="tabs" aria-label="Điều hướng chính">
     <button class="tab active" data-tab="system">Hiệu năng VPS</button>
-    <button class="tab" data-tab="plans">Trading Plan</button>
+    <button class="tab" data-tab="plans">Trading</button>
   </nav>
 
   <main>
@@ -51,29 +51,21 @@
       <div class="section-heading">
         <div>
           <p class="eyebrow">Kỷ luật trước quyết định</p>
-          <h2>Trading Plan</h2>
+          <h2>Trading</h2>
           <p class="muted">Quản lý quy tắc theo Level và theo dõi hiệu quả giao dịch.</p>
         </div>
       </div>
 
       <div class="subtabs trading-subtabs">
-        <button class="subtab active" data-trading-panel="master">Plan tổng</button>
+        <button class="subtab active" data-trading-panel="overview">Overview</button>
         <button class="subtab" data-trading-panel="history">Lịch sử vào lệnh</button>
+        <button class="subtab" data-trading-panel="report">Report</button>
       </div>
 
-      <section id="masterTradingPanel" class="trading-panel active">
-        <div class="settings-card">
-          <div class="inline-heading"><h3>Cấu hình tài khoản và hợp đồng</h3><button id="saveSettingsBtn" class="button secondary small">Lưu cấu hình</button></div>
-          <div class="settings-grid">
-            <label>Cap khởi tạo (USD)<input id="initialCap" type="number" min="0" step="any"></label>
-            <label>Contract size XAU<input id="contractXau" type="number" min="0.000001" step="any"></label>
-            <label>Contract size NAS100<input id="contractNas" type="number" min="0.000001" step="any"></label>
-            <label>Contract size S&amp;P500<input id="contractSp" type="number" min="0.000001" step="any"></label>
-          </div>
-        </div>
+      <section id="overviewTradingPanel" class="trading-panel active">
         <div class="table-toolbar">
           <p class="muted">SL/TP tiêu chuẩn được tính bằng USD.</p>
-          <div><button id="addLevelBtn" class="button secondary small">+ Level</button> <button id="saveLevelsBtn" class="button primary small">Lưu Plan tổng</button></div>
+          <div><button id="addLevelBtn" class="button secondary small">+ Level</button> <button id="saveLevelsBtn" class="button primary small">Lưu Overview</button></div>
         </div>
         <div class="wide-table level-table-wrap">
           <table class="level-table">
@@ -93,12 +85,6 @@
           </div>
           <button id="newTradeBtn" class="button primary">+ Thêm lệnh</button>
         </div>
-        <div id="journalMetrics" class="metric-grid journal-metrics"></div>
-        <div class="chart-grid">
-          <article class="chart-card"><h3>Tần suất vào lệnh</h3><div id="frequencyChart" class="chart-root"></div></article>
-          <article class="chart-card"><h3>Thắng / Thua</h3><div id="outcomeChart" class="chart-root"></div></article>
-          <article class="chart-card chart-wide"><h3>Đường vốn</h3><div id="equityChart" class="chart-root"></div></article>
-        </div>
         <div class="wide-table trade-table-wrap">
           <table class="trade-table">
             <thead><tr><th>Ngày</th><th>Time open</th><th>Cặp</th><th>Hướng</th><th>Size</th><th>Giá open</th><th>Time closed</th><th>Giá closed</th><th>Fee</th><th>P&amp;L</th><th>Cap</th><th>Chú thích</th><th>Thao tác</th></tr></thead>
@@ -106,6 +92,45 @@
           </table>
         </div>
         <div id="tradeEmpty" class="empty-state">Chưa có lệnh phù hợp với bộ lọc.</div>
+        <div class="settings-card history-settings">
+          <div class="inline-heading">
+            <h3>Cấu hình tài khoản và hợp đồng</h3>
+            <button id="toggleSettingsBtn" class="icon-button collapse-button" type="button" aria-expanded="true" aria-controls="settingsContent" aria-label="Thu gọn cấu hình">−</button>
+          </div>
+          <div id="settingsContent">
+            <div class="settings-grid">
+              <label>Cap khởi tạo (USD)<input id="initialCap" type="number" min="0" step="any"></label>
+              <label>Contract size XAU<input id="contractXau" type="number" min="0.000001" step="any"></label>
+              <label>Contract size NAS100<input id="contractNas" type="number" min="0.000001" step="any"></label>
+              <label>Contract size S&amp;P500<input id="contractSp" type="number" min="0.000001" step="any"></label>
+            </div>
+            <div class="settings-actions"><button id="saveSettingsBtn" class="button secondary small">Lưu cấu hình</button></div>
+          </div>
+        </div>
+        <div class="pagination-bar">
+          <span id="historyPageInfo" class="muted"></span>
+          <div class="pagination-controls">
+            <button id="previousHistoryPage" class="button secondary small" type="button">← Trước</button>
+            <button id="nextHistoryPage" class="button secondary small" type="button">Sau →</button>
+            <label>Số record<select id="historyPageSize"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label>
+          </div>
+        </div>
+      </section>
+
+      <section id="reportTradingPanel" class="trading-panel">
+        <div class="table-toolbar report-toolbar">
+          <div class="history-filters">
+            <label>Từ ngày<input id="reportStart" type="date"></label>
+            <label>Đến ngày<input id="reportEnd" type="date"></label>
+            <label>Khung phân tích<select id="reportBucket"><option value="1h">1 giờ</option><option value="4h">4 giờ</option><option value="1d">1 ngày</option></select></label>
+          </div>
+        </div>
+        <div id="journalMetrics" class="metric-grid journal-metrics"></div>
+        <div class="chart-grid">
+          <article class="chart-card"><h3>Tần suất vào lệnh</h3><div id="frequencyChart" class="chart-root"></div></article>
+          <article class="chart-card"><h3>Thắng / Thua</h3><div id="outcomeChart" class="chart-root"></div></article>
+          <article class="chart-card chart-wide"><h3>Đường vốn</h3><div id="equityChart" class="chart-root"></div></article>
+        </div>
       </section>
     </section>
   </main>

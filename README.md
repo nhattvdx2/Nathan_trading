@@ -61,7 +61,7 @@ Sau đó truy cập `http://127.0.0.1:8080`. Dashboard có hai tab:
 - **Hiệu năng VPS:** CPU, RAM, ổ đĩa, top tiến trình CPU/RAM, systemd, Docker
   và phân tích các thư mục lớn. Không có tiến trình giám sát nền; hệ thống chỉ
   đo khi bấm nút.
-- **Trading Plan:** gồm Plan tổng theo Level/P1/P2/P3 và lịch sử vào lệnh cho
+- **Trading:** gồm Overview theo Level/P1/P2/P3, Lịch sử vào lệnh và Report cho
   XAU, NAS100, S&P500; tự tính P&L, cap, thời gian giữ lệnh, tỷ lệ thắng/thua
   và Max Drawdown.
 

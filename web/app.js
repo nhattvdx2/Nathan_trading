@@ -1,4 +1,4 @@
-const state = { csrf: "", scanRoots: [], system: null, systemPanel: "cpu", tradingPanel: "master", settings: null, levels: [], trades: [] };
+const state = { csrf: "", scanRoots: [], system: null, systemPanel: "cpu", tradingPanel: "overview", settings: null, levels: [], trades: [], historyPage: 1, historyPageSize: 10 };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
@@ -155,22 +155,29 @@ async function loadJournal() {
   const [settings, levels, tradeData] = await Promise.all([api("/api/trading/settings"), api("/api/trading/levels"), api("/api/trading/trades")]);
   state.settings = settings; state.levels = levels.levels; state.trades = tradeData.trades;
   $("#initialCap").value = settings.initial_cap; $("#contractXau").value = settings.contract_sizes.XAU; $("#contractNas").value = settings.contract_sizes.NAS100; $("#contractSp").value = settings.contract_sizes.SP500;
-  renderLevels(); renderHistory();
+  renderLevels(); renderHistory(); renderReport();
 }
 $("#saveSettingsBtn").addEventListener("click", async () => {
   try { state.settings = await api("/api/trading/settings", { method: "PUT", body: JSON.stringify({ initial_cap: readNumber("#initialCap"), contract_sizes: { XAU: readNumber("#contractXau"), NAS100: readNumber("#contractNas"), SP500: readNumber("#contractSp") } }) }); await loadTrades(); showToast("Đã lưu cấu hình"); }
   catch (error) { showToast(error.message, true); }
 });
+$("#toggleSettingsBtn").addEventListener("click", event => {
+  const content = $("#settingsContent"), expanded = event.currentTarget.getAttribute("aria-expanded") === "true";
+  content.classList.toggle("hidden", expanded);
+  event.currentTarget.setAttribute("aria-expanded", String(!expanded));
+  event.currentTarget.setAttribute("aria-label", expanded ? "Mở cấu hình" : "Thu gọn cấu hình");
+  event.currentTarget.textContent = expanded ? "+" : "−";
+});
 $("#addLevelBtn").addEventListener("click", () => { state.levels.push({ id: crypto.randomUUID(), cap: null, p1: emptyPhase(), p2: emptyPhase(), p3: emptyPhase() }); renderLevels(); });
-$("#saveLevelsBtn").addEventListener("click", async () => { try { const result = await api("/api/trading/levels", { method: "PUT", body: JSON.stringify({ levels: collectLevels() }) }); state.levels = result.levels; renderLevels(); showToast("Đã lưu Plan tổng"); } catch (error) { showToast(error.message, true); } });
+$("#saveLevelsBtn").addEventListener("click", async () => { try { const result = await api("/api/trading/levels", { method: "PUT", body: JSON.stringify({ levels: collectLevels() }) }); state.levels = result.levels; renderLevels(); showToast("Đã lưu Overview"); } catch (error) { showToast(error.message, true); } });
 
 function bucketKey(openedAt, bucket) {
   const date = new Date(openedAt); const hours = bucket === "4h" ? Math.floor(date.getHours() / 4) * 4 : bucket === "1d" ? 0 : date.getHours();
   const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   return bucket === "1d" ? day : `${day} ${String(hours).padStart(2, "0")}:00`;
 }
-function filteredTrades() {
-  const start = $("#historyStart").value, end = $("#historyEnd").value;
+function filteredTrades(startSelector, endSelector) {
+  const start = $(startSelector).value, end = $(endSelector).value;
   return state.trades.filter(trade => { const day = trade.opened_at.slice(0, 10); return (!start || day >= start) && (!end || day <= end); });
 }
 function holdingLabel(minutes) { if (minutes == null) return "—"; if (minutes < 60) return `${Math.round(minutes)} phút`; const hours = minutes / 60; return hours < 24 ? `${hours.toFixed(1)} giờ` : `${(hours / 24).toFixed(1)} ngày`; }
@@ -202,12 +209,22 @@ function outcomeBars(wins, losses, flat) {
   return `<svg viewBox="0 0 430 210" role="img">${entries.map(([label, value, className], index) => `<g><text x="10" y="${48 + index * 58}">${label}</text><rect class="${className}" x="70" y="${28 + index * 58}" width="${value / maximum * 300}" height="28" rx="6"/><text x="${80 + value / maximum * 300}" y="${48 + index * 58}">${value}</text></g>`).join("")}</svg>`;
 }
 function renderHistory() {
-  const trades = filteredTrades(), closed = trades.filter(trade => trade.pnl != null), analysisClosed = analysisSeries(closed), bucket = $("#historyBucket").value;
-  const keys = [...new Set(trades.map(trade => bucketKey(trade.opened_at, bucket)))].sort(), colorByKey = Object.fromEntries(keys.map((key, index) => [key, index % 6]));
+  const filtered = filteredTrades("#historyStart", "#historyEnd"), bucket = $("#historyBucket").value;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / state.historyPageSize));
+  state.historyPage = Math.min(Math.max(state.historyPage, 1), totalPages);
+  const startIndex = (state.historyPage - 1) * state.historyPageSize, trades = filtered.slice(startIndex, startIndex + state.historyPageSize);
+  const keys = [...new Set(filtered.map(trade => bucketKey(trade.opened_at, bucket)))].sort(), colorByKey = Object.fromEntries(keys.map((key, index) => [key, index % 6]));
   $("#tradeTableBody").innerHTML = trades.map(trade => { const opened = new Date(trade.opened_at), closedAt = trade.closed_at ? new Date(trade.closed_at) : null; return `<tr class="bucket-${colorByKey[bucketKey(trade.opened_at, bucket)]}"><td>${opened.toLocaleDateString("vi-VN")}</td><td>${opened.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</td><td><code>${trade.symbol === "SP500" ? "S&P500" : trade.symbol}</code></td><td><span class="direction ${trade.direction}">${trade.direction.toUpperCase()}</span></td><td>${trade.size}</td><td>${trade.open_price}</td><td>${closedAt ? closedAt.toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"}</td><td>${trade.close_price ?? "—"}</td><td>${money(trade.fee)}</td><td class="${trade.pnl > 0 ? "positive" : trade.pnl < 0 ? "negative" : ""}">${money(trade.pnl)}</td><td>${money(trade.cap_after)}</td><td class="note-cell">${escapeHtml(trade.note || "—")}</td><td><div class="row-actions"><button class="button secondary small edit-trade" data-id="${trade.id}">Sửa</button><button class="button danger small delete-trade" data-id="${trade.id}">Xóa</button></div></td></tr>`; }).join("");
-  $("#tradeEmpty").classList.toggle("hidden", trades.length > 0); $(".trade-table-wrap").classList.toggle("hidden", trades.length === 0);
+  $("#tradeEmpty").classList.toggle("hidden", filtered.length > 0); $(".trade-table-wrap").classList.toggle("hidden", filtered.length === 0);
+  $("#historyPageInfo").textContent = filtered.length ? `${startIndex + 1}–${Math.min(startIndex + state.historyPageSize, filtered.length)} / ${filtered.length} record · Trang ${state.historyPage}/${totalPages}` : "0 record";
+  $("#previousHistoryPage").disabled = state.historyPage <= 1;
+  $("#nextHistoryPage").disabled = state.historyPage >= totalPages;
+  $("#historyPageSize").value = String(state.historyPageSize);
   $$(".edit-trade").forEach(button => button.addEventListener("click", () => openTrade(state.trades.find(trade => trade.id === button.dataset.id))));
   $$(".delete-trade").forEach(button => button.addEventListener("click", () => deleteTrade(button.dataset.id)));
+}
+function renderReport() {
+  const trades = filteredTrades("#reportStart", "#reportEnd"), closed = trades.filter(trade => trade.pnl != null), analysisClosed = analysisSeries(closed), bucket = $("#reportBucket").value;
   const wins = closed.filter(item => item.pnl > 0).length, losses = closed.filter(item => item.pnl < 0).length, flat = closed.length - wins - losses, holdings = closed.map(item => item.holding_minutes), dd = drawdown(analysisClosed);
   $("#journalMetrics").innerHTML = [metricCard("Lệnh đã đóng", closed.length, `${trades.length - closed.length} lệnh đang mở`), metricCard("Thời gian giữ TB", holdingLabel(holdings.length ? holdings.reduce((a, b) => a + b, 0) / holdings.length : null), `Trung vị ${holdingLabel(median(holdings))}`), metricCard("P&L", money(closed.reduce((sum, item) => sum + item.pnl, 0)), `${wins} thắng · ${losses} thua`), metricCard("Max Drawdown", money(dd.amount), `${dd.percent.toFixed(2)}%`, dd.amount ? "danger" : "normal")].join("");
   const frequency = Object.entries(trades.reduce((map, trade) => { const key = bucketKey(trade.opened_at, bucket); map[key] = (map[key] || 0) + 1; return map; }, {})).sort(([a], [b]) => a.localeCompare(b));
@@ -215,7 +232,7 @@ function renderHistory() {
   $("#outcomeChart").innerHTML = closed.length ? outcomeBars(wins, losses, flat) : `<div class="chart-empty">Chưa có dữ liệu</div>`;
   $("#equityChart").innerHTML = lineChart(analysisClosed);
 }
-async function loadTrades() { const result = await api("/api/trading/trades"); state.trades = result.trades; renderHistory(); }
+async function loadTrades() { const result = await api("/api/trading/trades"); state.trades = result.trades; renderHistory(); renderReport(); }
 function localParts(value) { if (!value) return ["", ""]; return value.split("T"); }
 function localToday() { const date = new Date(), offset = date.getTimezoneOffset() * 60000; return new Date(date.getTime() - offset).toISOString().slice(0, 10); }
 function openTrade(trade = null) {
@@ -235,7 +252,11 @@ $("#closeTradeDialogBtn").addEventListener("click", () => $("#tradeDialog").clos
 $("#tradeSymbol").addEventListener("change", event => { if (!$("#tradeId").value) $("#tradeSize").value = event.target.value === "XAU" ? 0.01 : 0.1; });
 $("#tradeForm").addEventListener("submit", async event => { event.preventDefault(); const id = $("#tradeId").value; try { await api(id ? `/api/trading/trades/${id}` : "/api/trading/trades", { method: id ? "PUT" : "POST", body: JSON.stringify(collectTrade()) }); $("#tradeDialog").close(); await loadTrades(); showToast("Đã lưu lệnh"); } catch (error) { showToast(error.message, true); } });
 async function deleteTrade(id) { if (!confirm("Xóa lệnh này? Cap và Drawdown sẽ được tính lại.")) return; try { await api(`/api/trading/trades/${id}`, { method: "DELETE" }); await loadTrades(); showToast("Đã xóa lệnh"); } catch (error) { showToast(error.message, true); } }
-$$('#historyStart, #historyEnd, #historyBucket').forEach(input => input.addEventListener('change', renderHistory));
+$$('#historyStart, #historyEnd, #historyBucket').forEach(input => input.addEventListener('change', () => { state.historyPage = 1; renderHistory(); }));
+$("#historyPageSize").addEventListener("change", event => { state.historyPageSize = Number(event.target.value); state.historyPage = 1; renderHistory(); });
+$("#previousHistoryPage").addEventListener("click", () => { state.historyPage -= 1; renderHistory(); });
+$("#nextHistoryPage").addEventListener("click", () => { state.historyPage += 1; renderHistory(); });
+$$('#reportStart, #reportEnd, #reportBucket').forEach(input => input.addEventListener('change', renderReport));
 
 (async function init() {
   try {
