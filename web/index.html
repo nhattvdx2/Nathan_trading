@@ -84,7 +84,7 @@
           </div>
           <div id="settingsContent" class="hidden">
             <div class="settings-grid">
-              <label>Cap khởi tạo (USD)<input id="initialCap" type="number" min="0" step="any"></label>
+              <label>Cap khởi tạo ($)<input id="initialCap" type="number" min="0" step="any"></label>
               <label>Contract size XAU<input id="contractXau" type="number" min="0.000001" step="any"></label>
               <label>Contract size NAS100<input id="contractNas" type="number" min="0.000001" step="any"></label>
               <label>Contract size S&amp;P500<input id="contractSp" type="number" min="0.000001" step="any"></label>
@@ -165,7 +165,7 @@
             <aside class="report-insights-column">
               <div id="reportSummary" class="report-summary"></div>
               <section class="ranking-section">
-                <div class="report-heading"><h3>Xếp hạng P&amp;L</h3><span class="muted">P&amp;L (USD)</span></div>
+                <div class="report-heading"><h3>Xếp hạng P&amp;L</h3><span class="muted">P&amp;L ($)</span></div>
                 <div id="symbolRanking" class="symbol-ranking"></div>
               </section>
             </aside>
@@ -195,7 +195,7 @@
         <button type="button" id="closeLevelDialogBtn" class="icon-button" aria-label="Đóng">×</button>
       </div>
       <input id="levelId" type="hidden">
-      <div class="form-section"><label>Vốn (USD)<input id="levelCap" type="number" min="0" step="any" required></label></div>
+      <div class="form-section"><label>Vốn ($)<input id="levelCap" type="number" min="0" step="any" required></label></div>
       <div id="levelPhaseForms" class="level-phase-forms"></div>
       <div class="dialog-actions">
         <button type="button" id="cancelLevelBtn" class="button secondary">Hủy</button>
@@ -224,7 +224,7 @@
         <label>Ngày đóng<input id="tradeCloseDate" type="date"></label>
         <label>Time closed<input id="tradeCloseTime" type="time"></label>
         <label>Giá closed<input id="tradeClosePrice" type="number" min="0" step="any"></label>
-        <label>Fee (USD)<input id="tradeFee" type="number" min="0" step="any" value="0" required></label>
+        <label>Fee ($)<input id="tradeFee" type="number" min="0" step="any" value="0" required></label>
         <label class="span-2">Chú thích<textarea id="tradeNote" rows="4" maxlength="2000"></textarea></label>
       </div>
 
@@ -246,7 +246,7 @@
         <label>Ngày<input id="cashFlowDate" type="date" required></label>
         <label>Giờ<input id="cashFlowTime" type="time" required></label>
         <label>Hướng<select id="cashFlowDirection"><option value="deposit">Nạp</option><option value="withdraw">Rút</option></select></label>
-        <label>Số tiền (USD)<input id="cashFlowAmount" type="number" min="0.000001" step="any" required></label>
+        <label>Số tiền ($)<input id="cashFlowAmount" type="number" min="0.000001" step="any" required></label>
       </div>
       <div class="dialog-actions">
         <button type="button" id="cancelCashFlowBtn" class="button secondary">Hủy</button>

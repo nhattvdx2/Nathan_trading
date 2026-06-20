@@ -110,7 +110,7 @@ $("#quickCheckBtn").addEventListener("click", async event => {
 });
 
 function readNumber(id) { const value = $(id).value; return value === "" ? null : Number(value); }
-function money(value) { return value == null ? "—" : new Intl.NumberFormat("vi-VN", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value); }
+function money(value) { return value == null ? "—" : `${new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)} $`; }
 function numberInput(field, value, extra = "") { return `<input data-field="${field}" type="number" min="0" step="any" value="${value ?? ""}" ${extra}>`; }
 
 function emptyPhase() {
@@ -124,7 +124,7 @@ function phaseForm(name, value = emptyPhase()) {
   return `<section class="phase-editor" data-phase="${name}">
     <h3>${name.toUpperCase()}</h3>
     <div class="phase-time"><label>Từ<input data-field="entry_start" type="time" value="${escapeHtml(value.entry_start || "")}"></label><label>Đến<input data-field="entry_end" type="time" value="${escapeHtml(value.entry_end || "")}"></label></div>
-    <div class="phase-targets"><label>Target Expect From (USD)<input data-field="target_expect_from" type="number" min="0" step="any" value="${value.target_expect_from ?? value.target_total ?? ""}"></label><label>Target Expect To (USD)<input data-field="target_expect_to" type="number" min="0" step="any" value="${value.target_expect_to ?? value.target_total ?? ""}"></label><label class="phase-target-wide">Max Drawdown (USD)<input data-field="max_drawdown" type="number" min="0" step="any" value="${value.max_drawdown ?? ""}"></label></div>
+    <div class="phase-targets"><label>Target Expect From ($)<input data-field="target_expect_from" type="number" min="0" step="any" value="${value.target_expect_from ?? value.target_total ?? ""}"></label><label>Target Expect To ($)<input data-field="target_expect_to" type="number" min="0" step="any" value="${value.target_expect_to ?? value.target_total ?? ""}"></label><label class="phase-target-wide">Max Drawdown ($)<input data-field="max_drawdown" type="number" min="0" step="any" value="${value.max_drawdown ?? ""}"></label></div>
     <label>Chiến lược<textarea data-field="strategy" rows="2">${escapeHtml(value.strategy || "")}</textarea></label>
     <div class="instrument-head"><span>Cặp</span><span>Size</span><span>SL $</span><span>TP $</span></div>
     ${["XAU", "NAS100", "SP500"].map(symbol => { const item = value.instruments?.[symbol] || emptyPhase().instruments[symbol]; return `<div class="instrument-row" data-symbol="${symbol}"><b>${symbol === "SP500" ? "S&P500" : symbol}</b>${numberInput("size", item.size, "required")}${numberInput("stop_loss_usd", item.stop_loss_usd)}${numberInput("take_profit_usd", item.take_profit_usd)}</div>`; }).join("")}
@@ -293,7 +293,7 @@ function renderPnlCalendar() {
   const allClosed = state.trades.filter(trade => trade.cap_after != null).sort((a, b) => a.closed_at.localeCompare(b.closed_at) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
   const currentCapital = state.currentCapital ?? (allClosed.length ? allClosed[allClosed.length - 1].cap_after : initialCap), allOpen = state.trades.filter(trade => trade.pnl == null).length;
   $("#reportSummary").innerHTML = [
-    ["P&L giao dịch tháng (USD)", signedMoney(monthPnl), monthPnl], ["ROI", `${roi.toFixed(2)}%`, roi], ["Tỷ lệ thắng", `${monthClosed.length ? (monthWins / monthClosed.length * 100).toFixed(2) : "0.00"}%`, null], ["Tổng vị thế", monthTrades.length, null], ["Vốn còn lại", money(currentCapital), currentCapital - initialCap], ["Lệnh đang mở", allOpen, null]
+    ["P&L giao dịch tháng ($)", signedMoney(monthPnl), monthPnl], ["ROI", `${roi.toFixed(2)}%`, roi], ["Tỷ lệ thắng", `${monthClosed.length ? (monthWins / monthClosed.length * 100).toFixed(2) : "0.00"}%`, null], ["Tổng vị thế", monthTrades.length, null], ["Vốn còn lại", money(currentCapital), currentCapital - initialCap], ["Lệnh đang mở", allOpen, null]
   ].map(([label, value, tone]) => `<div><span>${label}</span><strong class="${tone > 0 ? "positive" : tone < 0 ? "negative" : ""}">${value}</strong></div>`).join("");
 }
 function renderSymbolRanking(trades) {
