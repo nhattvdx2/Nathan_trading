@@ -174,6 +174,12 @@ label input, label select, label textarea { margin-top: 6px; color: var(--text);
 .report-range-tabs button.active { color: var(--text); background: #252a33; box-shadow: inset 0 0 0 1px #313743; }
 .report-custom-range { display: flex; gap: 10px; margin-top: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: #0f1318; }
 .report-custom-range label { min-width: 170px; }
+.report-main-grid { display: flex; flex-direction: column; }
+.report-calendar-column, .report-insights-column { display: contents; }
+.report-calendar-heading { order: 1; }
+.report-summary { order: 2; }
+.report-calendar-content { order: 3; }
+.ranking-section { order: 4; }
 .report-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 30px 0 14px; }
 .report-heading h3 { margin: 0; font-size: 22px; }
 .month-switcher { display: flex; align-items: center; gap: 10px; }
@@ -214,6 +220,17 @@ label input, label select, label textarea { margin-top: 6px; color: var(--text);
 .bucket-4 { background: #142023; }
 .bucket-5 { background: #211c12; }
 .trade-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+@media (min-width: 901px) {
+  .report-shell { max-width: 1180px; }
+  .report-main-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(340px, .75fr); gap: 32px; align-items: start; }
+  .report-calendar-column { display: block; min-width: 0; }
+  .report-insights-column { display: grid; min-width: 0; gap: 24px; padding-top: 30px; }
+  .report-insights-column .report-summary,
+  .report-insights-column .ranking-section { margin: 0; padding: 20px; border: 1px solid var(--border); border-radius: 14px; background: #0f1318; }
+  .report-insights-column .ranking-section .report-heading { margin-top: 0; }
+  .report-insights-column .ranking-row { grid-template-columns: 92px minmax(90px, 1fr) 100px; gap: 10px; }
+}
 
 @media (max-width: 850px) {
   .metric-grid { grid-template-columns: 1fr 1fr; }

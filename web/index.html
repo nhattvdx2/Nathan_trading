@@ -132,22 +132,30 @@
             <label>Đến ngày<input id="reportEnd" type="date"></label>
           </div>
 
-          <div class="report-heading">
-            <h3>Lịch P&amp;L</h3>
-            <div class="month-switcher">
-              <button id="previousReportMonth" type="button" aria-label="Tháng trước">‹</button>
-              <strong id="reportMonthLabel"></strong>
-              <button id="nextReportMonth" type="button" aria-label="Tháng sau">›</button>
+          <div class="report-main-grid">
+            <div class="report-calendar-column">
+              <div class="report-heading report-calendar-heading">
+                <h3>Lịch P&amp;L</h3>
+                <div class="month-switcher">
+                  <button id="previousReportMonth" type="button" aria-label="Tháng trước">‹</button>
+                  <strong id="reportMonthLabel"></strong>
+                  <button id="nextReportMonth" type="button" aria-label="Tháng sau">›</button>
+                </div>
+              </div>
+              <div class="report-calendar-content">
+                <div class="calendar-weekdays"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>
+                <div id="reportCalendar" class="pnl-calendar"></div>
+              </div>
             </div>
-          </div>
-          <div id="reportSummary" class="report-summary"></div>
-          <div class="calendar-weekdays"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>
-          <div id="reportCalendar" class="pnl-calendar"></div>
 
-          <section class="ranking-section">
-            <div class="report-heading"><h3>Xếp hạng P&amp;L</h3><span class="muted">P&amp;L (USD)</span></div>
-            <div id="symbolRanking" class="symbol-ranking"></div>
-          </section>
+            <aside class="report-insights-column">
+              <div id="reportSummary" class="report-summary"></div>
+              <section class="ranking-section">
+                <div class="report-heading"><h3>Xếp hạng P&amp;L</h3><span class="muted">P&amp;L (USD)</span></div>
+                <div id="symbolRanking" class="symbol-ranking"></div>
+              </section>
+            </aside>
+          </div>
 
           <section class="report-details">
             <div class="report-heading">
