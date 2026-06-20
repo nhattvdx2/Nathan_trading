@@ -1,139 +1,280 @@
 # Get Data Trading
 
-Incrementally update OANDA XAUUSD candle history in CSV files. The price feed is
-`OANDA:XAUUSD`, read from TradingView's public chart stream, so no OANDA token or
-third-party Python package is required.
+Chương trình tải và cập nhật tăng dần dữ liệu nến vàng `OANDA:XAUUSD` vào các
+file CSV. Dữ liệu được đọc từ luồng biểu đồ công khai của TradingView, vì vậy
+không cần tài khoản MT5, OANDA API token hoặc thư viện Python bên thứ ba.
 
-The link:
+Biểu đồ nguồn:
 
 ```text
 https://vn.tradingview.com/chart/?symbol=OANDA%3AXAUUSD
 ```
 
-maps to TradingView symbol:
+## Yêu cầu hệ thống
 
-```text
-OANDA:XAUUSD
-```
+- Python 3.9 trở lên.
+- Có kết nối Internet.
+- Không cần tạo môi trường ảo hoặc chạy `pip install`.
+- VPS tự động cập nhật cần Linux sử dụng systemd, Git và `flock`.
 
-## Requirements
-
-Python 3.9 or newer. No third-party package or virtual environment is required.
+Kiểm tra phiên bản Python:
 
 ```bash
 python3 --version
 ```
 
-## Update One Timeframe
+## Chạy thủ công
+
+Cập nhật một khung thời gian:
 
 ```bash
 python3 market_history_export.py --timeframe 1H
 ```
 
-## Update Multiple Timeframes
+Cập nhật nhiều khung thời gian trong một lần chạy:
 
 ```bash
-python3 market_history_export.py --timeframes D 4H 1H 15M
+python3 market_history_export.py --timeframes D 4H 1H 15M 5M 1M
 ```
 
-Output files are saved to `data/` with stable names:
+Các khung thời gian được hỗ trợ:
 
-- `OANDA_XAUUSD_D.csv`
-- `OANDA_XAUUSD_4H.csv`
-- `OANDA_XAUUSD_1H.csv`
-- `OANDA_XAUUSD_15M.csv`
+- Phút: `1M`, `3M`, `5M`, `15M`, `30M`.
+- Giờ: `1H`, `2H`, `4H`.
+- Dài hạn: `D`, `W`, `MN`.
+- Các tên cũ như `M15`, `H1`, `H4`, `D1` vẫn được chấp nhận.
 
-Legacy timeframe names such as `D1`, `H4`, `H1`, and `M15` are also accepted.
-
-## Timeframes
-
-Preferred values:
-
-- `1M`, `3M`, `5M`, `15M`, `30M`
-- `1H`, `2H`, `4H`
-- `D`, `W`, `MN`
-
-## Update Behavior
-
-- All timestamps are stored in UTC.
-- If a file exists, the script starts one candle before its latest timestamp.
-- Existing and downloaded candles are merged by timestamp and sorted ascending.
-- Only closed candles are stored.
-- The completed CSV is written to a temporary file and atomically replaces the
-  destination file.
-- Existing files are validated before an update. Invalid columns, timestamps,
-  duplicates, or ordering stop the update with a clear error.
-- A missing or empty file is initialized using a timeframe-specific history
-  window. The provider may return less data than requested.
-
-The optional `--bars` argument overrides the number of chart bars requested per
-batch:
+Có thể chỉ định số nến yêu cầu trong mỗi lượt tải bằng `--bars`:
 
 ```bash
 python3 market_history_export.py --timeframe 15M --bars 5000
 ```
 
-## CSV Columns
+## File dữ liệu
 
-`timestamp`, `symbol`, `open`, `high`, `low`, `close`, `volume`, `source`.
+Dữ liệu được lưu trong thư mục `data/` với tên file cố định, ví dụ:
 
-## Note
+- `OANDA_XAUUSD_D.csv`
+- `OANDA_XAUUSD_4H.csv`
+- `OANDA_XAUUSD_1H.csv`
+- `OANDA_XAUUSD_15M.csv`
+- `OANDA_XAUUSD_5M.csv`
+- `OANDA_XAUUSD_1M.csv`
 
-TradingView does not provide a public official REST API for historical candles. This script connects to the same chart data stream used by the TradingView web chart for public symbols. For critical production use, a broker/data-vendor API is usually safer.
+Cấu trúc CSV:
 
-## Run Automatically On A VPS Every 4 Hours
+```text
+timestamp,symbol,open,high,low,close,volume,source
+```
 
-The included systemd timer updates all current CSV timeframes, commits changes,
-and pushes them to Git at `00:05`, `04:05`, `08:05`, `12:05`, `16:05`, and
-`20:05` UTC. A small randomized delay prevents every installed instance from
-connecting at exactly the same second.
+Quy tắc cập nhật:
 
-On an Ubuntu/Debian VPS, clone the repository using SSH and configure a GitHub
-deploy key (with write access) or another non-interactive Git credential. Then:
+- Tất cả timestamp sử dụng UTC.
+- Chỉ lưu nến đã đóng, không lưu nến đang chạy.
+- Nếu file đã tồn tại, chương trình tải lại từ trước nến cuối cùng một nến.
+- Dữ liệu cũ và mới được gộp theo timestamp, loại trùng và sắp xếp tăng dần.
+- File hiện có được kiểm tra cấu trúc, timestamp và thứ tự trước khi cập nhật.
+- Dữ liệu được ghi vào file tạm rồi thay thế file chính để tránh hỏng file khi
+  tiến trình bị dừng giữa chừng.
+- Nếu file chưa tồn tại, chương trình tự chọn khoảng lịch sử ban đầu phù hợp với
+  từng khung thời gian. Nguồn cung cấp có thể giới hạn lượng dữ liệu quá cũ.
+
+## Cài đặt trên VPS Ubuntu/Debian
+
+Hướng dẫn dưới đây cài hệ thống tại `/opt/apps/get_data_trading` và chạy bằng
+user riêng `tradingbot`. Không nên chạy tác vụ cập nhật dữ liệu bằng `root`.
+
+### 1. Cài công cụ cần thiết
+
+Đăng nhập VPS bằng user có quyền `sudo` hoặc `root`, sau đó chạy:
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y git python3 util-linux
-git clone git@github.com:nhattvdx2/get_data_trading.git
-cd get_data_trading
-chmod +x scripts/update_and_push.sh deploy/install-systemd.sh
-git config user.name "Trading Data Bot"
-git config user.email "trading-bot@localhost"
-./deploy/install-systemd.sh
+sudo apt-get install -y git python3 openssh-client util-linux
 ```
 
-If you are logged in as root, create a dedicated service user and install for
-that user instead of running the data job as root:
+### 2. Tạo user chạy dịch vụ
 
 ```bash
-useradd --system --create-home --shell /bin/bash tradingbot
-chown -R tradingbot:tradingbot /opt/apps/get_data_trading
-SERVICE_USER=tradingbot ./deploy/install-systemd.sh
+sudo useradd --system --create-home --shell /bin/bash tradingbot
+sudo mkdir -p /opt/apps
+sudo chown tradingbot:tradingbot /opt/apps
 ```
 
-Test the complete update and push flow immediately:
+Nếu user `tradingbot` đã tồn tại thì có thể bỏ qua lệnh `useradd`.
+
+### 3. Clone source code
+
+Repository công khai có thể được clone qua HTTPS:
+
+```bash
+sudo -u tradingbot -H git clone \
+  https://github.com/nhattvdx2/get_data_trading.git \
+  /opt/apps/get_data_trading
+
+cd /opt/apps/get_data_trading
+```
+
+Không đặt project trong đường dẫn có dấu cách vì systemd service không hỗ trợ
+đường dẫn đó.
+
+### 4. Cấu hình quyền push GitHub
+
+Tác vụ tự động sẽ commit và push CSV mới lên GitHub. Tạo SSH key cho
+`tradingbot`:
+
+```bash
+sudo -u tradingbot -H mkdir -p /home/tradingbot/.ssh
+sudo -u tradingbot -H chmod 700 /home/tradingbot/.ssh
+sudo -u tradingbot -H ssh-keygen \
+  -t ed25519 \
+  -C "tradingbot-vps" \
+  -f /home/tradingbot/.ssh/id_ed25519 \
+  -N ""
+
+sudo cat /home/tradingbot/.ssh/id_ed25519.pub
+```
+
+Sao chép public key vừa hiển thị, sau đó vào repository GitHub:
+
+```text
+Settings > Deploy keys > Add deploy key
+```
+
+Đánh dấu **Allow write access** để VPS có quyền push dữ liệu. Sau khi thêm key,
+chuyển remote sang SSH và kiểm tra kết nối:
+
+```bash
+sudo -u tradingbot -H git -C /opt/apps/get_data_trading remote set-url \
+  origin git@github.com:nhattvdx2/get_data_trading.git
+
+sudo -u tradingbot -H ssh -T git@github.com
+```
+
+Lần kết nối đầu tiên, nhập `yes` để chấp nhận host key của GitHub. Thông báo
+GitHub không hỗ trợ shell là bình thường nếu xác thực thành công.
+
+Cấu hình danh tính dùng khi tạo commit tự động:
+
+```bash
+sudo -u tradingbot -H git -C /opt/apps/get_data_trading config \
+  user.name "Trading Data Bot"
+sudo -u tradingbot -H git -C /opt/apps/get_data_trading config \
+  user.email "trading-bot@localhost"
+```
+
+### 5. Chạy thử thủ công trên VPS
+
+```bash
+sudo -u tradingbot -H bash -lc \
+  'cd /opt/apps/get_data_trading && python3 market_history_export.py --timeframe 1H'
+```
+
+Nếu chạy thành công, file `data/OANDA_XAUUSD_1H.csv` sẽ được cập nhật.
+
+### 6. Cài systemd timer
+
+```bash
+cd /opt/apps/get_data_trading
+sudo chmod +x scripts/update_and_push.sh deploy/install-systemd.sh
+sudo SERVICE_USER=tradingbot ./deploy/install-systemd.sh
+```
+
+Timer mặc định chạy vào `00:05`, `04:05`, `08:05`, `12:05`, `16:05` và
+`20:05` UTC, có thêm độ trễ ngẫu nhiên tối đa 2 phút. Theo giờ Việt Nam, các
+mốc tương ứng là khoảng `07:05`, `11:05`, `15:05`, `19:05`, `23:05` và
+`03:05` ngày hôm sau.
+
+Mỗi lần chạy, hệ thống sẽ:
+
+1. Đồng bộ source mới nhất từ `origin/main` bằng `fetch` và `rebase`.
+2. Cập nhật các file CSV đã cấu hình.
+3. Commit nếu dữ liệu có thay đổi.
+4. Push commit mới lên GitHub.
+
+### 7. Kiểm tra dịch vụ
+
+Chạy tác vụ ngay lập tức:
 
 ```bash
 sudo systemctl start get-data-trading.service
-journalctl -u get-data-trading.service -n 100 --no-pager
 ```
 
-Check the next scheduled runs:
+Xem trạng thái và log:
+
+```bash
+sudo systemctl status get-data-trading.service --no-pager
+sudo journalctl -u get-data-trading.service -n 100 --no-pager
+```
+
+Kiểm tra lịch chạy tiếp theo:
 
 ```bash
 systemctl list-timers get-data-trading.timer
 ```
 
-Optional settings can be placed in `/etc/get-data-trading.env`:
+Theo dõi log trực tiếp:
 
 ```bash
+sudo journalctl -u get-data-trading.service -f
+```
+
+## Tùy chỉnh VPS
+
+Có thể tạo file `/etc/get-data-trading.env` để thay đổi cấu hình:
+
+```bash
+sudo tee /etc/get-data-trading.env >/dev/null <<'EOF'
 TIMEFRAMES="D 4H 1H 15M 5M 1M"
 GIT_REMOTE=origin
 GIT_BRANCH=main
 PYTHON_BIN=python3
+EOF
 ```
 
-After changing that file, no daemon reload is needed. The new values are read on
-the next run. The runner uses `flock`, so a slow update cannot overlap the next
-scheduled one. If the VPS was offline at a scheduled time, `Persistent=true`
-runs one catch-up job after it boots.
+Không cần chạy `daemon-reload` sau khi sửa file này. Giá trị mới được đọc ở lần
+chạy tiếp theo.
+
+Timer sử dụng `flock`, vì vậy hai tiến trình cập nhật không chạy chồng lên nhau.
+Nếu VPS tắt đúng thời điểm đã lên lịch, `Persistent=true` sẽ kích hoạt một lần
+chạy bù sau khi VPS hoạt động trở lại.
+
+## Lỗi thường gặp trên VPS
+
+### `Permission denied (publickey)` khi push
+
+Kiểm tra SSH bằng đúng user dịch vụ:
+
+```bash
+sudo -u tradingbot -H ssh -T git@github.com
+```
+
+Đảm bảo public key đã được thêm vào GitHub Deploy keys và đã bật
+**Allow write access**.
+
+### Service không thể ghi vào repository
+
+```bash
+sudo chown -R tradingbot:tradingbot /opt/apps/get_data_trading
+```
+
+Sau đó chạy lại service và xem log:
+
+```bash
+sudo systemctl start get-data-trading.service
+sudo journalctl -u get-data-trading.service -n 100 --no-pager
+```
+
+### Kiểm tra timer có đang bật không
+
+```bash
+systemctl is-enabled get-data-trading.timer
+systemctl is-active get-data-trading.timer
+```
+
+## Lưu ý về nguồn dữ liệu
+
+TradingView không cung cấp REST API công khai chính thức cho dữ liệu nến lịch
+sử. Chương trình kết nối tới luồng dữ liệu biểu đồ công khai của mã
+`OANDA:XAUUSD`. Với hệ thống giao dịch quan trọng, nên cân nhắc API chính thức
+từ broker hoặc nhà cung cấp dữ liệu chuyên nghiệp.
