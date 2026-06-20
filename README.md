@@ -16,14 +16,12 @@ maps to TradingView symbol:
 OANDA:XAUUSD
 ```
 
-## Install
+## Requirements
 
-No third-party Python package is required for the TradingView exporter.
+Python 3.9 or newer. No third-party package or virtual environment is required.
 
 ```bash
-python3 -m venv venv
-source venv/bin/activate
-python3 -m pip install -r requirements.txt
+python3 --version
 ```
 
 ## Update One Timeframe
