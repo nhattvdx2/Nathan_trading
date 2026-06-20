@@ -130,7 +130,8 @@ label input, label select, label textarea { margin-top: 6px; color: var(--text);
 .level-table td { vertical-align: middle; }
 .level-number { color: var(--accent); font-size: 18px; font-weight: 800; text-align: center; }
 .level-cap { font-size: 16px; font-weight: 750; }
-.phase-time-summary { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; font-weight: 750; }
+.phase-time-summary { position: relative; font-size: 15px; font-weight: 750; }
+.phase-time-content { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .phase-info { position: relative; display: inline-grid; width: 24px; height: 24px; flex: 0 0 auto; color: var(--muted); border: 1px solid var(--border); border-radius: 50%; place-items: center; cursor: help; font-size: 13px; outline: none; }
 .phase-info:hover, .phase-info:focus { color: var(--accent); border-color: #718c34; }
 .phase-tooltip { position: absolute; left: 50%; bottom: calc(100% + 10px); z-index: 20; display: none; width: 330px; padding: 14px; color: var(--text); border: 1px solid #3a4552; border-radius: 12px; background: #111820; box-shadow: 0 16px 40px #000b; font-size: 12px; font-weight: 400; line-height: 1.45; transform: translateX(-50%); }
