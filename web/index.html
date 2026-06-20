@@ -64,8 +64,8 @@
 
       <section id="overviewTradingPanel" class="trading-panel active">
         <div class="table-toolbar">
-          <p class="muted">SL/TP tiêu chuẩn được tính bằng USD.</p>
-          <div><button id="addLevelBtn" class="button secondary small">+ Level</button> <button id="saveLevelsBtn" class="button primary small">Lưu Overview</button></div>
+          <p class="muted">Bảng tóm tắt khung giờ, Target Total và Max Drawdown của từng Level.</p>
+          <button id="addLevelBtn" class="button primary small">+ Thêm Level</button>
         </div>
         <div class="wide-table level-table-wrap">
           <table class="level-table">
@@ -187,6 +187,22 @@
       </section>
     </section>
   </main>
+
+  <dialog id="levelDialog" class="level-dialog">
+    <form id="levelForm" method="dialog">
+      <div class="dialog-heading">
+        <div><p class="eyebrow">Trading Overview</p><h2 id="levelDialogTitle">Thêm Level</h2></div>
+        <button type="button" id="closeLevelDialogBtn" class="icon-button" aria-label="Đóng">×</button>
+      </div>
+      <input id="levelId" type="hidden">
+      <div class="form-section"><label>Vốn (USD)<input id="levelCap" type="number" min="0" step="any" required></label></div>
+      <div id="levelPhaseForms" class="level-phase-forms"></div>
+      <div class="dialog-actions">
+        <button type="button" id="cancelLevelBtn" class="button secondary">Hủy</button>
+        <button type="submit" class="button primary">Lưu Level</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="tradeDialog">
     <form id="tradeForm" method="dialog">

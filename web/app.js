@@ -114,32 +114,38 @@ function money(value) { return value == null ? "—" : new Intl.NumberFormat("vi
 function numberInput(field, value, extra = "") { return `<input data-field="${field}" type="number" min="0" step="any" value="${value ?? ""}" ${extra}>`; }
 
 function emptyPhase() {
-  return { entry_start: "", entry_end: "", strategy: "", instruments: {
+  return { entry_start: "", entry_end: "", target_total: null, max_drawdown: null, strategy: "", instruments: {
     XAU: { size: 0.01, stop_loss_usd: null, take_profit_usd: null },
     NAS100: { size: 0.1, stop_loss_usd: null, take_profit_usd: null },
     SP500: { size: 0.1, stop_loss_usd: null, take_profit_usd: null }
   }};
 }
-function phaseEditor(name, value = emptyPhase()) {
-  return `<div class="phase-editor" data-phase="${name}">
+function phaseForm(name, value = emptyPhase()) {
+  return `<section class="phase-editor" data-phase="${name}">
+    <h3>${name.toUpperCase()}</h3>
     <div class="phase-time"><label>Từ<input data-field="entry_start" type="time" value="${escapeHtml(value.entry_start || "")}"></label><label>Đến<input data-field="entry_end" type="time" value="${escapeHtml(value.entry_end || "")}"></label></div>
+    <div class="phase-targets"><label>Target Total (USD)<input data-field="target_total" type="number" min="0" step="any" value="${value.target_total ?? ""}"></label><label>Max Drawdown (USD)<input data-field="max_drawdown" type="number" min="0" step="any" value="${value.max_drawdown ?? ""}"></label></div>
     <label>Chiến lược<textarea data-field="strategy" rows="2">${escapeHtml(value.strategy || "")}</textarea></label>
     <div class="instrument-head"><span>Cặp</span><span>Size</span><span>SL $</span><span>TP $</span></div>
     ${["XAU", "NAS100", "SP500"].map(symbol => { const item = value.instruments?.[symbol] || emptyPhase().instruments[symbol]; return `<div class="instrument-row" data-symbol="${symbol}"><b>${symbol === "SP500" ? "S&P500" : symbol}</b>${numberInput("size", item.size, "required")}${numberInput("stop_loss_usd", item.stop_loss_usd)}${numberInput("take_profit_usd", item.take_profit_usd)}</div>`; }).join("")}
-  </div>`;
+  </section>`;
 }
+function phaseTime(value = {}) { return value.entry_start || value.entry_end ? `${escapeHtml(value.entry_start || "—")} – ${escapeHtml(value.entry_end || "—")}` : "—"; }
 function renderLevels() {
-  $("#levelTableBody").innerHTML = state.levels.map((level, index) => `<tr class="level-row" data-id="${level.id || crypto.randomUUID()}">
-    <td class="level-number">${index + 1}</td><td>${numberInput("cap", level.cap)}</td>
-    <td>${phaseEditor("p1", level.p1)}</td><td>${phaseEditor("p2", level.p2)}</td><td>${phaseEditor("p3", level.p3)}</td>
-    <td><div class="row-actions"><button class="icon-button move-up" type="button" aria-label="Lên">↑</button><button class="icon-button move-down" type="button" aria-label="Xuống">↓</button><button class="button danger small remove-level" type="button">Xóa</button></div></td></tr>`).join("");
+  $("#levelTableBody").innerHTML = state.levels.map((level, index) => {
+    const phases = [level.p1 || emptyPhase(), level.p2 || emptyPhase(), level.p3 || emptyPhase()];
+    const actions = `<div class="row-actions level-actions"><button class="icon-button edit-level" data-index="${index}" type="button" aria-label="Sửa Level" title="Sửa">✎</button><button class="icon-button move-level-up" data-index="${index}" type="button" aria-label="Đưa lên" title="Đưa lên">↑</button><button class="icon-button move-level-down" data-index="${index}" type="button" aria-label="Đưa xuống" title="Đưa xuống">↓</button><button class="icon-button delete-level" data-index="${index}" type="button" aria-label="Xóa Level" title="Xóa">×</button></div>`;
+    return `<tr class="level-summary-row"><td rowspan="3" class="level-number">L${index + 1}</td><td rowspan="3" class="level-cap">${money(level.cap)}</td>${phases.map(phase => `<td class="phase-time-summary">${phaseTime(phase)}</td>`).join("")}<td rowspan="3">${actions}</td></tr>
+      <tr class="level-detail-row">${phases.map(phase => `<td><span>Target Total:</span> <strong>${money(phase.target_total)}</strong></td>`).join("")}</tr>
+      <tr class="level-detail-row">${phases.map(phase => `<td><span>Max Drawdown:</span> <strong>${money(phase.max_drawdown)}</strong></td>`).join("")}</tr>`;
+  }).join("");
   $("#levelEmpty").classList.toggle("hidden", state.levels.length > 0);
   $(".level-table-wrap").classList.toggle("hidden", state.levels.length === 0);
-  $$(".remove-level").forEach(button => button.addEventListener("click", () => { button.closest("tr").remove(); renumberLevels(); }));
-  $$(".move-up").forEach(button => button.addEventListener("click", () => { const row = button.closest("tr"), previous = row.previousElementSibling; if (previous) row.parentNode.insertBefore(row, previous); renumberLevels(); }));
-  $$(".move-down").forEach(button => button.addEventListener("click", () => { const row = button.closest("tr"), next = row.nextElementSibling; if (next) row.parentNode.insertBefore(next, row); renumberLevels(); }));
+  $$(".edit-level").forEach(button => button.addEventListener("click", () => openLevel(Number(button.dataset.index))));
+  $$(".move-level-up").forEach(button => button.addEventListener("click", () => moveLevel(Number(button.dataset.index), -1)));
+  $$(".move-level-down").forEach(button => button.addEventListener("click", () => moveLevel(Number(button.dataset.index), 1)));
+  $$(".delete-level").forEach(button => button.addEventListener("click", () => deleteLevel(Number(button.dataset.index))));
 }
-function renumberLevels() { $$(".level-row").forEach((row, index) => $(".level-number", row).textContent = index + 1); $("#levelEmpty").classList.toggle("hidden", $$(".level-row").length > 0); }
 function collectPhase(root) {
   const instruments = {};
   $$(".instrument-row", root).forEach(row => instruments[row.dataset.symbol] = {
@@ -147,9 +153,28 @@ function collectPhase(root) {
     stop_loss_usd: $('[data-field="stop_loss_usd"]', row).value,
     take_profit_usd: $('[data-field="take_profit_usd"]', row).value
   });
-  return { entry_start: $('[data-field="entry_start"]', root).value, entry_end: $('[data-field="entry_end"]', root).value, strategy: $('[data-field="strategy"]', root).value, instruments };
+  return { entry_start: $('[data-field="entry_start"]', root).value, entry_end: $('[data-field="entry_end"]', root).value, target_total: $('[data-field="target_total"]', root).value, max_drawdown: $('[data-field="max_drawdown"]', root).value, strategy: $('[data-field="strategy"]', root).value, instruments };
 }
-function collectLevels() { return $$(".level-row").map(row => ({ id: row.dataset.id, cap: $('[data-field="cap"]', row).value, p1: collectPhase($('[data-phase="p1"]', row)), p2: collectPhase($('[data-phase="p2"]', row)), p3: collectPhase($('[data-phase="p3"]', row)) })); }
+async function persistLevels(message = "Đã lưu Overview") {
+  const result = await api("/api/trading/levels", { method: "PUT", body: JSON.stringify({ levels: state.levels }) });
+  state.levels = result.levels; renderLevels(); showToast(message);
+}
+function openLevel(index = -1) {
+  const level = index >= 0 ? state.levels[index] : null;
+  $("#levelForm").reset(); $("#levelId").value = level?.id || ""; $("#levelDialogTitle").textContent = level ? `Sửa Level L${index + 1}` : "Thêm Level"; $("#levelCap").value = level?.cap ?? "";
+  $("#levelPhaseForms").innerHTML = ["p1", "p2", "p3"].map(name => phaseForm(name, level?.[name] || emptyPhase())).join("");
+  $("#levelDialog").showModal();
+}
+async function moveLevel(index, offset) {
+  const destination = index + offset; if (destination < 0 || destination >= state.levels.length) return;
+  [state.levels[index], state.levels[destination]] = [state.levels[destination], state.levels[index]];
+  try { await persistLevels("Đã sắp xếp Level"); } catch (error) { showToast(error.message, true); await loadJournal(); }
+}
+async function deleteLevel(index) {
+  if (!confirm(`Xóa Level L${index + 1}?`)) return;
+  const previous = state.levels; state.levels = state.levels.filter((_, itemIndex) => itemIndex !== index);
+  try { await persistLevels("Đã xóa Level"); } catch (error) { state.levels = previous; renderLevels(); showToast(error.message, true); }
+}
 
 async function loadCashFlowsSafely() {
   try { return await api("/api/trading/cash-flows"); }
@@ -173,8 +198,18 @@ $("#toggleSettingsBtn").addEventListener("click", event => {
   event.currentTarget.setAttribute("aria-label", expanded ? "Mở cấu hình" : "Thu gọn cấu hình");
   event.currentTarget.textContent = expanded ? "+" : "−";
 });
-$("#addLevelBtn").addEventListener("click", () => { state.levels.push({ id: crypto.randomUUID(), cap: null, p1: emptyPhase(), p2: emptyPhase(), p3: emptyPhase() }); renderLevels(); });
-$("#saveLevelsBtn").addEventListener("click", async () => { try { const result = await api("/api/trading/levels", { method: "PUT", body: JSON.stringify({ levels: collectLevels() }) }); state.levels = result.levels; renderLevels(); showToast("Đã lưu Overview"); } catch (error) { showToast(error.message, true); } });
+$("#addLevelBtn").addEventListener("click", () => openLevel());
+$("#closeLevelDialogBtn").addEventListener("click", () => $("#levelDialog").close());
+$("#cancelLevelBtn").addEventListener("click", () => $("#levelDialog").close());
+$("#levelForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const id = $("#levelId").value, existingIndex = state.levels.findIndex(level => level.id === id);
+  const level = { id: id || crypto.randomUUID(), cap: readNumber("#levelCap"), p1: collectPhase($('[data-phase="p1"]', $("#levelPhaseForms"))), p2: collectPhase($('[data-phase="p2"]', $("#levelPhaseForms"))), p3: collectPhase($('[data-phase="p3"]', $("#levelPhaseForms"))) };
+  const previous = [...state.levels];
+  if (existingIndex >= 0) state.levels[existingIndex] = level; else state.levels.push(level);
+  try { await persistLevels(existingIndex >= 0 ? "Đã cập nhật Level" : "Đã thêm Level"); $("#levelDialog").close(); }
+  catch (error) { state.levels = previous; renderLevels(); showToast(error.message, true); }
+});
 
 function bucketKey(openedAt, bucket) {
   const date = new Date(openedAt); const hours = bucket === "4h" ? Math.floor(date.getHours() / 4) * 4 : bucket === "1d" ? 0 : date.getHours();

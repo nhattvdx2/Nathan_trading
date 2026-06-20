@@ -90,7 +90,7 @@ textarea { resize: vertical; }
 .direction.sell { color: var(--danger); }
 dialog { width: min(900px, calc(100% - 24px)); max-height: calc(100vh - 30px); padding: 0; color: var(--text); border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
 dialog::backdrop { background: #030506cc; backdrop-filter: blur(5px); }
-#planForm, #tradeForm, #cashFlowForm { padding: 24px; }
+#planForm, #levelForm, #tradeForm, #cashFlowForm { padding: 24px; }
 .dialog-heading, .inline-heading { display: flex; align-items: center; justify-content: space-between; }
 .icon-button { width: 38px; height: 38px; color: var(--muted); border: 1px solid var(--border); border-radius: 50%; background: transparent; font-size: 24px; }
 .form-section { padding: 22px 0; border-top: 1px solid var(--border); }
@@ -122,20 +122,32 @@ label input, label select, label textarea { margin-top: 6px; color: var(--text);
 .table-toolbar p { margin: 0; }
 .wide-table { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: #0d1217; }
 .wide-table table { margin: 0; }
-.level-table { min-width: 1480px; }
-.level-table th:nth-child(1) { width: 55px; }
-.level-table th:nth-child(2) { width: 125px; }
-.level-table th:nth-child(3), .level-table th:nth-child(4), .level-table th:nth-child(5) { width: 375px; }
-.level-table td { vertical-align: top; }
+.level-table { min-width: 920px; }
+.level-table th:nth-child(1) { width: 70px; }
+.level-table th:nth-child(2) { width: 130px; }
+.level-table th:nth-child(3), .level-table th:nth-child(4), .level-table th:nth-child(5) { width: 205px; }
+.level-table th:last-child { width: 155px; }
+.level-table td { vertical-align: middle; }
 .level-number { color: var(--accent); font-size: 18px; font-weight: 800; text-align: center; }
-.phase-editor { min-width: 345px; padding: 10px; border: 1px solid #26303a; border-radius: 10px; background: #111820; }
+.level-cap { font-size: 16px; font-weight: 750; }
+.phase-time-summary { font-size: 15px; font-weight: 750; }
+.level-detail-row td { padding-top: 6px; padding-bottom: 6px; border-bottom-color: #202731; }
+.level-detail-row td span { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+.level-summary-row:not(:first-child) td { border-top: 2px solid #39434f; }
+.level-actions { justify-content: center; }
+.level-actions .delete-level { color: var(--danger); border-color: #683331; }
+.level-dialog { width: min(1120px, calc(100% - 24px)); }
+.level-phase-forms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.phase-editor { min-width: 0; padding: 14px; border: 1px solid #26303a; border-radius: 10px; background: #111820; }
+.phase-editor h3 { color: var(--accent); }
 .phase-time { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.phase-targets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .phase-editor textarea { min-height: 58px; }
 .instrument-head, .instrument-row { display: grid; grid-template-columns: 64px repeat(3, 1fr); gap: 6px; align-items: center; }
 .instrument-head { margin-top: 10px; color: var(--muted); font-size: 10px; font-weight: 800; text-transform: uppercase; }
 .instrument-row { margin-top: 6px; }
 .instrument-row b { font-size: 11px; }
-.phase-editor input, .phase-editor textarea, .level-table td > input { padding: 7px; font-size: 12px; }
+.phase-editor input, .phase-editor textarea { padding: 7px; font-size: 12px; }
 .row-actions { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
 .row-actions .icon-button { width: 31px; height: 31px; font-size: 16px; }
 .history-filters { display: flex; gap: 10px; align-items: end; }
@@ -254,7 +266,8 @@ label input, label select, label textarea { margin-top: 6px; color: var(--text);
   .metric-grid, .plan-grid, .form-grid, .scenario-grid, .settings-grid, .trade-form-grid, .chart-grid { grid-template-columns: 1fr; }
   .span-2, .scenario-grid .wide { grid-column: span 1; }
   .filters { flex-direction: column; }
-  #planForm, #tradeForm, #cashFlowForm { padding: 17px; }
+  #planForm, #levelForm, #tradeForm, #cashFlowForm { padding: 17px; }
+  .level-phase-forms { grid-template-columns: 1fr; }
   .cash-flow-form-grid { grid-template-columns: 1fr; }
   .table-toolbar, .history-filters { align-items: stretch; flex-direction: column; }
   .table-toolbar .button { width: 100%; }

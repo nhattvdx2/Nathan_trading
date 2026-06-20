@@ -103,6 +103,8 @@ def _normalize_phase(payload: Any) -> dict[str, Any]:
     return {
         "entry_start": _time(raw.get("entry_start")),
         "entry_end": _time(raw.get("entry_end")),
+        "target_total": _number(raw.get("target_total")),
+        "max_drawdown": _number(raw.get("max_drawdown")),
         "strategy": _text(raw.get("strategy"), 1000),
         "instruments": instruments,
     }
