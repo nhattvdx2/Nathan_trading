@@ -96,6 +96,27 @@ class TradingJournalStoreTests(unittest.TestCase):
             store.delete_trade(first["id"])
             self.assertEqual(1009, store.list_trades()["trades"][0]["cap_after"])
 
+    def test_cash_flows_update_cap_and_support_crud(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            store.update_settings({"initial_cap": 1000, "contract_sizes": {"XAU": 100, "NAS100": 10, "SP500": 10}})
+            deposit = store.create_cash_flow({"occurred_at": "2026-06-20T09:00", "direction": "deposit", "amount": 200})
+            withdrawal = store.create_cash_flow({"occurred_at": "2026-06-20T11:00", "direction": "withdraw", "amount": 50})
+            store.create_trade(trade_payload())
+
+            result = store.list_trades()
+            self.assertEqual(1209, result["trades"][0]["cap_after"])
+            self.assertEqual(1159, result["current_cap"])
+            self.assertEqual(150, result["cash_flow_net"])
+
+            updated = store.update_cash_flow(withdrawal["id"], {"occurred_at": "2026-06-20T11:00", "direction": "withdraw", "amount": 25})
+            self.assertEqual(25, updated["amount"])
+            self.assertEqual(1184, store.list_trades()["current_cap"])
+            self.assertEqual(2, len(store.list_cash_flows()))
+
+            self.assertTrue(store.delete_cash_flow(deposit["id"]))
+            self.assertEqual(984, store.list_trades()["current_cap"])
+
 
 if __name__ == "__main__":
     unittest.main()

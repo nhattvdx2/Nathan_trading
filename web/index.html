@@ -77,6 +77,21 @@
       </section>
 
       <section id="historyTradingPanel" class="trading-panel">
+        <div class="settings-card history-settings">
+          <div class="inline-heading">
+            <h3>Cấu hình tài khoản và hợp đồng</h3>
+            <button id="toggleSettingsBtn" class="icon-button collapse-button" type="button" aria-expanded="false" aria-controls="settingsContent" aria-label="Mở cấu hình">+</button>
+          </div>
+          <div id="settingsContent" class="hidden">
+            <div class="settings-grid">
+              <label>Cap khởi tạo (USD)<input id="initialCap" type="number" min="0" step="any"></label>
+              <label>Contract size XAU<input id="contractXau" type="number" min="0.000001" step="any"></label>
+              <label>Contract size NAS100<input id="contractNas" type="number" min="0.000001" step="any"></label>
+              <label>Contract size S&amp;P500<input id="contractSp" type="number" min="0.000001" step="any"></label>
+            </div>
+            <div class="settings-actions"><button id="saveSettingsBtn" class="button secondary small">Lưu cấu hình</button></div>
+          </div>
+        </div>
         <div class="table-toolbar">
           <div class="history-filters">
             <label>Từ ngày<input id="historyStart" type="date"></label>
@@ -92,21 +107,6 @@
           </table>
         </div>
         <div id="tradeEmpty" class="empty-state">Chưa có lệnh phù hợp với bộ lọc.</div>
-        <div class="settings-card history-settings">
-          <div class="inline-heading">
-            <h3>Cấu hình tài khoản và hợp đồng</h3>
-            <button id="toggleSettingsBtn" class="icon-button collapse-button" type="button" aria-expanded="true" aria-controls="settingsContent" aria-label="Thu gọn cấu hình">−</button>
-          </div>
-          <div id="settingsContent">
-            <div class="settings-grid">
-              <label>Cap khởi tạo (USD)<input id="initialCap" type="number" min="0" step="any"></label>
-              <label>Contract size XAU<input id="contractXau" type="number" min="0.000001" step="any"></label>
-              <label>Contract size NAS100<input id="contractNas" type="number" min="0.000001" step="any"></label>
-              <label>Contract size S&amp;P500<input id="contractSp" type="number" min="0.000001" step="any"></label>
-            </div>
-            <div class="settings-actions"><button id="saveSettingsBtn" class="button secondary small">Lưu cấu hình</button></div>
-          </div>
-        </div>
         <div class="pagination-bar">
           <span id="historyPageInfo" class="muted"></span>
           <div class="pagination-controls">
@@ -115,6 +115,20 @@
             <label>Số record<select id="historyPageSize"><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label>
           </div>
         </div>
+
+        <section class="cash-flow-section">
+          <div class="table-toolbar">
+            <div><h3>Thông tin nạp/rút</h3><p class="muted">Các khoản nạp/rút được tính vào vốn hiện tại.</p></div>
+            <button id="newCashFlowBtn" class="button secondary">+ Thêm nạp/rút</button>
+          </div>
+          <div class="wide-table cash-flow-table-wrap">
+            <table class="cash-flow-table">
+              <thead><tr><th>Ngày</th><th>Giờ</th><th>Hướng</th><th>Số tiền</th><th>Thao tác</th></tr></thead>
+              <tbody id="cashFlowTableBody"></tbody>
+            </table>
+          </div>
+          <div id="cashFlowEmpty" class="empty-state">Chưa có thông tin nạp/rút.</div>
+        </section>
       </section>
 
       <section id="reportTradingPanel" class="trading-panel">
@@ -201,6 +215,26 @@
       <div class="dialog-actions">
         <button type="button" id="cancelTradeBtn" class="button secondary">Hủy</button>
         <button type="submit" class="button primary">Lưu lệnh</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="cashFlowDialog" class="compact-dialog">
+    <form id="cashFlowForm" method="dialog">
+      <div class="dialog-heading">
+        <div><p class="eyebrow">Dòng tiền</p><h2 id="cashFlowDialogTitle">Thêm nạp/rút</h2></div>
+        <button type="button" id="closeCashFlowDialogBtn" class="icon-button" aria-label="Đóng">×</button>
+      </div>
+      <input id="cashFlowId" type="hidden">
+      <div class="form-section cash-flow-form-grid">
+        <label>Ngày<input id="cashFlowDate" type="date" required></label>
+        <label>Giờ<input id="cashFlowTime" type="time" required></label>
+        <label>Hướng<select id="cashFlowDirection"><option value="deposit">Nạp</option><option value="withdraw">Rút</option></select></label>
+        <label>Số tiền (USD)<input id="cashFlowAmount" type="number" min="0.000001" step="any" required></label>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="cancelCashFlowBtn" class="button secondary">Hủy</button>
+        <button type="submit" class="button primary">Lưu</button>
       </div>
     </form>
   </dialog>

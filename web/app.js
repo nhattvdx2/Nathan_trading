@@ -1,4 +1,4 @@
-const state = { csrf: "", scanRoots: [], system: null, systemPanel: "cpu", tradingPanel: "overview", settings: null, levels: [], trades: [], historyPage: 1, historyPageSize: 10, reportMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1) };
+const state = { csrf: "", scanRoots: [], system: null, systemPanel: "cpu", tradingPanel: "overview", settings: null, levels: [], trades: [], cashFlows: [], currentCapital: 0, historyPage: 1, historyPageSize: 10, reportMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1) };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
@@ -152,10 +152,10 @@ function collectPhase(root) {
 function collectLevels() { return $$(".level-row").map(row => ({ id: row.dataset.id, cap: $('[data-field="cap"]', row).value, p1: collectPhase($('[data-phase="p1"]', row)), p2: collectPhase($('[data-phase="p2"]', row)), p3: collectPhase($('[data-phase="p3"]', row)) })); }
 
 async function loadJournal() {
-  const [settings, levels, tradeData] = await Promise.all([api("/api/trading/settings"), api("/api/trading/levels"), api("/api/trading/trades")]);
-  state.settings = settings; state.levels = levels.levels; state.trades = tradeData.trades;
+  const [settings, levels, tradeData, cashFlowData] = await Promise.all([api("/api/trading/settings"), api("/api/trading/levels"), api("/api/trading/trades"), api("/api/trading/cash-flows")]);
+  state.settings = settings; state.levels = levels.levels; state.trades = tradeData.trades; state.cashFlows = cashFlowData.cash_flows; state.currentCapital = tradeData.current_cap;
   $("#initialCap").value = settings.initial_cap; $("#contractXau").value = settings.contract_sizes.XAU; $("#contractNas").value = settings.contract_sizes.NAS100; $("#contractSp").value = settings.contract_sizes.SP500;
-  renderLevels(); renderHistory(); renderReport();
+  renderLevels(); renderHistory(); renderCashFlows(); renderReport();
 }
 $("#saveSettingsBtn").addEventListener("click", async () => {
   try { state.settings = await api("/api/trading/settings", { method: "PUT", body: JSON.stringify({ initial_cap: readNumber("#initialCap"), contract_sizes: { XAU: readNumber("#contractXau"), NAS100: readNumber("#contractNas"), SP500: readNumber("#contractSp") } }) }); await loadTrades(); showToast("Đã lưu cấu hình"); }
@@ -242,7 +242,7 @@ function renderPnlCalendar() {
   const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}`, monthTrades = state.trades.filter(trade => trade.opened_at.startsWith(monthPrefix)), monthClosed = state.trades.filter(trade => trade.pnl != null && trade.closed_at?.startsWith(monthPrefix)), monthPnl = monthClosed.reduce((sum, trade) => sum + trade.pnl, 0), monthWins = monthClosed.filter(trade => trade.pnl > 0).length;
   const initialCap = Number(state.settings?.initial_cap || 0), roi = initialCap ? monthPnl / initialCap * 100 : 0;
   const allClosed = state.trades.filter(trade => trade.cap_after != null).sort((a, b) => a.closed_at.localeCompare(b.closed_at) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
-  const currentCapital = allClosed.length ? allClosed[allClosed.length - 1].cap_after : initialCap, allOpen = state.trades.filter(trade => trade.pnl == null).length;
+  const currentCapital = state.currentCapital ?? (allClosed.length ? allClosed[allClosed.length - 1].cap_after : initialCap), allOpen = state.trades.filter(trade => trade.pnl == null).length;
   $("#reportSummary").innerHTML = [
     ["P&L giao dịch tháng (USD)", signedMoney(monthPnl), monthPnl], ["ROI", `${roi.toFixed(2)}%`, roi], ["Tỷ lệ thắng", `${monthClosed.length ? (monthWins / monthClosed.length * 100).toFixed(2) : "0.00"}%`, null], ["Tổng vị thế", monthTrades.length, null], ["Vốn còn lại", money(currentCapital), currentCapital - initialCap], ["Lệnh đang mở", allOpen, null]
   ].map(([label, value, tone]) => `<div><span>${label}</span><strong class="${tone > 0 ? "positive" : tone < 0 ? "negative" : ""}">${value}</strong></div>`).join("");
@@ -268,6 +268,16 @@ function renderHistory() {
   $$(".edit-trade").forEach(button => button.addEventListener("click", () => openTrade(state.trades.find(trade => trade.id === button.dataset.id))));
   $$(".delete-trade").forEach(button => button.addEventListener("click", () => deleteTrade(button.dataset.id)));
 }
+function renderCashFlows() {
+  $("#cashFlowTableBody").innerHTML = state.cashFlows.map(item => {
+    const [date, time] = localParts(item.occurred_at), isDeposit = item.direction === "deposit";
+    return `<tr><td>${new Date(`${date}T00:00`).toLocaleDateString("vi-VN")}</td><td>${escapeHtml(time.slice(0, 5))}</td><td><span class="direction ${isDeposit ? "buy" : "sell"}">${isDeposit ? "NẠP" : "RÚT"}</span></td><td class="${isDeposit ? "positive" : "negative"}">${isDeposit ? "+" : "−"}${money(item.amount)}</td><td><div class="row-actions"><button class="button secondary small edit-cash-flow" data-id="${item.id}">Sửa</button><button class="button danger small delete-cash-flow" data-id="${item.id}">Xóa</button></div></td></tr>`;
+  }).join("");
+  $("#cashFlowEmpty").classList.toggle("hidden", state.cashFlows.length > 0);
+  $(".cash-flow-table-wrap").classList.toggle("hidden", state.cashFlows.length === 0);
+  $$(".edit-cash-flow").forEach(button => button.addEventListener("click", () => openCashFlow(state.cashFlows.find(item => item.id === button.dataset.id))));
+  $$(".delete-cash-flow").forEach(button => button.addEventListener("click", () => deleteCashFlow(button.dataset.id)));
+}
 function renderReport() {
   const trades = filteredTrades("#reportStart", "#reportEnd"), closed = trades.filter(trade => trade.pnl != null), analysisClosed = analysisSeries(closed), bucket = $("#reportBucket").value;
   const wins = closed.filter(item => item.pnl > 0).length, losses = closed.filter(item => item.pnl < 0).length, flat = closed.length - wins - losses, openCount = trades.length - closed.length, holdings = closed.map(item => item.holding_minutes), dd = drawdown(analysisClosed);
@@ -279,7 +289,12 @@ function renderReport() {
   $("#equityChart").innerHTML = lineChart(analysisClosed);
   renderPnlCalendar(); renderSymbolRanking(trades);
 }
-async function loadTrades() { const result = await api("/api/trading/trades"); state.trades = result.trades; renderHistory(); renderReport(); }
+async function loadTrades() { const result = await api("/api/trading/trades"); state.trades = result.trades; state.currentCapital = result.current_cap; renderHistory(); renderReport(); }
+async function refreshFinancialData() {
+  const [tradeData, cashFlowData] = await Promise.all([api("/api/trading/trades"), api("/api/trading/cash-flows")]);
+  state.trades = tradeData.trades; state.currentCapital = tradeData.current_cap; state.cashFlows = cashFlowData.cash_flows;
+  renderHistory(); renderCashFlows(); renderReport();
+}
 function localParts(value) { if (!value) return ["", ""]; return value.split("T"); }
 function localToday() { const date = new Date(), offset = date.getTimezoneOffset() * 60000; return new Date(date.getTime() - offset).toISOString().slice(0, 10); }
 function openTrade(trade = null) {
@@ -299,6 +314,26 @@ $("#closeTradeDialogBtn").addEventListener("click", () => $("#tradeDialog").clos
 $("#tradeSymbol").addEventListener("change", event => { if (!$("#tradeId").value) $("#tradeSize").value = event.target.value === "XAU" ? 0.01 : 0.1; });
 $("#tradeForm").addEventListener("submit", async event => { event.preventDefault(); const id = $("#tradeId").value; try { await api(id ? `/api/trading/trades/${id}` : "/api/trading/trades", { method: id ? "PUT" : "POST", body: JSON.stringify(collectTrade()) }); $("#tradeDialog").close(); await loadTrades(); showToast("Đã lưu lệnh"); } catch (error) { showToast(error.message, true); } });
 async function deleteTrade(id) { if (!confirm("Xóa lệnh này? Cap và Drawdown sẽ được tính lại.")) return; try { await api(`/api/trading/trades/${id}`, { method: "DELETE" }); await loadTrades(); showToast("Đã xóa lệnh"); } catch (error) { showToast(error.message, true); } }
+function openCashFlow(item = null) {
+  $("#cashFlowForm").reset(); $("#cashFlowId").value = item?.id || ""; $("#cashFlowDialogTitle").textContent = item ? "Sửa nạp/rút" : "Thêm nạp/rút";
+  const [date, time] = localParts(item?.occurred_at);
+  $("#cashFlowDate").value = date || localToday(); $("#cashFlowTime").value = time?.slice(0, 5) || ""; $("#cashFlowDirection").value = item?.direction || "deposit"; $("#cashFlowAmount").value = item?.amount ?? "";
+  $("#cashFlowDialog").showModal();
+}
+$("#newCashFlowBtn").addEventListener("click", () => openCashFlow());
+$("#closeCashFlowDialogBtn").addEventListener("click", () => $("#cashFlowDialog").close());
+$("#cancelCashFlowBtn").addEventListener("click", () => $("#cashFlowDialog").close());
+$("#cashFlowForm").addEventListener("submit", async event => {
+  event.preventDefault(); const id = $("#cashFlowId").value;
+  const payload = { occurred_at: `${$("#cashFlowDate").value}T${$("#cashFlowTime").value}`, direction: $("#cashFlowDirection").value, amount: readNumber("#cashFlowAmount") };
+  try { await api(id ? `/api/trading/cash-flows/${id}` : "/api/trading/cash-flows", { method: id ? "PUT" : "POST", body: JSON.stringify(payload) }); $("#cashFlowDialog").close(); await refreshFinancialData(); showToast("Đã lưu thông tin nạp/rút"); }
+  catch (error) { showToast(error.message, true); }
+});
+async function deleteCashFlow(id) {
+  if (!confirm("Xóa thông tin nạp/rút này? Vốn hiện tại sẽ được tính lại.")) return;
+  try { await api(`/api/trading/cash-flows/${id}`, { method: "DELETE" }); await refreshFinancialData(); showToast("Đã xóa thông tin nạp/rút"); }
+  catch (error) { showToast(error.message, true); }
+}
 $$('#historyStart, #historyEnd, #historyBucket').forEach(input => input.addEventListener('change', () => { state.historyPage = 1; renderHistory(); }));
 $("#historyPageSize").addEventListener("change", event => { state.historyPageSize = Number(event.target.value); state.historyPage = 1; renderHistory(); });
 $("#previousHistoryPage").addEventListener("click", () => { state.historyPage -= 1; renderHistory(); });

@@ -162,6 +162,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json({"levels": APP.journal.get_levels()})
             elif path == "/api/trading/trades":
                 self._json(APP.journal.list_trades())
+            elif path == "/api/trading/cash-flows":
+                self._json({"cash_flows": APP.journal.list_cash_flows()})
             elif path.startswith("/api/plans/"):
                 plan_id = path.removeprefix("/api/plans/")
                 plan = APP.plans.get(plan_id)
@@ -219,6 +221,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(APP.plans.create(payload), HTTPStatus.CREATED)
             elif path == "/api/trading/trades":
                 self._json(APP.journal.create_trade(payload), HTTPStatus.CREATED)
+            elif path == "/api/trading/cash-flows":
+                self._json(APP.journal.create_cash_flow(payload), HTTPStatus.CREATED)
             elif path.startswith("/api/plans/") and path.endswith("/duplicate"):
                 plan_id = path.removeprefix("/api/plans/").removesuffix("/duplicate")
                 plan = APP.plans.duplicate(plan_id)
@@ -261,6 +265,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
             except RuntimeError as error:
                 self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
             return
+        if path.startswith("/api/trading/cash-flows/"):
+            try:
+                cash_flow_id = path.removeprefix("/api/trading/cash-flows/")
+                item = APP.journal.update_cash_flow(cash_flow_id, self._read_json())
+                self._json(item) if item else self._error("Không tìm thấy giao dịch nạp/rút", HTTPStatus.NOT_FOUND)
+            except ValueError as error:
+                self._error(str(error))
+            except RuntimeError as error:
+                self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
         if not path.startswith("/api/plans/"):
             self._error("Không tìm thấy API", HTTPStatus.NOT_FOUND)
             return
@@ -284,6 +298,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
             try:
                 deleted = APP.journal.delete_trade(path.removeprefix("/api/trading/trades/"))
                 self._json({"deleted": True}) if deleted else self._error("Không tìm thấy lệnh", HTTPStatus.NOT_FOUND)
+            except RuntimeError as error:
+                self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
+        if path.startswith("/api/trading/cash-flows/"):
+            try:
+                deleted = APP.journal.delete_cash_flow(path.removeprefix("/api/trading/cash-flows/"))
+                self._json({"deleted": True}) if deleted else self._error("Không tìm thấy giao dịch nạp/rút", HTTPStatus.NOT_FOUND)
             except RuntimeError as error:
                 self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
             return

@@ -14,6 +14,7 @@ SYMBOLS = ("XAU", "NAS100", "SP500")
 DEFAULT_SIZES = {"XAU": 0.01, "NAS100": 0.1, "SP500": 0.1}
 DEFAULT_CONTRACT_SIZES = {"XAU": 100.0, "NAS100": 10.0, "SP500": 10.0}
 VALID_DIRECTIONS = {"buy", "sell"}
+VALID_CASH_FLOW_DIRECTIONS = {"deposit", "withdraw"}
 
 
 def _now() -> str:
@@ -169,13 +170,36 @@ def normalize_trade(
     }
 
 
-def enrich_trades(trades: list[dict[str, Any]], initial_cap: float) -> list[dict[str, Any]]:
+def normalize_cash_flow(payload: dict[str, Any], existing: dict[str, Any] | None = None) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValueError("Dữ liệu nạp/rút phải là một object")
+    direction = _text(payload.get("direction"), 20).lower()
+    if direction not in VALID_CASH_FLOW_DIRECTIONS:
+        raise ValueError("Hướng phải là Nạp hoặc Rút")
+    return {
+        "id": existing.get("id") if existing else str(uuid.uuid4()),
+        "occurred_at": _datetime(payload.get("occurred_at"), required=True),
+        "direction": direction,
+        "amount": _number(payload.get("amount"), 0.000001, required=True),
+        "created_at": existing.get("created_at") if existing else _now(),
+        "updated_at": _now(),
+    }
+
+
+def enrich_trades(trades: list[dict[str, Any]], initial_cap: float, cash_flows: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     result = deepcopy(trades)
     by_id = {trade["id"]: trade for trade in result}
     closed = [trade for trade in result if trade.get("closed_at") and trade.get("close_price") is not None]
     closed.sort(key=lambda item: (item["closed_at"], item.get("created_at", ""), item["id"]))
     cap = float(initial_cap)
-    for trade in closed:
+    events = [(item["closed_at"], item.get("created_at", ""), item["id"], "trade", item) for item in closed]
+    events += [(item["occurred_at"], item.get("created_at", ""), item["id"], "cash_flow", item) for item in (cash_flows or [])]
+    events.sort(key=lambda item: (item[0], item[1], item[2]))
+    for _, _, _, event_type, item in events:
+        if event_type == "cash_flow":
+            cap += item["amount"] if item["direction"] == "deposit" else -item["amount"]
+            continue
+        trade = item
         sign = 1 if trade["direction"] == "buy" else -1
         gross = (trade["close_price"] - trade["open_price"]) * sign * trade["size"] * trade["contract_size"]
         pnl = gross - trade["fee"]
@@ -220,7 +244,7 @@ class TradingJournalStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
     def _default(self) -> dict[str, Any]:
-        return {"settings": normalize_settings({}), "levels": [], "trades": []}
+        return {"settings": normalize_settings({}), "levels": [], "trades": [], "cash_flows": []}
 
     def _read(self) -> dict[str, Any]:
         if not self.path.exists():
@@ -234,6 +258,7 @@ class TradingJournalStore:
         value.setdefault("settings", normalize_settings({}))
         value.setdefault("levels", [])
         value.setdefault("trades", [])
+        value.setdefault("cash_flows", [])
         return value
 
     def _write(self, value: dict[str, Any]) -> None:
@@ -266,12 +291,51 @@ class TradingJournalStore:
     def list_trades(self) -> dict[str, Any]:
         with self._lock:
             data = self._read()
-            trades = enrich_trades(data["trades"], data["settings"]["initial_cap"])
+            trades = enrich_trades(data["trades"], data["settings"]["initial_cap"], data["cash_flows"])
             trades.sort(key=lambda item: (item["opened_at"], item.get("created_at", "")), reverse=True)
+            pnl = sum(item["pnl"] for item in trades if item.get("pnl") is not None)
+            cash_flow_net = sum(item["amount"] if item["direction"] == "deposit" else -item["amount"] for item in data["cash_flows"])
             return {
                 "trades": trades,
                 "max_drawdown": max_drawdown(trades, data["settings"]["initial_cap"]),
+                "cash_flow_net": round(cash_flow_net, 10),
+                "current_cap": round(data["settings"]["initial_cap"] + cash_flow_net + pnl, 10),
             }
+
+    def list_cash_flows(self) -> list[dict[str, Any]]:
+        with self._lock:
+            result = deepcopy(self._read()["cash_flows"])
+            result.sort(key=lambda item: (item["occurred_at"], item.get("created_at", ""), item["id"]), reverse=True)
+            return result
+
+    def create_cash_flow(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            data = self._read()
+            item = normalize_cash_flow(payload)
+            data["cash_flows"].append(item)
+            self._write(data)
+            return deepcopy(item)
+
+    def update_cash_flow(self, cash_flow_id: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+        with self._lock:
+            data = self._read()
+            for index, existing in enumerate(data["cash_flows"]):
+                if existing.get("id") == cash_flow_id:
+                    item = normalize_cash_flow(payload, existing)
+                    data["cash_flows"][index] = item
+                    self._write(data)
+                    return deepcopy(item)
+            return None
+
+    def delete_cash_flow(self, cash_flow_id: str) -> bool:
+        with self._lock:
+            data = self._read()
+            filtered = [item for item in data["cash_flows"] if item.get("id") != cash_flow_id]
+            if len(filtered) == len(data["cash_flows"]):
+                return False
+            data["cash_flows"] = filtered
+            self._write(data)
+            return True
 
     def create_trade(self, payload: dict[str, Any]) -> dict[str, Any]:
         with self._lock:
