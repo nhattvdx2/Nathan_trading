@@ -1,4 +1,4 @@
-const state = { csrf: "", scanRoots: [], system: null, systemPanel: "cpu", tradingPanel: "overview", settings: null, levels: [], trades: [], historyPage: 1, historyPageSize: 10 };
+const state = { csrf: "", scanRoots: [], system: null, systemPanel: "cpu", tradingPanel: "overview", settings: null, levels: [], trades: [], historyPage: 1, historyPageSize: 10, reportMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1) };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
@@ -208,6 +208,51 @@ function outcomeBars(wins, losses, flat) {
   const entries = [["Thắng", wins, "outcome-win"], ["Thua", losses, "outcome-loss"], ["Hòa", flat, "outcome-flat"]], maximum = Math.max(wins, losses, flat, 1);
   return `<svg viewBox="0 0 430 210" role="img">${entries.map(([label, value, className], index) => `<g><text x="10" y="${48 + index * 58}">${label}</text><rect class="${className}" x="70" y="${28 + index * 58}" width="${value / maximum * 300}" height="28" rx="6"/><text x="${80 + value / maximum * 300}" y="${48 + index * 58}">${value}</text></g>`).join("")}</svg>`;
 }
+function signedMoney(value) {
+  const absolute = money(Math.abs(value));
+  return `${value > 0 ? "+" : value < 0 ? "−" : ""}${absolute}`;
+}
+function localDateValue(date) {
+  const offset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 10);
+}
+function applyReportRange(days) {
+  const end = new Date(), start = new Date(); start.setDate(end.getDate() - days + 1);
+  $("#reportStart").value = localDateValue(start); $("#reportEnd").value = localDateValue(end);
+  $("#reportCustomRange").classList.add("hidden");
+  $$('[data-report-days]').forEach(button => button.classList.toggle("active", Number(button.dataset.reportDays) === days));
+  $("#customReportRange").classList.remove("active");
+}
+function renderPnlCalendar() {
+  const year = state.reportMonth.getFullYear(), month = state.reportMonth.getMonth();
+  $("#reportMonthLabel").textContent = `${year}-${String(month + 1).padStart(2, "0")}`;
+  const daily = {};
+  state.trades.filter(trade => trade.pnl != null && trade.closed_at).forEach(trade => {
+    const key = trade.closed_at.slice(0, 10), date = new Date(`${key}T00:00`);
+    if (date.getFullYear() === year && date.getMonth() === month) daily[key] = (daily[key] || 0) + trade.pnl;
+  });
+  const firstOffset = (new Date(year, month, 1).getDay() + 6) % 7, daysInMonth = new Date(year, month + 1, 0).getDate(), cells = [];
+  for (let index = 0; index < firstOffset; index += 1) cells.push(`<div class="calendar-day calendar-blank"></div>`);
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const key = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`, pnl = daily[key] || 0;
+    cells.push(`<div class="calendar-day ${pnl > 0 ? "profit-day" : pnl < 0 ? "loss-day" : "flat-day"}"><strong>${day}</strong><span>${pnl > 0 ? "+" : ""}${pnl.toFixed(2)}</span></div>`);
+  }
+  $("#reportCalendar").innerHTML = cells.join("");
+
+  const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}`, monthTrades = state.trades.filter(trade => trade.opened_at.startsWith(monthPrefix)), monthClosed = state.trades.filter(trade => trade.pnl != null && trade.closed_at?.startsWith(monthPrefix)), monthPnl = monthClosed.reduce((sum, trade) => sum + trade.pnl, 0), monthWins = monthClosed.filter(trade => trade.pnl > 0).length;
+  const initialCap = Number(state.settings?.initial_cap || 0), roi = initialCap ? monthPnl / initialCap * 100 : 0;
+  const allClosed = state.trades.filter(trade => trade.cap_after != null).sort((a, b) => a.closed_at.localeCompare(b.closed_at) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+  const currentCapital = allClosed.length ? allClosed[allClosed.length - 1].cap_after : initialCap, allOpen = state.trades.filter(trade => trade.pnl == null).length;
+  $("#reportSummary").innerHTML = [
+    ["P&L giao dịch tháng (USD)", signedMoney(monthPnl), monthPnl], ["ROI", `${roi.toFixed(2)}%`, roi], ["Tỷ lệ thắng", `${monthClosed.length ? (monthWins / monthClosed.length * 100).toFixed(2) : "0.00"}%`, null], ["Tổng vị thế", monthTrades.length, null], ["Vốn còn lại", money(currentCapital), currentCapital - initialCap], ["Lệnh đang mở", allOpen, null]
+  ].map(([label, value, tone]) => `<div><span>${label}</span><strong class="${tone > 0 ? "positive" : tone < 0 ? "negative" : ""}">${value}</strong></div>`).join("");
+}
+function renderSymbolRanking(trades) {
+  const totals = { XAU: 0, NAS100: 0, SP500: 0 };
+  trades.filter(trade => trade.pnl != null).forEach(trade => totals[trade.symbol] += trade.pnl);
+  const rows = Object.entries(totals).sort((a, b) => b[1] - a[1]), maximum = Math.max(...rows.map(([, value]) => Math.abs(value)), 1);
+  $("#symbolRanking").innerHTML = rows.map(([symbol, value]) => `<div class="ranking-row"><strong>${symbol === "SP500" ? "S&P500" : symbol}</strong><progress class="${value >= 0 ? "ranking-positive" : "ranking-negative"}" max="${maximum}" value="${Math.abs(value)}"></progress><span class="${value > 0 ? "positive" : value < 0 ? "negative" : ""}">${signedMoney(value)}</span></div>`).join("");
+}
 function renderHistory() {
   const filtered = filteredTrades("#historyStart", "#historyEnd"), bucket = $("#historyBucket").value;
   const totalPages = Math.max(1, Math.ceil(filtered.length / state.historyPageSize));
@@ -232,6 +277,7 @@ function renderReport() {
   $("#frequencyChart").innerHTML = barChart(frequency);
   $("#outcomeChart").innerHTML = closed.length ? outcomeBars(wins, losses, flat) : `<div class="chart-empty">Chưa có dữ liệu</div>`;
   $("#equityChart").innerHTML = lineChart(analysisClosed);
+  renderPnlCalendar(); renderSymbolRanking(trades);
 }
 async function loadTrades() { const result = await api("/api/trading/trades"); state.trades = result.trades; renderHistory(); renderReport(); }
 function localParts(value) { if (!value) return ["", ""]; return value.split("T"); }
@@ -258,6 +304,11 @@ $("#historyPageSize").addEventListener("change", event => { state.historyPageSiz
 $("#previousHistoryPage").addEventListener("click", () => { state.historyPage -= 1; renderHistory(); });
 $("#nextHistoryPage").addEventListener("click", () => { state.historyPage += 1; renderHistory(); });
 $$('#reportStart, #reportEnd, #reportBucket').forEach(input => input.addEventListener('change', renderReport));
+$$('[data-report-days]').forEach(button => button.addEventListener("click", () => { applyReportRange(Number(button.dataset.reportDays)); renderReport(); }));
+$("#customReportRange").addEventListener("click", event => { $("#reportCustomRange").classList.remove("hidden"); $$('[data-report-days]').forEach(button => button.classList.remove("active")); event.currentTarget.classList.add("active"); });
+$("#previousReportMonth").addEventListener("click", () => { state.reportMonth = new Date(state.reportMonth.getFullYear(), state.reportMonth.getMonth() - 1, 1); renderPnlCalendar(); });
+$("#nextReportMonth").addEventListener("click", () => { state.reportMonth = new Date(state.reportMonth.getFullYear(), state.reportMonth.getMonth() + 1, 1); renderPnlCalendar(); });
+applyReportRange(180);
 
 (async function init() {
   try {

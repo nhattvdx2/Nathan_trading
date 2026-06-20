@@ -167,6 +167,46 @@ label input, label select, label textarea { margin-top: 6px; color: var(--text);
 .pagination-controls label { min-width: 110px; }
 .pagination-controls select { padding: 7px 9px; }
 .pagination-controls .button:disabled { cursor: not-allowed; }
+.report-shell { max-width: 1040px; margin-inline: auto; padding: 26px; border: 1px solid #20252d; border-radius: 20px; background: #080a0d; }
+.report-range-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.report-range-tabs button { flex: 0 0 auto; padding: 9px 17px; color: var(--muted); border: 0; border-radius: 999px; background: transparent; font-weight: 750; }
+.report-range-tabs button:hover { color: var(--text); background: #15191f; }
+.report-range-tabs button.active { color: var(--text); background: #252a33; box-shadow: inset 0 0 0 1px #313743; }
+.report-custom-range { display: flex; gap: 10px; margin-top: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: #0f1318; }
+.report-custom-range label { min-width: 170px; }
+.report-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 30px 0 14px; }
+.report-heading h3 { margin: 0; font-size: 22px; }
+.month-switcher { display: flex; align-items: center; gap: 10px; }
+.month-switcher strong { min-width: 90px; font-size: 20px; text-align: center; }
+.month-switcher button { width: 32px; height: 32px; color: var(--muted); border: 0; border-radius: 50%; background: transparent; font-size: 26px; line-height: 1; }
+.month-switcher button:hover { color: var(--text); background: #181c22; }
+.report-summary { display: grid; gap: 6px; margin-bottom: 28px; }
+.report-summary > div { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 3px 0; }
+.report-summary span { color: #c1c6cf; }
+.report-summary strong { font-size: 18px; }
+.calendar-weekdays, .pnl-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 9px; }
+.calendar-weekdays { margin-bottom: 9px; color: #6f7782; font-size: 12px; text-align: center; }
+.calendar-day { display: flex; min-height: 78px; align-items: center; justify-content: center; flex-direction: column; gap: 5px; border: 1px solid transparent; border-radius: 12px; background: #171a1f; }
+.calendar-day strong { font-size: 17px; }
+.calendar-day span { color: var(--muted); font-size: 12px; }
+.calendar-day.profit-day { border-color: #145c3d; background: #082f20; }
+.calendar-day.profit-day span { color: var(--normal); }
+.calendar-day.loss-day { border-color: #62282a; background: #351316; }
+.calendar-day.loss-day span { color: var(--danger); }
+.calendar-blank { visibility: hidden; }
+.ranking-section { margin-top: 38px; }
+.symbol-ranking { display: grid; gap: 12px; }
+.ranking-row { display: grid; grid-template-columns: 110px minmax(140px, 1fr) 115px; gap: 14px; align-items: center; }
+.ranking-row > span { font-variant-numeric: tabular-nums; font-weight: 750; text-align: right; }
+.ranking-row progress { width: 100%; height: 13px; overflow: hidden; border: 0; border-radius: 2px; appearance: none; background: #1c2026; }
+.ranking-row progress::-webkit-progress-bar { background: #1c2026; }
+.ranking-row progress.ranking-positive::-webkit-progress-value { background: var(--normal); }
+.ranking-row progress.ranking-negative::-webkit-progress-value { background: var(--danger); }
+.ranking-row progress.ranking-positive::-moz-progress-bar { background: var(--normal); }
+.ranking-row progress.ranking-negative::-moz-progress-bar { background: var(--danger); }
+.report-details { margin-top: 40px; padding-top: 4px; border-top: 1px solid var(--border); }
+.report-details .report-heading label { display: flex; align-items: center; gap: 9px; }
+.report-details .report-heading select { width: 130px; margin: 0; }
 .bucket-0 { background: #152019; }
 .bucket-1 { background: #171b26; }
 .bucket-2 { background: #211a16; }
@@ -179,6 +219,9 @@ label input, label select, label textarea { margin-top: 6px; color: var(--text);
   .metric-grid { grid-template-columns: 1fr 1fr; }
   .plan-grid { grid-template-columns: 1fr 1fr; }
   .settings-grid { grid-template-columns: 1fr 1fr; }
+  .report-shell { padding: 20px; }
+  .calendar-weekdays, .pnl-calendar { gap: 6px; }
+  .calendar-day { min-height: 68px; }
 }
 @media (max-width: 600px) {
   .topbar, main, .tabs { width: min(100% - 24px, 1180px); }
@@ -194,4 +237,16 @@ label input, label select, label textarea { margin-top: 6px; color: var(--text);
   .chart-wide { grid-column: span 1; }
   .pagination-bar, .pagination-controls { align-items: stretch; flex-direction: column; }
   .pagination-controls .button, .pagination-controls label { width: 100%; }
+  .report-shell { padding: 16px 12px; border-radius: 14px; }
+  .report-custom-range, .report-heading { align-items: stretch; flex-direction: column; }
+  .report-custom-range label { min-width: 0; }
+  .report-heading { margin-top: 24px; }
+  .month-switcher { justify-content: space-between; }
+  .calendar-weekdays, .pnl-calendar { gap: 4px; }
+  .calendar-day { min-height: 58px; border-radius: 8px; }
+  .calendar-day strong { font-size: 14px; }
+  .calendar-day span { font-size: 10px; }
+  .ranking-row { grid-template-columns: 70px minmax(80px, 1fr) 95px; gap: 8px; font-size: 12px; }
+  .report-details .report-heading label { align-items: stretch; flex-direction: column; }
+  .report-details .report-heading select { width: 100%; }
 }
