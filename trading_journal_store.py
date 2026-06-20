@@ -1,0 +1,303 @@
+from __future__ import annotations
+
+import json
+import os
+import threading
+import uuid
+from copy import deepcopy
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+
+SYMBOLS = ("XAU", "NAS100", "SP500")
+DEFAULT_SIZES = {"XAU": 0.01, "NAS100": 0.1, "SP500": 0.1}
+DEFAULT_CONTRACT_SIZES = {"XAU": 100.0, "NAS100": 10.0, "SP500": 10.0}
+VALID_DIRECTIONS = {"buy", "sell"}
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def _text(value: Any, maximum: int = 5000) -> str:
+    return str(value or "").strip()[:maximum]
+
+
+def _number(
+    value: Any,
+    minimum: float = 0,
+    maximum: float = 1_000_000_000,
+    *,
+    required: bool = False,
+) -> float | None:
+    if value in (None, ""):
+        if required:
+            raise ValueError("Giá trị số là bắt buộc")
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"Giá trị số không hợp lệ: {value}") from error
+    if not minimum <= number <= maximum:
+        raise ValueError(f"Giá trị phải nằm trong khoảng {minimum}–{maximum}")
+    return number
+
+
+def _datetime(value: Any, *, required: bool = False) -> str:
+    text = _text(value, 40)
+    if not text:
+        if required:
+            raise ValueError("Thời gian là bắt buộc")
+        return ""
+    try:
+        datetime.fromisoformat(text)
+    except ValueError as error:
+        raise ValueError(f"Thời gian không hợp lệ: {text}") from error
+    return text
+
+
+def _time(value: Any) -> str:
+    text = _text(value, 5)
+    if not text:
+        return ""
+    try:
+        datetime.strptime(text, "%H:%M")
+    except ValueError as error:
+        raise ValueError(f"Khung giờ không hợp lệ: {text}") from error
+    return text
+
+
+def normalize_settings(payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValueError("Cấu hình phải là một object")
+    raw_sizes = payload.get("contract_sizes")
+    raw_sizes = raw_sizes if isinstance(raw_sizes, dict) else {}
+    contract_sizes = {}
+    for symbol in SYMBOLS:
+        contract_sizes[symbol] = _number(
+            raw_sizes.get(symbol, DEFAULT_CONTRACT_SIZES[symbol]),
+            0.000001,
+            required=True,
+        )
+    return {
+        "initial_cap": _number(payload.get("initial_cap", 0), required=True),
+        "contract_sizes": contract_sizes,
+    }
+
+
+def _normalize_phase(payload: Any) -> dict[str, Any]:
+    raw = payload if isinstance(payload, dict) else {}
+    instruments_raw = raw.get("instruments")
+    instruments_raw = instruments_raw if isinstance(instruments_raw, dict) else {}
+    instruments = {}
+    for symbol in SYMBOLS:
+        item = instruments_raw.get(symbol)
+        item = item if isinstance(item, dict) else {}
+        instruments[symbol] = {
+            "size": _number(item.get("size", DEFAULT_SIZES[symbol]), 0.000001, required=True),
+            "stop_loss_usd": _number(item.get("stop_loss_usd")),
+            "take_profit_usd": _number(item.get("take_profit_usd")),
+        }
+    return {
+        "entry_start": _time(raw.get("entry_start")),
+        "entry_end": _time(raw.get("entry_end")),
+        "strategy": _text(raw.get("strategy"), 1000),
+        "instruments": instruments,
+    }
+
+
+def normalize_levels(payload: Any, existing: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    if not isinstance(payload, list):
+        raise ValueError("Danh sách Level phải là một array")
+    existing_ids = {item.get("id") for item in (existing or [])}
+    levels = []
+    for raw in payload[:100]:
+        if not isinstance(raw, dict):
+            continue
+        raw_id = _text(raw.get("id"), 80)
+        level_id = raw_id if raw_id in existing_ids else str(uuid.uuid4())
+        levels.append(
+            {
+                "id": level_id,
+                "level": len(levels) + 1,
+                "cap": _number(raw.get("cap")),
+                "p1": _normalize_phase(raw.get("p1")),
+                "p2": _normalize_phase(raw.get("p2")),
+                "p3": _normalize_phase(raw.get("p3")),
+            }
+        )
+    return levels
+
+
+def normalize_trade(
+    payload: dict[str, Any],
+    settings: dict[str, Any],
+    existing: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValueError("Dữ liệu lệnh phải là một object")
+    symbol = _text(payload.get("symbol"), 20).upper()
+    if symbol not in SYMBOLS:
+        raise ValueError("Cặp giao dịch không hợp lệ")
+    direction = _text(payload.get("direction"), 10).lower()
+    if direction not in VALID_DIRECTIONS:
+        raise ValueError("Hướng lệnh phải là Buy hoặc Sell")
+    opened_at = _datetime(payload.get("opened_at"), required=True)
+    closed_at = _datetime(payload.get("closed_at"))
+    close_price = _number(payload.get("close_price"))
+    if bool(closed_at) != (close_price is not None):
+        raise ValueError("Thời gian đóng và giá đóng phải được nhập cùng nhau")
+    if closed_at and datetime.fromisoformat(closed_at) < datetime.fromisoformat(opened_at):
+        raise ValueError("Thời gian đóng không được trước thời gian mở")
+
+    created_at = existing.get("created_at") if existing else _now()
+    return {
+        "id": existing.get("id") if existing else str(uuid.uuid4()),
+        "symbol": symbol,
+        "direction": direction,
+        "size": _number(payload.get("size"), 0.000001, required=True),
+        "open_price": _number(payload.get("open_price"), required=True),
+        "opened_at": opened_at,
+        "closed_at": closed_at,
+        "close_price": close_price,
+        "fee": _number(payload.get("fee", 0), required=True),
+        "note": _text(payload.get("note"), 2000),
+        "contract_size": existing.get("contract_size") if existing and existing.get("symbol") == symbol else settings["contract_sizes"][symbol],
+        "created_at": created_at,
+        "updated_at": _now(),
+    }
+
+
+def enrich_trades(trades: list[dict[str, Any]], initial_cap: float) -> list[dict[str, Any]]:
+    result = deepcopy(trades)
+    by_id = {trade["id"]: trade for trade in result}
+    closed = [trade for trade in result if trade.get("closed_at") and trade.get("close_price") is not None]
+    closed.sort(key=lambda item: (item["closed_at"], item.get("created_at", ""), item["id"]))
+    cap = float(initial_cap)
+    for trade in closed:
+        sign = 1 if trade["direction"] == "buy" else -1
+        gross = (trade["close_price"] - trade["open_price"]) * sign * trade["size"] * trade["contract_size"]
+        pnl = gross - trade["fee"]
+        cap += pnl
+        current = by_id[trade["id"]]
+        current["pnl"] = round(pnl, 10)
+        current["holding_minutes"] = round(
+            (datetime.fromisoformat(trade["closed_at"]) - datetime.fromisoformat(trade["opened_at"])).total_seconds() / 60,
+            4,
+        )
+        current["cap_after"] = round(cap, 10)
+    closed_ids = {item["id"] for item in closed}
+    for trade in result:
+        if trade["id"] not in closed_ids:
+            trade["pnl"] = None
+            trade["holding_minutes"] = None
+            trade["cap_after"] = None
+    return result
+
+
+def max_drawdown(trades: list[dict[str, Any]], initial_cap: float) -> dict[str, float]:
+    closed = [trade for trade in trades if trade.get("cap_after") is not None]
+    closed.sort(key=lambda item: (item["closed_at"], item.get("created_at", ""), item["id"]))
+    peak = float(initial_cap)
+    maximum_amount = 0.0
+    maximum_percent = 0.0
+    for trade in closed:
+        cap = float(trade["cap_after"])
+        peak = max(peak, cap)
+        amount = peak - cap
+        percent = amount / peak * 100 if peak > 0 else 0.0
+        if percent > maximum_percent or (percent == maximum_percent and amount > maximum_amount):
+            maximum_amount = amount
+            maximum_percent = percent
+    return {"amount": round(maximum_amount, 10), "percent": round(maximum_percent, 10)}
+
+
+class TradingJournalStore:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._lock = threading.RLock()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+
+    def _default(self) -> dict[str, Any]:
+        return {"settings": normalize_settings({}), "levels": [], "trades": []}
+
+    def _read(self) -> dict[str, Any]:
+        if not self.path.exists():
+            return self._default()
+        try:
+            value = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            raise RuntimeError(f"Không thể đọc trading journal: {error}") from error
+        if not isinstance(value, dict):
+            raise RuntimeError("File trading journal không đúng cấu trúc")
+        value.setdefault("settings", normalize_settings({}))
+        value.setdefault("levels", [])
+        value.setdefault("trades", [])
+        return value
+
+    def _write(self, value: dict[str, Any]) -> None:
+        temporary = self.path.with_suffix(self.path.suffix + ".tmp")
+        temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.replace(temporary, self.path)
+
+    def get_settings(self) -> dict[str, Any]:
+        with self._lock:
+            return deepcopy(self._read()["settings"])
+
+    def update_settings(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            data = self._read()
+            data["settings"] = normalize_settings(payload)
+            self._write(data)
+            return deepcopy(data["settings"])
+
+    def get_levels(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return deepcopy(self._read()["levels"])
+
+    def update_levels(self, payload: Any) -> list[dict[str, Any]]:
+        with self._lock:
+            data = self._read()
+            data["levels"] = normalize_levels(payload, data["levels"])
+            self._write(data)
+            return deepcopy(data["levels"])
+
+    def list_trades(self) -> dict[str, Any]:
+        with self._lock:
+            data = self._read()
+            trades = enrich_trades(data["trades"], data["settings"]["initial_cap"])
+            trades.sort(key=lambda item: (item["opened_at"], item.get("created_at", "")), reverse=True)
+            return {
+                "trades": trades,
+                "max_drawdown": max_drawdown(trades, data["settings"]["initial_cap"]),
+            }
+
+    def create_trade(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            data = self._read()
+            trade = normalize_trade(payload, data["settings"])
+            data["trades"].append(trade)
+            self._write(data)
+            return deepcopy(trade)
+
+    def update_trade(self, trade_id: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+        with self._lock:
+            data = self._read()
+            for index, existing in enumerate(data["trades"]):
+                if existing.get("id") == trade_id:
+                    trade = normalize_trade(payload, data["settings"], existing)
+                    data["trades"][index] = trade
+                    self._write(data)
+                    return deepcopy(trade)
+            return None
+
+    def delete_trade(self, trade_id: str) -> bool:
+        with self._lock:
+            data = self._read()
+            filtered = [trade for trade in data["trades"] if trade.get("id") != trade_id]
+            if len(filtered) == len(data["trades"]):
+                return False
+            data["trades"] = filtered
+            self._write(data)
+            return True

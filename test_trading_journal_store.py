@@ -1,0 +1,101 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from trading_journal_store import TradingJournalStore, enrich_trades, max_drawdown
+
+
+def trade_payload(**overrides):
+    payload = {
+        "symbol": "XAU",
+        "direction": "buy",
+        "size": 0.01,
+        "open_price": 2300,
+        "opened_at": "2026-06-20T08:00",
+        "closed_at": "2026-06-20T10:00",
+        "close_price": 2310,
+        "fee": 1,
+        "note": "London session",
+    }
+    payload.update(overrides)
+    return payload
+
+
+class TradingJournalStoreTests(unittest.TestCase):
+    def test_buy_sell_pnl_cap_and_holding_time(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            store.update_settings({
+                "initial_cap": 1000,
+                "contract_sizes": {"XAU": 100, "NAS100": 10, "SP500": 10},
+            })
+            store.create_trade(trade_payload())
+            store.create_trade(trade_payload(
+                symbol="NAS100", direction="sell", size=0.1, open_price=20000,
+                close_price=19990, opened_at="2026-06-20T11:00",
+                closed_at="2026-06-20T12:30", fee=0, note="Short",
+            ))
+            result = store.list_trades()["trades"]
+            chronological = sorted(result, key=lambda item: item["closed_at"])
+            self.assertEqual(9, chronological[0]["pnl"])
+            self.assertEqual(1009, chronological[0]["cap_after"])
+            self.assertEqual(10, chronological[1]["pnl"])
+            self.assertEqual(1019, chronological[1]["cap_after"])
+            self.assertEqual(120, chronological[0]["holding_minutes"])
+            self.assertEqual("Short", chronological[1]["note"])
+
+    def test_contract_size_is_snapshotted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            created = store.create_trade(trade_payload())
+            store.update_settings({
+                "initial_cap": 0,
+                "contract_sizes": {"XAU": 200, "NAS100": 10, "SP500": 10},
+            })
+            payload = trade_payload(note="Updated note")
+            updated = store.update_trade(created["id"], payload)
+            self.assertEqual(100, updated["contract_size"])
+            self.assertEqual(9, store.list_trades()["trades"][0]["pnl"])
+
+    def test_open_trade_has_no_derived_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            store.create_trade(trade_payload(closed_at="", close_price=None))
+            trade = store.list_trades()["trades"][0]
+            self.assertIsNone(trade["pnl"])
+            self.assertIsNone(trade["cap_after"])
+            self.assertIsNone(trade["holding_minutes"])
+
+    def test_max_drawdown_uses_peak_to_following_trough(self):
+        raw = []
+        cap = 1000
+        for index, pnl in enumerate((100, -50, -100, 200)):
+            cap += pnl
+            raw.append({
+                "id": str(index), "closed_at": f"2026-06-20T1{index}:00",
+                "created_at": str(index), "cap_after": cap,
+            })
+        result = max_drawdown(raw, 1000)
+        self.assertEqual(150, result["amount"])
+        self.assertAlmostEqual(13.6363636364, result["percent"])
+
+    def test_levels_are_renumbered_and_keep_three_instruments(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            levels = store.update_levels([{"cap": 1000}, {"cap": 2000}])
+            self.assertEqual([1, 2], [item["level"] for item in levels])
+            self.assertEqual({"XAU", "NAS100", "SP500"}, set(levels[0]["p1"]["instruments"]))
+            self.assertEqual(0.01, levels[0]["p1"]["instruments"]["XAU"]["size"])
+
+    def test_delete_recalculates_cap(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            store.update_settings({"initial_cap": 1000, "contract_sizes": {"XAU": 100, "NAS100": 10, "SP500": 10}})
+            first = store.create_trade(trade_payload())
+            store.create_trade(trade_payload(opened_at="2026-06-20T11:00", closed_at="2026-06-20T12:00"))
+            store.delete_trade(first["id"])
+            self.assertEqual(1009, store.list_trades()["trades"][0]["cap_after"])
+
+
+if __name__ == "__main__":
+    unittest.main()

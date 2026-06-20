@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import unquote, urlparse
 
 from trading_plan_store import TradingPlanStore
+from trading_journal_store import TradingJournalStore
 from vps_monitor import allowed_scan_roots, quick_check, scan_directory
 
 
@@ -29,6 +30,8 @@ class DashboardApp:
     def __init__(self) -> None:
         plan_path = Path(os.environ.get("TRADING_PLAN_FILE", PROJECT_DIR / "state" / "trading_plans.json"))
         self.plans = TradingPlanStore(plan_path)
+        journal_path = Path(os.environ.get("TRADING_JOURNAL_FILE", PROJECT_DIR / "state" / "trading_journal.json"))
+        self.journal = TradingJournalStore(journal_path)
         self.scan_roots = allowed_scan_roots(PROJECT_DIR)
         self.username = os.environ.get("DASHBOARD_USERNAME", "")
         self.password = os.environ.get("DASHBOARD_PASSWORD", "")
@@ -153,6 +156,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 )
             elif path == "/api/plans":
                 self._json({"plans": APP.plans.list()})
+            elif path == "/api/trading/settings":
+                self._json(APP.journal.get_settings())
+            elif path == "/api/trading/levels":
+                self._json({"levels": APP.journal.get_levels()})
+            elif path == "/api/trading/trades":
+                self._json(APP.journal.list_trades())
             elif path.startswith("/api/plans/"):
                 plan_id = path.removeprefix("/api/plans/")
                 plan = APP.plans.get(plan_id)
@@ -208,6 +217,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     SCAN_LOCK.release()
             elif path == "/api/plans":
                 self._json(APP.plans.create(payload), HTTPStatus.CREATED)
+            elif path == "/api/trading/trades":
+                self._json(APP.journal.create_trade(payload), HTTPStatus.CREATED)
             elif path.startswith("/api/plans/") and path.endswith("/duplicate"):
                 plan_id = path.removeprefix("/api/plans/").removesuffix("/duplicate")
                 plan = APP.plans.duplicate(plan_id)
@@ -223,6 +234,33 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if not self._require_auth() or not self._require_write_guard():
             return
         path = urlparse(self.path).path
+        if path == "/api/trading/settings":
+            try:
+                self._json(APP.journal.update_settings(self._read_json()))
+            except ValueError as error:
+                self._error(str(error))
+            except RuntimeError as error:
+                self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
+        if path == "/api/trading/levels":
+            try:
+                payload = self._read_json()
+                self._json({"levels": APP.journal.update_levels(payload.get("levels"))})
+            except ValueError as error:
+                self._error(str(error))
+            except RuntimeError as error:
+                self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
+        if path.startswith("/api/trading/trades/"):
+            try:
+                trade_id = path.removeprefix("/api/trading/trades/")
+                trade = APP.journal.update_trade(trade_id, self._read_json())
+                self._json(trade) if trade else self._error("Không tìm thấy lệnh", HTTPStatus.NOT_FOUND)
+            except ValueError as error:
+                self._error(str(error))
+            except RuntimeError as error:
+                self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
         if not path.startswith("/api/plans/"):
             self._error("Không tìm thấy API", HTTPStatus.NOT_FOUND)
             return
@@ -242,6 +280,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._error("Yêu cầu không hợp lệ", HTTPStatus.FORBIDDEN)
             return
         path = urlparse(self.path).path
+        if path.startswith("/api/trading/trades/"):
+            try:
+                deleted = APP.journal.delete_trade(path.removeprefix("/api/trading/trades/"))
+                self._json({"deleted": True}) if deleted else self._error("Không tìm thấy lệnh", HTTPStatus.NOT_FOUND)
+            except RuntimeError as error:
+                self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
         if not path.startswith("/api/plans/"):
             self._error("Không tìm thấy API", HTTPStatus.NOT_FOUND)
             return

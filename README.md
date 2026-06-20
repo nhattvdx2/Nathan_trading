@@ -61,11 +61,13 @@ Sau đó truy cập `http://127.0.0.1:8080`. Dashboard có hai tab:
 - **Hiệu năng VPS:** CPU, RAM, ổ đĩa, top tiến trình CPU/RAM, systemd, Docker
   và phân tích các thư mục lớn. Không có tiến trình giám sát nền; hệ thống chỉ
   đo khi bấm nút.
-- **Trading Plan:** tạo, sửa, sao chép và xóa plan; quản lý kịch bản, Entry,
-  Stop Loss, Take Profit, rủi ro, checklist và kết quả giao dịch.
+- **Trading Plan:** gồm Plan tổng theo Level/P1/P2/P3 và lịch sử vào lệnh cho
+  XAU, NAS100, S&P500; tự tính P&L, cap, thời gian giữ lệnh, tỷ lệ thắng/thua
+  và Max Drawdown.
 
-Trading plan được ghi an toàn tại `state/trading_plans.json`. File này không
-được commit lên Git vì có thể chứa thông tin riêng tư.
+Trading journal mới được ghi an toàn tại `state/trading_journal.json`. Dữ liệu
+plan cũ trong `state/trading_plans.json` và các API cũ vẫn được giữ để tương
+thích. Các file này không được commit lên Git vì có thể chứa thông tin riêng tư.
 
 ### Truy cập dashboard từ bên ngoài
 
