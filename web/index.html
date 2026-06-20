@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trading Operations</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">OANDA · XAUUSD</p>
+      <h1>Trading Operations</h1>
+    </div>
+    <div id="connectionBadge" class="badge neutral">Đang kết nối</div>
+  </header>
+
+  <nav class="tabs" aria-label="Điều hướng chính">
+    <button class="tab active" data-tab="system">Hiệu năng VPS</button>
+    <button class="tab" data-tab="plans">Trading Plan</button>
+  </nav>
+
+  <main>
+    <section id="systemTab" class="tab-panel active">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Kiểm tra theo yêu cầu</p>
+          <h2>Sức khỏe hệ thống</h2>
+          <p class="muted">Không chạy nền. Dữ liệu chỉ được lấy khi bạn yêu cầu.</p>
+        </div>
+        <button id="quickCheckBtn" class="button primary">Kiểm tra ngay</button>
+      </div>
+
+      <div id="systemEmpty" class="empty-state">Bấm “Kiểm tra ngay” để lấy trạng thái mới nhất của VPS.</div>
+      <div id="systemResults" class="hidden">
+        <div id="metricCards" class="metric-grid"></div>
+        <div id="alerts" class="alerts"></div>
+
+        <div class="subtabs">
+          <button class="subtab active" data-system-panel="cpu">CPU cao</button>
+          <button class="subtab" data-system-panel="memory">RAM cao</button>
+          <button class="subtab" data-system-panel="systemd">Systemd</button>
+          <button class="subtab" data-system-panel="docker">Docker</button>
+          <button class="subtab" data-system-panel="directories">Thư mục lớn</button>
+        </div>
+        <div id="systemDetail" class="panel"></div>
+      </div>
+    </section>
+
+    <section id="plansTab" class="tab-panel">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Kỷ luật trước quyết định</p>
+          <h2>Kế hoạch giao dịch</h2>
+          <p class="muted">Chuẩn bị kịch bản, rủi ro và checklist cho XAUUSD.</p>
+        </div>
+        <button id="newPlanBtn" class="button primary">Tạo kế hoạch</button>
+      </div>
+
+      <div class="filters">
+        <input id="planSearch" type="search" placeholder="Tìm theo tên kế hoạch">
+        <select id="statusFilter">
+          <option value="">Mọi trạng thái</option>
+          <option value="draft">Bản nháp</option>
+          <option value="waiting">Đang chờ</option>
+          <option value="active">Đã kích hoạt</option>
+          <option value="completed">Hoàn thành</option>
+          <option value="cancelled">Đã hủy</option>
+        </select>
+      </div>
+      <div id="planList" class="plan-grid"></div>
+    </section>
+  </main>
+
+  <dialog id="planDialog">
+    <form id="planForm" method="dialog">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">XAUUSD</p>
+          <h2 id="dialogTitle">Tạo kế hoạch</h2>
+        </div>
+        <button type="button" id="closeDialogBtn" class="icon-button" aria-label="Đóng">×</button>
+      </div>
+      <input id="planId" type="hidden">
+
+      <div class="form-section">
+        <h3>Thông tin cơ bản</h3>
+        <div class="form-grid">
+          <label class="span-2">Tên kế hoạch<input id="title" required maxlength="160" placeholder="Ví dụ: London breakout 20/06"></label>
+          <label>Hướng<select id="direction"><option value="wait">Chờ</option><option value="buy">Buy</option><option value="sell">Sell</option><option value="both">Hai chiều</option></select></label>
+          <label>Trạng thái<select id="status"><option value="draft">Bản nháp</option><option value="waiting">Đang chờ</option><option value="active">Đã kích hoạt</option><option value="completed">Hoàn thành</option><option value="cancelled">Đã hủy</option></select></label>
+          <label>Khung phân tích<input id="analysisTimeframe" placeholder="4H"></label>
+          <label>Khung vào lệnh<input id="entryTimeframe" placeholder="15M"></label>
+          <label>Xu hướng<select id="trend"><option value="unclear">Chưa rõ</option><option value="bullish">Tăng</option><option value="bearish">Giảm</option><option value="sideways">Sideway</option></select></label>
+          <label>Link ảnh biểu đồ<input id="chartImageUrl" type="url" placeholder="https://..."></label>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <h3>Bối cảnh thị trường</h3>
+        <div class="form-grid">
+          <label class="span-2">Nhận định<textarea id="marketContext" rows="4"></textarea></label>
+          <label>Vùng giá quan trọng<textarea id="keyLevels" rows="3"></textarea></label>
+          <label>Tin tức cần chú ý<textarea id="newsNotes" rows="3"></textarea></label>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="inline-heading"><h3>Kịch bản giao dịch</h3><button type="button" id="addScenarioBtn" class="button secondary small">+ Kịch bản</button></div>
+        <div id="scenarioList"></div>
+      </div>
+
+      <div class="form-section">
+        <h3>Quản lý rủi ro</h3>
+        <div class="form-grid risk-grid">
+          <label>Số dư tài khoản<input id="accountBalance" type="number" min="0" step="any"></label>
+          <label>Rủi ro mỗi lệnh (%)<input id="riskPercent" type="number" min="0" max="100" step="any"></label>
+          <label>Giới hạn lỗ/ngày<input id="maxDailyLoss" type="number" min="0" step="any"></label>
+          <label>Số lệnh tối đa<input id="maxTrades" type="number" min="0" max="100"></label>
+          <label>Contract size<input id="contractSize" type="number" min="0.000001" step="any" value="100"></label>
+        </div>
+        <div id="riskPreview" class="calculation"></div>
+      </div>
+
+      <div class="form-section">
+        <div class="inline-heading"><h3>Checklist trước lệnh</h3><button type="button" id="addChecklistBtn" class="button secondary small">+ Mục kiểm tra</button></div>
+        <div id="checklistList" class="checklist"></div>
+      </div>
+
+      <div class="form-section">
+        <h3>Kết quả</h3>
+        <div class="form-grid">
+          <label>Kết quả<select id="outcome"><option value="">Chưa có</option><option value="win">Thắng</option><option value="loss">Thua</option><option value="breakeven">Hòa vốn</option><option value="skipped">Bỏ qua</option></select></label>
+          <label>Kết quả theo R<input id="rMultiple" type="number" step="any" placeholder="Ví dụ: 2 hoặc -1"></label>
+          <label class="checkbox-label"><input id="followedPlan" type="checkbox">Đã tuân thủ kế hoạch</label>
+          <label class="span-2">Bài học<textarea id="lessons" rows="3"></textarea></label>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" id="cancelPlanBtn" class="button secondary">Hủy</button>
+        <button type="submit" class="button primary">Lưu kế hoạch</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

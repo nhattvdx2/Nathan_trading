@@ -4,6 +4,10 @@ Chương trình tải và cập nhật tăng dần dữ liệu nến vàng `OAND
 file CSV. Dữ liệu được đọc từ luồng biểu đồ công khai của TradingView, vì vậy
 không cần tài khoản MT5, OANDA API token hoặc thư viện Python bên thứ ba.
 
+Source cũng có web dashboard để kiểm tra sức khỏe VPS theo yêu cầu và quản lý
+kế hoạch giao dịch XAUUSD. Dashboard sử dụng thư viện chuẩn Python, không cần
+cài thêm web framework.
+
 Biểu đồ nguồn:
 
 ```text
@@ -43,6 +47,74 @@ Các khung thời gian được hỗ trợ:
 - Giờ: `1H`, `2H`, `4H`.
 - Dài hạn: `D`, `W`, `MN`.
 - Các tên cũ như `M15`, `H1`, `H4`, `D1` vẫn được chấp nhận.
+
+## Web dashboard
+
+Chạy dashboard chỉ trên máy local:
+
+```bash
+python3 dashboard.py
+```
+
+Sau đó truy cập `http://127.0.0.1:8080`. Dashboard có hai tab:
+
+- **Hiệu năng VPS:** CPU, RAM, ổ đĩa, top tiến trình CPU/RAM, systemd, Docker
+  và phân tích các thư mục lớn. Không có tiến trình giám sát nền; hệ thống chỉ
+  đo khi bấm nút.
+- **Trading Plan:** tạo, sửa, sao chép và xóa plan; quản lý kịch bản, Entry,
+  Stop Loss, Take Profit, rủi ro, checklist và kết quả giao dịch.
+
+Trading plan được ghi an toàn tại `state/trading_plans.json`. File này không
+được commit lên Git vì có thể chứa thông tin riêng tư.
+
+### Truy cập dashboard từ bên ngoài
+
+Không mở dashboard ra Internet nếu chưa có đăng nhập. Ứng dụng sẽ từ chối bind
+vào địa chỉ public khi thiếu username hoặc password:
+
+```bash
+DASHBOARD_USERNAME=admin \
+DASHBOARD_PASSWORD='mat-khau-dai-va-ngau-nhien' \
+python3 dashboard.py --host 0.0.0.0 --port 8080
+```
+
+Khuyến nghị an toàn là để dashboard lắng nghe tại `127.0.0.1:8080`, sau đó đặt
+Nginx hoặc Caddy phía trước để cung cấp HTTPS. Basic Authentication của ứng
+dụng là lớp bảo vệ bổ sung, không thay thế HTTPS.
+
+Các thư mục được phép phân tích mặc định là `/`, `/var`, `/home`, `/opt` và thư
+mục project. Có thể thu hẹp phạm vi bằng biến môi trường, ví dụ:
+
+```bash
+DASHBOARD_SCAN_ROOTS="/var,/opt/apps/get_data_trading" python3 dashboard.py
+```
+
+Dashboard chỉ đọc trạng thái systemd và Docker. Nó không cung cấp chức năng
+kill process, restart service hoặc Docker prune.
+
+### Cài dashboard bằng systemd
+
+Trên VPS, cài dashboard bằng user dịch vụ hiện có:
+
+```bash
+cd /opt/apps/get_data_trading
+sudo chmod +x deploy/install-dashboard-systemd.sh
+sudo SERVICE_USER=tradingbot \
+  DASHBOARD_USERNAME=admin \
+  DASHBOARD_PASSWORD='mat-khau-dai-va-ngau-nhien' \
+  ./deploy/install-dashboard-systemd.sh
+```
+
+Kiểm tra dịch vụ:
+
+```bash
+systemctl status get-data-dashboard.service --no-pager
+journalctl -u get-data-dashboard.service -n 100 --no-pager
+```
+
+Service mặc định chỉ lắng nghe tại `127.0.0.1:8080`. Nếu muốn xem thông tin
+Docker, user `tradingbot` phải có quyền đọc Docker socket. Việc quét thư mục
+cũng chỉ trả về những đường dẫn mà user này có quyền đọc.
 
 Có thể chỉ định số nến yêu cầu trong mỗi lượt tải bằng `--bars`:
 

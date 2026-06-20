@@ -20,3 +20,7 @@ ENV/
 .DS_Store
 .idea/
 .vscode/
+
+# Private dashboard state
+state/*.json
+state/*.tmp

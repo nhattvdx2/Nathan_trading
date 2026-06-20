@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SERVICE_USER="${SERVICE_USER:-$(id -un)}"
+SERVICE_TEMPLATE="$PROJECT_DIR/deploy/get-data-dashboard.service"
+
+if [[ "$PROJECT_DIR" =~ [[:space:]] ]]; then
+  printf 'Project path must not contain spaces for this systemd unit: %s\n' "$PROJECT_DIR" >&2
+  exit 1
+fi
+if [[ -z "${DASHBOARD_PASSWORD:-}" ]]; then
+  printf 'Set DASHBOARD_PASSWORD before installing the public dashboard.\n' >&2
+  exit 1
+fi
+if [[ "${DASHBOARD_USERNAME:-admin}" == *:* ]]; then
+  printf 'DASHBOARD_USERNAME must not contain a colon.\n' >&2
+  exit 1
+fi
+if [[ "${DASHBOARD_USERNAME:-admin}" == *$'\n'* || "$DASHBOARD_PASSWORD" == *$'\n'* ]]; then
+  printf 'Dashboard credentials must not contain line breaks.\n' >&2
+  exit 1
+fi
+if ! id "$SERVICE_USER" >/dev/null 2>&1; then
+  printf 'Service user %s does not exist.\n' "$SERVICE_USER" >&2
+  exit 1
+fi
+
+if [[ "${EUID}" -eq 0 ]]; then SUDO=(); else SUDO=(sudo); fi
+
+escaped_project_dir=${PROJECT_DIR//&/\&}
+escaped_project_dir=${escaped_project_dir//|/\|}
+escaped_service_user=${SERVICE_USER//&/\&}
+escaped_service_user=${escaped_service_user//|/\|}
+temporary_service="$(mktemp)"
+temporary_environment="$(mktemp)"
+trap 'rm -f "$temporary_service" "$temporary_environment"' EXIT
+
+systemd_quote() {
+  local value="$1"
+  value=${value//\\/\\\\}
+  value=${value//\"/\\\"}
+  printf '"%s"' "$value"
+}
+
+sed \
+  -e "s|__PROJECT_DIR__|$escaped_project_dir|g" \
+  -e "s|__SERVICE_USER__|$escaped_service_user|g" \
+  "$SERVICE_TEMPLATE" >"$temporary_service"
+
+{
+  printf 'DASHBOARD_HOST=%s\n' "$(systemd_quote 127.0.0.1)"
+  printf 'DASHBOARD_PORT=%s\n' "$(systemd_quote "${DASHBOARD_PORT:-8080}")"
+  printf 'DASHBOARD_USERNAME=%s\n' "$(systemd_quote "${DASHBOARD_USERNAME:-admin}")"
+  printf 'DASHBOARD_PASSWORD=%s\n' "$(systemd_quote "$DASHBOARD_PASSWORD")"
+  printf 'DASHBOARD_SCAN_ROOTS=%s\n' "$(systemd_quote "${DASHBOARD_SCAN_ROOTS:-/,/var,/home,/opt}")"
+} >"$temporary_environment"
+
+"${SUDO[@]}" install -m 0600 "$temporary_environment" /etc/get-data-dashboard.env
+"${SUDO[@]}" install -m 0644 "$temporary_service" /etc/systemd/system/get-data-dashboard.service
+"${SUDO[@]}" systemctl daemon-reload
+"${SUDO[@]}" systemctl enable --now get-data-dashboard.service
+
+printf '\nDashboard installed at 127.0.0.1:%s for user %s.\n' "${DASHBOARD_PORT:-8080}" "$SERVICE_USER"
+printf 'Expose it through an HTTPS reverse proxy; do not expose the HTTP port directly.\n'
+printf 'View logs: journalctl -u get-data-dashboard.service -n 100 --no-pager\n'

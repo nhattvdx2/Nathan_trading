@@ -1,0 +1,282 @@
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import hmac
+import json
+import mimetypes
+import os
+import secrets
+import threading
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote, urlparse
+
+from trading_plan_store import TradingPlanStore
+from vps_monitor import allowed_scan_roots, quick_check, scan_directory
+
+
+PROJECT_DIR = Path(__file__).resolve().parent
+WEB_DIR = PROJECT_DIR / "web"
+MAX_BODY_SIZE = 1_000_000
+SCAN_LOCK = threading.Lock()
+
+
+class DashboardApp:
+    def __init__(self) -> None:
+        plan_path = Path(os.environ.get("TRADING_PLAN_FILE", PROJECT_DIR / "state" / "trading_plans.json"))
+        self.plans = TradingPlanStore(plan_path)
+        self.scan_roots = allowed_scan_roots(PROJECT_DIR)
+        self.username = os.environ.get("DASHBOARD_USERNAME", "")
+        self.password = os.environ.get("DASHBOARD_PASSWORD", "")
+        self.csrf_token = secrets.token_urlsafe(24)
+
+    @property
+    def authentication_enabled(self) -> bool:
+        return bool(self.username and self.password)
+
+
+APP = DashboardApp()
+
+
+class DashboardHandler(BaseHTTPRequestHandler):
+    server_version = "TradingDashboard/1.0"
+
+    def log_message(self, format: str, *args: object) -> None:
+        super().log_message(format, *args)
+
+    def _security_headers(self) -> None:
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' data: https:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'",
+        )
+        self.send_header("Cache-Control", "no-store")
+
+    def _json(self, value: Any, status: int = HTTPStatus.OK) -> None:
+        payload = json.dumps(value, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self._security_headers()
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def _error(self, message: str, status: int = HTTPStatus.BAD_REQUEST) -> None:
+        self._json({"error": message}, status)
+
+    def _authorized(self) -> bool:
+        if not APP.authentication_enabled:
+            return True
+        header = self.headers.get("Authorization", "")
+        if not header.startswith("Basic "):
+            return False
+        try:
+            raw = base64.b64decode(header[6:], validate=True).decode("utf-8")
+            username, password = raw.split(":", 1)
+        except (ValueError, UnicodeDecodeError):
+            return False
+        return hmac.compare_digest(username, APP.username) and hmac.compare_digest(password, APP.password)
+
+    def _require_auth(self) -> bool:
+        if self._authorized():
+            return True
+        self.send_response(HTTPStatus.UNAUTHORIZED)
+        self.send_header("WWW-Authenticate", 'Basic realm="Trading dashboard", charset="UTF-8"')
+        self._security_headers()
+        self.end_headers()
+        return False
+
+    def _require_write_guard(self) -> bool:
+        if self.headers.get("X-Dashboard-Token") != APP.csrf_token:
+            self._error("Yêu cầu không hợp lệ", HTTPStatus.FORBIDDEN)
+            return False
+        content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip()
+        if content_type != "application/json":
+            self._error("Content-Type phải là application/json", HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+            return False
+        return True
+
+    def _read_json(self) -> dict[str, Any]:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError as error:
+            raise ValueError("Content-Length không hợp lệ") from error
+        if length <= 0 or length > MAX_BODY_SIZE:
+            raise ValueError("Kích thước request không hợp lệ")
+        try:
+            value = json.loads(self.rfile.read(length))
+        except json.JSONDecodeError as error:
+            raise ValueError("JSON không hợp lệ") from error
+        if not isinstance(value, dict):
+            raise ValueError("Nội dung request phải là object")
+        return value
+
+    def _serve_static(self, request_path: str) -> None:
+        relative = "index.html" if request_path in ("", "/") else unquote(request_path.lstrip("/"))
+        target = (WEB_DIR / relative).resolve()
+        if WEB_DIR.resolve() not in target.parents and target != WEB_DIR.resolve():
+            self._error("Không tìm thấy", HTTPStatus.NOT_FOUND)
+            return
+        if not target.is_file():
+            target = WEB_DIR / "index.html"
+        try:
+            payload = target.read_bytes()
+        except OSError:
+            self._error("Không tìm thấy", HTTPStatus.NOT_FOUND)
+            return
+        content_type = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", f"{content_type}; charset=utf-8" if content_type.startswith("text/") else content_type)
+        self.send_header("Content-Length", str(len(payload)))
+        self._security_headers()
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def do_GET(self) -> None:
+        if not self._require_auth():
+            return
+        path = urlparse(self.path).path
+        try:
+            if path == "/api/config":
+                self._json(
+                    {
+                        "csrf_token": APP.csrf_token,
+                        "scan_roots": [str(item) for item in APP.scan_roots],
+                        "authentication_enabled": APP.authentication_enabled,
+                    }
+                )
+            elif path == "/api/plans":
+                self._json({"plans": APP.plans.list()})
+            elif path.startswith("/api/plans/"):
+                plan_id = path.removeprefix("/api/plans/")
+                plan = APP.plans.get(plan_id)
+                self._json(plan) if plan else self._error("Không tìm thấy kế hoạch", HTTPStatus.NOT_FOUND)
+            elif path.startswith("/api/"):
+                self._error("Không tìm thấy API", HTTPStatus.NOT_FOUND)
+            else:
+                self._serve_static(path)
+        except RuntimeError as error:
+            self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def do_HEAD(self) -> None:
+        if not self._require_auth():
+            return
+        path = urlparse(self.path).path
+        if path.startswith("/api/"):
+            self.send_response(HTTPStatus.METHOD_NOT_ALLOWED)
+            self._security_headers()
+            self.end_headers()
+            return
+        relative = "index.html" if path in ("", "/") else unquote(path.lstrip("/"))
+        target = (WEB_DIR / relative).resolve()
+        if (WEB_DIR.resolve() not in target.parents and target != WEB_DIR.resolve()) or not target.is_file():
+            target = WEB_DIR / "index.html"
+        try:
+            size = target.stat().st_size
+        except OSError:
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return
+        content_type = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", f"{content_type}; charset=utf-8" if content_type.startswith("text/") else content_type)
+        self.send_header("Content-Length", str(size))
+        self._security_headers()
+        self.end_headers()
+
+    def do_POST(self) -> None:
+        if not self._require_auth() or not self._require_write_guard():
+            return
+        path = urlparse(self.path).path
+        try:
+            payload = self._read_json()
+            if path == "/api/system/quick":
+                self._json(quick_check("/"))
+            elif path == "/api/system/directories":
+                requested = Path(str(payload.get("path", "")))
+                if not SCAN_LOCK.acquire(blocking=False):
+                    self._error("Một lượt phân tích dung lượng đang chạy", HTTPStatus.CONFLICT)
+                    return
+                try:
+                    self._json(scan_directory(requested, APP.scan_roots))
+                finally:
+                    SCAN_LOCK.release()
+            elif path == "/api/plans":
+                self._json(APP.plans.create(payload), HTTPStatus.CREATED)
+            elif path.startswith("/api/plans/") and path.endswith("/duplicate"):
+                plan_id = path.removeprefix("/api/plans/").removesuffix("/duplicate")
+                plan = APP.plans.duplicate(plan_id)
+                self._json(plan, HTTPStatus.CREATED) if plan else self._error("Không tìm thấy kế hoạch", HTTPStatus.NOT_FOUND)
+            else:
+                self._error("Không tìm thấy API", HTTPStatus.NOT_FOUND)
+        except ValueError as error:
+            self._error(str(error))
+        except RuntimeError as error:
+            self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def do_PUT(self) -> None:
+        if not self._require_auth() or not self._require_write_guard():
+            return
+        path = urlparse(self.path).path
+        if not path.startswith("/api/plans/"):
+            self._error("Không tìm thấy API", HTTPStatus.NOT_FOUND)
+            return
+        try:
+            plan_id = path.removeprefix("/api/plans/")
+            plan = APP.plans.update(plan_id, self._read_json())
+            self._json(plan) if plan else self._error("Không tìm thấy kế hoạch", HTTPStatus.NOT_FOUND)
+        except ValueError as error:
+            self._error(str(error))
+        except RuntimeError as error:
+            self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def do_DELETE(self) -> None:
+        if not self._require_auth():
+            return
+        if self.headers.get("X-Dashboard-Token") != APP.csrf_token:
+            self._error("Yêu cầu không hợp lệ", HTTPStatus.FORBIDDEN)
+            return
+        path = urlparse(self.path).path
+        if not path.startswith("/api/plans/"):
+            self._error("Không tìm thấy API", HTTPStatus.NOT_FOUND)
+            return
+        try:
+            deleted = APP.plans.delete(path.removeprefix("/api/plans/"))
+            self._json({"deleted": True}) if deleted else self._error("Không tìm thấy kế hoạch", HTTPStatus.NOT_FOUND)
+        except RuntimeError as error:
+            self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Web dashboard quản lý VPS và trading plan")
+    parser.add_argument("--host", default=os.environ.get("DASHBOARD_HOST", "127.0.0.1"))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("DASHBOARD_PORT", "8080")))
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    if ":" in APP.username:
+        raise SystemExit("DASHBOARD_USERNAME không được chứa dấu hai chấm.")
+    if args.host not in {"127.0.0.1", "localhost", "::1"} and not APP.authentication_enabled:
+        raise SystemExit(
+            "Từ chối mở dashboard ra mạng khi chưa cấu hình DASHBOARD_USERNAME và DASHBOARD_PASSWORD."
+        )
+    server = ThreadingHTTPServer((args.host, args.port), DashboardHandler)
+    print(f"Dashboard đang chạy tại http://{args.host}:{args.port}")
+    print("Nhấn Ctrl+C để dừng.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
