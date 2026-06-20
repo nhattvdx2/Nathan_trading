@@ -89,6 +89,11 @@ def normalize_settings(payload: dict[str, Any]) -> dict[str, Any]:
 
 def _normalize_phase(payload: Any) -> dict[str, Any]:
     raw = payload if isinstance(payload, dict) else {}
+    legacy_target = _number(raw.get("target_total"))
+    target_expect_from = _number(raw.get("target_expect_from", legacy_target))
+    target_expect_to = _number(raw.get("target_expect_to", legacy_target))
+    if target_expect_from is not None and target_expect_to is not None and target_expect_from > target_expect_to:
+        raise ValueError("Target Expect From không được lớn hơn Target Expect To")
     instruments_raw = raw.get("instruments")
     instruments_raw = instruments_raw if isinstance(instruments_raw, dict) else {}
     instruments = {}
@@ -103,7 +108,8 @@ def _normalize_phase(payload: Any) -> dict[str, Any]:
     return {
         "entry_start": _time(raw.get("entry_start")),
         "entry_end": _time(raw.get("entry_end")),
-        "target_total": _number(raw.get("target_total")),
+        "target_expect_from": target_expect_from,
+        "target_expect_to": target_expect_to,
         "max_drawdown": _number(raw.get("max_drawdown")),
         "strategy": _text(raw.get("strategy"), 1000),
         "instruments": instruments,

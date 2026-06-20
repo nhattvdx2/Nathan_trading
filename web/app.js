@@ -114,7 +114,7 @@ function money(value) { return value == null ? "—" : new Intl.NumberFormat("vi
 function numberInput(field, value, extra = "") { return `<input data-field="${field}" type="number" min="0" step="any" value="${value ?? ""}" ${extra}>`; }
 
 function emptyPhase() {
-  return { entry_start: "", entry_end: "", target_total: null, max_drawdown: null, strategy: "", instruments: {
+  return { entry_start: "", entry_end: "", target_expect_from: null, target_expect_to: null, max_drawdown: null, strategy: "", instruments: {
     XAU: { size: 0.01, stop_loss_usd: null, take_profit_usd: null },
     NAS100: { size: 0.1, stop_loss_usd: null, take_profit_usd: null },
     SP500: { size: 0.1, stop_loss_usd: null, take_profit_usd: null }
@@ -124,19 +124,28 @@ function phaseForm(name, value = emptyPhase()) {
   return `<section class="phase-editor" data-phase="${name}">
     <h3>${name.toUpperCase()}</h3>
     <div class="phase-time"><label>Từ<input data-field="entry_start" type="time" value="${escapeHtml(value.entry_start || "")}"></label><label>Đến<input data-field="entry_end" type="time" value="${escapeHtml(value.entry_end || "")}"></label></div>
-    <div class="phase-targets"><label>Target Total (USD)<input data-field="target_total" type="number" min="0" step="any" value="${value.target_total ?? ""}"></label><label>Max Drawdown (USD)<input data-field="max_drawdown" type="number" min="0" step="any" value="${value.max_drawdown ?? ""}"></label></div>
+    <div class="phase-targets"><label>Target Expect From (USD)<input data-field="target_expect_from" type="number" min="0" step="any" value="${value.target_expect_from ?? value.target_total ?? ""}"></label><label>Target Expect To (USD)<input data-field="target_expect_to" type="number" min="0" step="any" value="${value.target_expect_to ?? value.target_total ?? ""}"></label><label class="phase-target-wide">Max Drawdown (USD)<input data-field="max_drawdown" type="number" min="0" step="any" value="${value.max_drawdown ?? ""}"></label></div>
     <label>Chiến lược<textarea data-field="strategy" rows="2">${escapeHtml(value.strategy || "")}</textarea></label>
     <div class="instrument-head"><span>Cặp</span><span>Size</span><span>SL $</span><span>TP $</span></div>
     ${["XAU", "NAS100", "SP500"].map(symbol => { const item = value.instruments?.[symbol] || emptyPhase().instruments[symbol]; return `<div class="instrument-row" data-symbol="${symbol}"><b>${symbol === "SP500" ? "S&P500" : symbol}</b>${numberInput("size", item.size, "required")}${numberInput("stop_loss_usd", item.stop_loss_usd)}${numberInput("take_profit_usd", item.take_profit_usd)}</div>`; }).join("")}
   </section>`;
 }
 function phaseTime(value = {}) { return value.entry_start || value.entry_end ? `${escapeHtml(value.entry_start || "—")} – ${escapeHtml(value.entry_end || "—")}` : "—"; }
+function targetExpect(value = {}) {
+  const from = value.target_expect_from ?? value.target_total, to = value.target_expect_to ?? value.target_total;
+  return from == null && to == null ? "—" : `${money(from)} – ${money(to)}`;
+}
+function phaseInfo(value = {}, name = "P") {
+  const instruments = value.instruments || emptyPhase().instruments;
+  const rows = ["XAU", "NAS100", "SP500"].map(symbol => { const item = instruments[symbol] || {}; return `<div class="phase-info-instrument"><b>${symbol === "SP500" ? "S&P500" : symbol}</b><span>Size ${item.size ?? "—"}</span><span>SL ${money(item.stop_loss_usd)}</span><span>TP ${money(item.take_profit_usd)}</span></div>`; }).join("");
+  return `<span class="phase-info" tabindex="0" aria-label="Xem chi tiết ${name}">ⓘ<span class="phase-tooltip" role="tooltip"><strong>${name} · ${phaseTime(value)}</strong><span>Target Expect: ${targetExpect(value)}</span><span>Max Drawdown: ${money(value.max_drawdown)}</span><span>Chiến lược: ${escapeHtml(value.strategy || "—")}</span><span class="phase-tooltip-title">Cấu hình sản phẩm</span>${rows}</span></span>`;
+}
 function renderLevels() {
   $("#levelTableBody").innerHTML = state.levels.map((level, index) => {
     const phases = [level.p1 || emptyPhase(), level.p2 || emptyPhase(), level.p3 || emptyPhase()];
     const actions = `<div class="row-actions level-actions"><button class="icon-button edit-level" data-index="${index}" type="button" aria-label="Sửa Level" title="Sửa">✎</button><button class="icon-button move-level-up" data-index="${index}" type="button" aria-label="Đưa lên" title="Đưa lên">↑</button><button class="icon-button move-level-down" data-index="${index}" type="button" aria-label="Đưa xuống" title="Đưa xuống">↓</button><button class="icon-button delete-level" data-index="${index}" type="button" aria-label="Xóa Level" title="Xóa">×</button></div>`;
-    return `<tr class="level-summary-row"><td rowspan="3" class="level-number">L${index + 1}</td><td rowspan="3" class="level-cap">${money(level.cap)}</td>${phases.map(phase => `<td class="phase-time-summary">${phaseTime(phase)}</td>`).join("")}<td rowspan="3">${actions}</td></tr>
-      <tr class="level-detail-row">${phases.map(phase => `<td><span>Target Total:</span> <strong>${money(phase.target_total)}</strong></td>`).join("")}</tr>
+    return `<tr class="level-summary-row"><td rowspan="3" class="level-number">L${index + 1}</td><td rowspan="3" class="level-cap">${money(level.cap)}</td>${phases.map((phase, phaseIndex) => `<td class="phase-time-summary"><span>${phaseTime(phase)}</span>${phaseInfo(phase, `P${phaseIndex + 1}`)}</td>`).join("")}<td rowspan="3">${actions}</td></tr>
+      <tr class="level-detail-row">${phases.map(phase => `<td><span>Target Expect:</span> <strong>${targetExpect(phase)}</strong></td>`).join("")}</tr>
       <tr class="level-detail-row">${phases.map(phase => `<td><span>Max Drawdown:</span> <strong>${money(phase.max_drawdown)}</strong></td>`).join("")}</tr>`;
   }).join("");
   $("#levelEmpty").classList.toggle("hidden", state.levels.length > 0);
@@ -153,7 +162,7 @@ function collectPhase(root) {
     stop_loss_usd: $('[data-field="stop_loss_usd"]', row).value,
     take_profit_usd: $('[data-field="take_profit_usd"]', row).value
   });
-  return { entry_start: $('[data-field="entry_start"]', root).value, entry_end: $('[data-field="entry_end"]', root).value, target_total: $('[data-field="target_total"]', root).value, max_drawdown: $('[data-field="max_drawdown"]', root).value, strategy: $('[data-field="strategy"]', root).value, instruments };
+  return { entry_start: $('[data-field="entry_start"]', root).value, entry_end: $('[data-field="entry_end"]', root).value, target_expect_from: $('[data-field="target_expect_from"]', root).value, target_expect_to: $('[data-field="target_expect_to"]', root).value, max_drawdown: $('[data-field="max_drawdown"]', root).value, strategy: $('[data-field="strategy"]', root).value, instruments };
 }
 async function persistLevels(message = "Đã lưu Overview") {
   const result = await api("/api/trading/levels", { method: "PUT", body: JSON.stringify({ levels: state.levels }) });

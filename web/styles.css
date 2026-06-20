@@ -130,7 +130,14 @@ label input, label select, label textarea { margin-top: 6px; color: var(--text);
 .level-table td { vertical-align: middle; }
 .level-number { color: var(--accent); font-size: 18px; font-weight: 800; text-align: center; }
 .level-cap { font-size: 16px; font-weight: 750; }
-.phase-time-summary { font-size: 15px; font-weight: 750; }
+.phase-time-summary { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; font-weight: 750; }
+.phase-info { position: relative; display: inline-grid; width: 24px; height: 24px; flex: 0 0 auto; color: var(--muted); border: 1px solid var(--border); border-radius: 50%; place-items: center; cursor: help; font-size: 13px; outline: none; }
+.phase-info:hover, .phase-info:focus { color: var(--accent); border-color: #718c34; }
+.phase-tooltip { position: absolute; left: 50%; bottom: calc(100% + 10px); z-index: 20; display: none; width: 330px; padding: 14px; color: var(--text); border: 1px solid #3a4552; border-radius: 12px; background: #111820; box-shadow: 0 16px 40px #000b; font-size: 12px; font-weight: 400; line-height: 1.45; transform: translateX(-50%); }
+.phase-info:hover .phase-tooltip, .phase-info:focus .phase-tooltip { display: grid; gap: 7px; }
+.phase-tooltip > strong { color: var(--accent); font-size: 14px; }
+.phase-tooltip-title { margin-top: 3px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.phase-info-instrument { display: grid; grid-template-columns: 52px repeat(3, 1fr); gap: 6px; padding-top: 6px; border-top: 1px solid var(--border); font-size: 11px; }
 .level-detail-row td { padding-top: 6px; padding-bottom: 6px; border-bottom-color: #202731; }
 .level-detail-row td span { color: var(--muted); font-size: 11px; text-transform: uppercase; }
 .level-summary-row:not(:first-child) td { border-top: 2px solid #39434f; }
@@ -142,6 +149,7 @@ label input, label select, label textarea { margin-top: 6px; color: var(--text);
 .phase-editor h3 { color: var(--accent); }
 .phase-time { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .phase-targets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.phase-target-wide { grid-column: 1 / -1; }
 .phase-editor textarea { min-height: 58px; }
 .instrument-head, .instrument-row { display: grid; grid-template-columns: 64px repeat(3, 1fr); gap: 6px; align-items: center; }
 .instrument-head { margin-top: 10px; color: var(--muted); font-size: 10px; font-weight: 800; text-transform: uppercase; }
@@ -240,6 +248,7 @@ label input, label select, label textarea { margin-top: 6px; color: var(--text);
 .trade-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 
 @media (min-width: 901px) {
+  .level-table-wrap { overflow: visible; }
   .report-shell { max-width: 1180px; }
   .report-main-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(340px, .75fr); gap: 32px; align-items: start; }
   .report-calendar-column { display: block; min-width: 0; }
@@ -268,6 +277,7 @@ label input, label select, label textarea { margin-top: 6px; color: var(--text);
   .filters { flex-direction: column; }
   #planForm, #levelForm, #tradeForm, #cashFlowForm { padding: 17px; }
   .level-phase-forms { grid-template-columns: 1fr; }
+  .phase-tooltip { position: fixed; right: 18px; bottom: 18px; left: 18px; width: auto; transform: none; }
   .cash-flow-form-grid { grid-template-columns: 1fr; }
   .table-toolbar, .history-filters { align-items: stretch; flex-direction: column; }
   .table-toolbar .button { width: 100%; }

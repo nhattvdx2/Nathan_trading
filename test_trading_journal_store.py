@@ -86,17 +86,26 @@ class TradingJournalStoreTests(unittest.TestCase):
             self.assertEqual([1, 2], [item["level"] for item in levels])
             self.assertEqual({"XAU", "NAS100", "SP500"}, set(levels[0]["p1"]["instruments"]))
             self.assertEqual(0.01, levels[0]["p1"]["instruments"]["XAU"]["size"])
-            self.assertIsNone(levels[0]["p1"]["target_total"])
+            self.assertIsNone(levels[0]["p1"]["target_expect_from"])
+            self.assertIsNone(levels[0]["p1"]["target_expect_to"])
             self.assertIsNone(levels[0]["p1"]["max_drawdown"])
 
     def test_level_phase_keeps_target_and_max_drawdown(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TradingJournalStore(Path(directory) / "journal.json")
-            levels = store.update_levels([{"cap": 100, "p1": {"entry_start": "08:00", "entry_end": "12:00", "target_total": 30, "max_drawdown": 10}}])
-            self.assertEqual(30, levels[0]["p1"]["target_total"])
+            levels = store.update_levels([{"cap": 100, "p1": {"entry_start": "08:00", "entry_end": "12:00", "target_expect_from": 20, "target_expect_to": 30, "max_drawdown": 10}}])
+            self.assertEqual(20, levels[0]["p1"]["target_expect_from"])
+            self.assertEqual(30, levels[0]["p1"]["target_expect_to"])
             self.assertEqual(10, levels[0]["p1"]["max_drawdown"])
             self.assertEqual("08:00", levels[0]["p1"]["entry_start"])
             self.assertEqual("12:00", levels[0]["p1"]["entry_end"])
+
+    def test_legacy_target_total_is_migrated_to_expect_range(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            level = store.update_levels([{"cap": 100, "p1": {"target_total": 25}}])[0]
+            self.assertEqual(25, level["p1"]["target_expect_from"])
+            self.assertEqual(25, level["p1"]["target_expect_to"])
 
     def test_delete_recalculates_cap(self):
         with tempfile.TemporaryDirectory() as directory:
