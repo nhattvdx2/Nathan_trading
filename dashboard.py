@@ -13,8 +13,9 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
+from market_news import MarketNewsService
 from trading_plan_store import TradingPlanStore
 from trading_journal_store import TradingJournalStore
 from vps_monitor import allowed_scan_roots, quick_check, scan_directory
@@ -36,6 +37,7 @@ class DashboardApp:
         self.username = os.environ.get("DASHBOARD_USERNAME", "")
         self.password = os.environ.get("DASHBOARD_PASSWORD", "")
         self.csrf_token = secrets.token_urlsafe(24)
+        self.market_news = MarketNewsService()
 
     @property
     def authentication_enabled(self) -> bool:
@@ -144,7 +146,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if not self._require_auth():
             return
-        path = urlparse(self.path).path
+        parsed_url = urlparse(self.path)
+        path = parsed_url.path
         try:
             if path == "/api/config":
                 self._json(
@@ -164,6 +167,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(APP.journal.list_trades())
             elif path == "/api/trading/cash-flows":
                 self._json({"cash_flows": APP.journal.list_cash_flows()})
+            elif path == "/api/market/news":
+                query = parse_qs(parsed_url.query)
+                self._json(APP.market_news.get_news(force_refresh=query.get("refresh") == ["1"]))
             elif path.startswith("/api/plans/"):
                 plan_id = path.removeprefix("/api/plans/")
                 plan = APP.plans.get(plan_id)

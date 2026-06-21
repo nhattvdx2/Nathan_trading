@@ -371,7 +371,9 @@
             </p>
           </div>
           <div class="market-hero-actions">
-            <span class="demo-data-badge">Dữ liệu minh họa</span>
+            <span id="marketDataBadge" class="demo-data-badge"
+              >Đang kết nối nguồn tin</span
+            >
             <button
               id="marketRefreshBtn"
               class="button secondary small"
@@ -386,18 +388,20 @@
           <article class="market-summary-card sentiment-summary">
             <div class="summary-icon positive">↗</div>
             <div>
-              <span>Tâm lý thị trường</span><strong>Tích cực nhẹ</strong
-              ><small>62% tin tích cực trong 24h</small>
+              <span>Tâm lý thị trường</span
+              ><strong id="marketSentimentSummary">Đang tải</strong
+              ><small id="marketSentimentNote">Đang tổng hợp nguồn tin</small>
             </div>
-            <div class="sentiment-meter" aria-label="Tâm lý tích cực 62%">
-              <i style="width: 62%"></i>
+            <div class="sentiment-meter" aria-label="Tâm lý thị trường">
+              <i id="marketSentimentMeter" style="width: 0"></i>
             </div>
           </article>
           <article class="market-summary-card">
             <div class="summary-icon warning">!</div>
             <div>
-              <span>Tin ảnh hưởng cao</span><strong>6</strong
-              ><small>2 tin mới trong 3 giờ qua</small>
+              <span>Tin ảnh hưởng cao</span
+              ><strong id="highImpactCount">—</strong
+              ><small id="highImpactNote">Impact Score từ 8 trở lên</small>
             </div>
           </article>
           <article class="market-summary-card">
@@ -410,8 +414,9 @@
           <article class="market-summary-card">
             <div class="summary-icon pulse">⌁</div>
             <div>
-              <span>Tài sản nổi bật</span><strong>XAUUSD</strong
-              ><small>12 tin · biến động cao</small>
+              <span>Tài sản nổi bật</span
+              ><strong id="topNewsAsset">—</strong
+              ><small id="topNewsAssetNote">Đang tổng hợp lượt đề cập</small>
             </div>
           </article>
         </div>
@@ -504,19 +509,11 @@
                   <small>Tham khảo</small><small>Rất cao</small>
                 </div>
               </div>
-              <div class="provider-status">
-                <div>
-                  <span class="provider-dot ready"></span>
-                  <p>
-                    <strong>RSS chính thức</strong
-                    ><small>Sẵn sàng tích hợp</small>
-                  </p>
-                </div>
+              <div id="providerStatus" class="provider-status">
                 <div>
                   <span class="provider-dot pending"></span>
                   <p>
-                    <strong>Alpha Vantage</strong
-                    ><small>Chưa cấu hình API</small>
+                    <strong>Nguồn tin</strong><small>Đang kết nối…</small>
                   </p>
                 </div>
               </div>

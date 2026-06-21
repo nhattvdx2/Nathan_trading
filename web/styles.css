@@ -1196,6 +1196,16 @@ label textarea {
   font-size: 11px;
   font-weight: 800;
 }
+.demo-data-badge.live {
+  color: #7ce6b6;
+  border-color: #2f7458;
+  background: #153326;
+}
+.demo-data-badge.error {
+  color: #ff9b98;
+  border-color: #773b39;
+  background: #3a1c1b;
+}
 .market-summary-grid {
   display: grid;
   grid-template-columns: 1.25fr repeat(3, 1fr);
@@ -2124,6 +2134,12 @@ label textarea {
   justify-content: space-between;
   gap: 8px;
   margin-top: 18px;
+}
+.original-news-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
 }
 
 @media (min-width: 901px) {

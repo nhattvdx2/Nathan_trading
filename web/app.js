@@ -17,6 +17,8 @@ const state = {
   newsSentiment: "all",
   newsSort: "latest",
   savedNews: [],
+  marketNews: [],
+  marketSources: {},
 };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -1053,7 +1055,7 @@ $("#nextReportMonth").addEventListener("click", () => {
   renderPnlCalendar();
 });
 
-const mockMarketNews = [
+const fallbackMarketNews = [
   {
     id: "fed-rate",
     source: "Federal Reserve",
@@ -1318,7 +1320,7 @@ function currentNewsFilters() {
 }
 function filteredMarketNews() {
   const filters = currentNewsFilters();
-  const filtered = mockMarketNews.filter(
+  const filtered = state.marketNews.filter(
     (item) =>
       (state.newsMarket === "all" || item.market === state.newsMarket) &&
       (state.newsSentiment === "all" ||
@@ -1356,12 +1358,12 @@ function renderMarketNews() {
   $("#marketNewsList").classList.toggle("hidden", !items.length);
   $("#marketNewsEmpty").classList.toggle("hidden", !!items.length);
   $("#newsResultCount").textContent = `${items.length} bản tin`;
-  $("#newsCountBadge").textContent = mockMarketNews.length;
+  $("#newsCountBadge").textContent = state.marketNews.length;
   bindNewsCardActions($("#marketNewsList"));
 }
 function renderSavedNews() {
   const items = state.savedNews
-    .map((id) => mockMarketNews.find((item) => item.id === id))
+    .map((id) => state.marketNews.find((item) => item.id === id))
     .filter(Boolean);
   $("#savedNewsList").innerHTML = items.map(newsCard).join("");
   $("#savedNewsList").classList.toggle("hidden", !items.length);
@@ -1381,18 +1383,15 @@ function toggleSavedNews(id) {
   );
 }
 function openNewsDetail(id) {
-  const item = mockMarketNews.find((news) => news.id === id);
+  const item = state.marketNews.find((news) => news.id === id);
   if (!item) return;
   $("#newsDetailSource").textContent = `${item.source} · ${item.age}`;
   $("#newsDetailContent").innerHTML =
-    `<div class="news-tags"><span class="sentiment-pill ${item.sentiment}">${sentimentLabel(item.sentiment)}</span><span class="news-tag">Impact ${item.impact}/10</span>${item.assets.map((asset) => `<span class="news-tag">${escapeHtml(asset)}</span>`).join("")}</div><h2>${escapeHtml(item.title)}</h2><p class="detail-lead">${escapeHtml(item.summary)}</p><div class="detail-insight"><span>Vì sao tin này quan trọng?</span><p>${escapeHtml(item.reason)}</p></div><div class="detail-insight-grid"><div class="detail-insight scenario-up"><span>Kịch bản tích cực</span><p>${escapeHtml(item.up)}</p></div><div class="detail-insight scenario-down"><span>Kịch bản tiêu cực</span><p>${escapeHtml(item.down)}</p></div></div><p class="detail-disclaimer">Phân tích và bản dịch hiện là nội dung minh họa cho giao diện, không phải khuyến nghị đầu tư. Khi tích hợp API, nội dung sẽ luôn dẫn về nguồn gốc.</p><div class="detail-actions"><button class="button secondary save-detail-news" type="button">${state.savedNews.includes(id) ? "♥ Đã lưu" : "♡ Lưu tin"}</button><button class="button primary journal-detail-news" type="button">+ Thêm vào nhật ký</button></div>`;
+    `<div class="news-tags"><span class="sentiment-pill ${item.sentiment}">${sentimentLabel(item.sentiment)}</span><span class="news-tag">Impact ${item.impact}/10</span>${item.assets.map((asset) => `<span class="news-tag">${escapeHtml(asset)}</span>`).join("")}</div><h2>${escapeHtml(item.title)}</h2><p class="detail-lead">${escapeHtml(item.summary)}</p><div class="detail-insight"><span>Nguồn dữ liệu</span><p>${item.official ? "Thông báo RSS chính thức" : "Alpha Vantage News & Sentiment"}. Nội dung hiện được giữ nguyên ngôn ngữ của nguồn.</p></div><p class="detail-disclaimer">Impact Score của RSS được tính theo nguồn và loại sự kiện; sentiment RSS mặc định là trung lập. Alpha Vantage sử dụng sentiment do nhà cung cấp trả về. Đây không phải khuyến nghị đầu tư.</p><div class="detail-actions"><button class="button secondary save-detail-news" type="button">${state.savedNews.includes(id) ? "♥ Đã lưu" : "♡ Lưu tin"}</button><a class="button primary original-news-link" href="${escapeHtml(item.url || "#")}" target="_blank" rel="noopener noreferrer">Mở bài gốc ↗</a></div>`;
   $(".save-detail-news").addEventListener("click", () => {
     toggleSavedNews(id);
     $("#newsDetailDialog").close();
   });
-  $(".journal-detail-news").addEventListener("click", () =>
-    showToast("Giao diện đã sẵn sàng liên kết tin với nhật ký giao dịch"),
-  );
   $("#newsDetailDialog").showModal();
 }
 function renderEconomicEvents() {
@@ -1448,6 +1447,100 @@ function renderMarketWatchlist() {
         `<div class="watchlist-row"><div class="watchlist-asset"><span class="asset-mark">${item.mark}</span><div><strong>${item.symbol}</strong><small>${item.name}</small></div></div><div class="watchlist-stats"><strong class="${item.sentiment.startsWith("+") ? "positive" : "negative"}">${item.sentiment}</strong><small>${item.news} tin</small></div></div>`,
     )
     .join("");
+}
+
+function renderProviderStatus() {
+  const names = {
+    alpha_vantage: "Alpha Vantage",
+    fed: "Federal Reserve RSS",
+    sec: "SEC RSS",
+    bls: "BLS RSS",
+    ecb: "ECB RSS",
+  };
+  $("#providerStatus").innerHTML = Object.entries(names)
+    .map(([key, name]) => {
+      const status = state.marketSources[key] || {};
+      const tone = status.ok ? "ready" : "pending";
+      const detail = status.ok
+        ? `${status.count || 0} bản tin`
+        : status.configured === false
+          ? "Chưa cấu hình API key"
+          : status.error || "Không kết nối được";
+      return `<div title="${escapeHtml(detail)}"><span class="provider-dot ${tone}"></span><p><strong>${name}</strong><small>${escapeHtml(detail)}</small></p></div>`;
+    })
+    .join("");
+}
+
+function renderMarketSummary() {
+  const recent = state.marketNews.filter(
+    (item) => Date.now() / 1000 - Number(item.timestamp || 0) <= 86400,
+  );
+  const sentimentItems = recent.filter((item) => item.source_key === "alpha_vantage");
+  const positives = sentimentItems.filter((item) => item.sentiment === "positive").length;
+  const positivePercent = sentimentItems.length
+    ? Math.round((positives / sentimentItems.length) * 100)
+    : 0;
+  $("#marketSentimentSummary").textContent = sentimentItems.length
+    ? positivePercent >= 60
+      ? "Tích cực"
+      : positivePercent <= 35
+        ? "Tiêu cực"
+        : "Trung lập"
+    : "Chưa có dữ liệu";
+  $("#marketSentimentNote").textContent = sentimentItems.length
+    ? `${positivePercent}% tin Alpha Vantage tích cực trong 24h`
+    : "RSS không cung cấp sentiment";
+  $("#marketSentimentMeter").style.width = `${positivePercent}%`;
+  const highImpact = recent.filter((item) => item.impact >= 8).length;
+  $("#highImpactCount").textContent = String(highImpact);
+  $("#highImpactNote").textContent = `${recent.length} tin trong 24 giờ qua`;
+  const assetCounts = {};
+  state.marketNews.forEach((item) =>
+    item.assets.forEach((asset) => {
+      assetCounts[asset] = (assetCounts[asset] || 0) + 1;
+    }),
+  );
+  const topAsset = Object.entries(assetCounts).sort((a, b) => b[1] - a[1])[0];
+  $("#topNewsAsset").textContent = topAsset?.[0] || "—";
+  $("#topNewsAssetNote").textContent = topAsset
+    ? `${topAsset[1]} lượt đề cập trong luồng tin`
+    : "Chưa nhận diện được tài sản";
+}
+
+function refreshAssetOptions() {
+  const current = $("#assetFilter").value;
+  const assets = [...new Set(state.marketNews.flatMap((item) => item.assets))].sort();
+  $("#assetFilter").innerHTML =
+    `<option value="all">Tất cả tài sản</option>` +
+    assets.map((asset) => `<option>${escapeHtml(asset)}</option>`).join("");
+  $("#assetFilter").value = assets.includes(current) ? current : "all";
+}
+
+async function loadMarketNews(forceRefresh = false) {
+  $("#marketDataBadge").textContent = "Đang cập nhật nguồn tin";
+  try {
+    const data = await api(`/api/market/news${forceRefresh ? "?refresh=1" : ""}`);
+    state.marketNews = Array.isArray(data.articles) ? data.articles : [];
+    state.marketSources = data.sources || {};
+    refreshAssetOptions();
+    renderProviderStatus();
+    renderMarketSummary();
+    renderMarketNews();
+    renderSavedNews();
+    const successfulSources = Object.values(state.marketSources).filter(
+      (source) => source.ok,
+    ).length;
+    $("#marketDataBadge").textContent = `${successfulSources}/5 nguồn đang hoạt động`;
+    $("#marketDataBadge").classList.toggle("live", successfulSources > 0);
+    $("#marketDataBadge").classList.toggle("error", successfulSources === 0);
+    if (!state.marketNews.length) showToast("Chưa lấy được bản tin từ các nguồn đã cấu hình", true);
+  } catch (error) {
+    state.marketNews = [];
+    $("#marketDataBadge").textContent = "Không kết nối được nguồn tin";
+    $("#marketDataBadge").classList.add("error");
+    renderMarketNews();
+    showToast(error.message, true);
+  }
 }
 function setMarketView(view) {
   state.marketView = view;
@@ -1515,15 +1608,17 @@ $("#resetNewsFilters").addEventListener("click", () => {
   );
   renderMarketNews();
 });
-$("#marketRefreshBtn").addEventListener("click", (event) => {
+$("#marketRefreshBtn").addEventListener("click", async (event) => {
   const button = event.currentTarget;
   button.disabled = true;
   button.textContent = "↻ Đang làm mới";
-  setTimeout(() => {
+  try {
+    await loadMarketNews(true);
+    showToast("Đã cập nhật các nguồn tin");
+  } finally {
     button.disabled = false;
     button.textContent = "↻ Làm mới";
-    showToast("Đã làm mới dữ liệu minh họa");
-  }, 650);
+  }
 });
 $("#closeNewsDetailBtn").addEventListener("click", () =>
   $("#newsDetailDialog").close(),
@@ -1559,7 +1654,7 @@ applyReportRange(180);
       ? "Đã bảo vệ"
       : "Chỉ truy cập nội bộ";
     $("#connectionBadge").className = "badge normal";
-    await loadJournal();
+    await Promise.all([loadJournal(), loadMarketNews()]);
   } catch (error) {
     $("#connectionBadge").textContent = "Mất kết nối";
     $("#connectionBadge").className = "badge danger";

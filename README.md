@@ -56,7 +56,7 @@ Chạy dashboard chỉ trên máy local:
 python3 dashboard.py
 ```
 
-Sau đó truy cập `http://127.0.0.1:8080`. Dashboard có hai tab:
+Sau đó truy cập `http://127.0.0.1:8080`. Dashboard có ba tab:
 
 - **Hiệu năng VPS:** CPU, RAM, ổ đĩa, top tiến trình CPU/RAM, systemd, Docker
   và phân tích các thư mục lớn. Không có tiến trình giám sát nền; hệ thống chỉ
@@ -64,6 +64,17 @@ Sau đó truy cập `http://127.0.0.1:8080`. Dashboard có hai tab:
 - **Trading:** gồm Overview theo Level/P1/P2/P3, Lịch sử vào lệnh và Report cho
   XAU, NAS100, S&P500; tự tính P&L, cap, thời gian giữ lệnh, tỷ lệ thắng/thua
   và Max Drawdown.
+- **Tin thị trường:** tổng hợp Alpha Vantage News & Sentiment cùng RSS chính
+  thức từ Federal Reserve, SEC, BLS và ECB. RSS hoạt động không cần API key;
+  cấu hình Alpha Vantage bằng biến môi trường:
+
+```bash
+ALPHA_VANTAGE_API_KEY='your-api-key' python3 dashboard.py
+```
+
+Backend giữ API key, chuẩn hóa dữ liệu và cache kết quả 5 phút. Trình duyệt chỉ
+gọi `/api/market/news`, không nhận hoặc lưu API key. Có thể đặt
+`MARKET_NEWS_USER_AGENT` thành tên ứng dụng và email liên hệ khi triển khai.
 
 Trading journal mới được ghi an toàn tại `state/trading_journal.json`. Dữ liệu
 plan cũ trong `state/trading_plans.json` và các API cũ vẫn được giữ để tương
@@ -104,6 +115,7 @@ sudo chmod +x deploy/install-dashboard-systemd.sh
 sudo SERVICE_USER=tradingbot \
   DASHBOARD_USERNAME=admin \
   DASHBOARD_PASSWORD='mat-khau-dai-va-ngau-nhien' \
+  ALPHA_VANTAGE_API_KEY='your-api-key' \
   ./deploy/install-dashboard-systemd.sh
 ```
 
