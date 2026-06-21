@@ -1572,18 +1572,19 @@ async function setNewsLanguage(language) {
   try {
     let translatedCount = 0;
     if (language === "vi") {
-      const missingIds = state.marketNews
-        .filter((item) => !item.translations?.vi)
-        .map((item) => item.id);
-      $("#translationStatus").textContent = missingIds.length
-        ? `Đang dịch ${missingIds.length} bản tin chưa có cache…`
+      const firstMissing = filteredMarketNews().find(
+        (item) => !item.translations?.vi,
+      );
+      const missingIds = firstMissing ? [firstMissing.id] : [];
+      $("#translationStatus").textContent = firstMissing
+        ? "Đang dịch bản tin đầu tiên chưa có cache…"
         : "Đang dùng bản dịch đã lưu trong SQLite";
-      for (let offset = 0; offset < missingIds.length; offset += 500) {
+      if (missingIds.length) {
         const data = await api("/api/market/news/translate", {
           method: "POST",
           body: JSON.stringify({
             language: "vi",
-            article_ids: missingIds.slice(offset, offset + 500),
+            article_ids: missingIds,
           }),
         });
         translatedCount += Number(data.translated || 0);
@@ -1601,7 +1602,7 @@ async function setNewsLanguage(language) {
     $("#translationStatus").textContent =
       language === "vi"
         ? translatedCount
-          ? `Đã dịch mới ${translatedCount} tin; các lần sau dùng cache SQLite`
+          ? "Đã dịch 1 tin; bấm Vietnam lần nữa để dịch tin kế tiếp"
           : "Đang dùng bản dịch đã lưu trong SQLite"
         : "Bản dịch tiếng Việt được lưu trong SQLite";
     renderMarketNews();

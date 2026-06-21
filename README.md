@@ -86,8 +86,9 @@ bên ngoài khi người dùng bấm **Lấy tin mới**. Tin quá 90 ngày đư
 trừ tin đã đánh dấu lưu. Trình duyệt không nhận hoặc lưu API key. Có thể đặt
 `MARKET_NEWS_USER_AGENT` thành tên ứng dụng và email liên hệ khi triển khai.
 Bản dịch tiêu đề và tóm tắt được lưu trong bảng `market_news_translations`.
-Khi người dùng chọn tiếng Việt, backend gọi model DeepSeek `deepseek-v4-pro` cho tin chưa dịch hoặc
-tin có nội dung gốc đã thay đổi; các lần xem sau đọc lại bản dịch trong SQLite.
+Mỗi lần người dùng bấm **Vietnam**, backend chỉ gửi bản tin chưa dịch đầu tiên
+trong luồng đang lọc tới model DeepSeek `deepseek-v4-pro`. Bấm lại để dịch tin
+kế tiếp; tin đã dịch hoặc không thay đổi được đọc lại trực tiếp từ SQLite.
 Có thể đổi model bằng `DEEPSEEK_TRANSLATION_MODEL`, nhưng việc đổi model sẽ tạo
 cache dịch mới để không trộn kết quả giữa các model. Chi phí và hạn mức phụ thuộc
 gói DeepSeek đang sử dụng.
