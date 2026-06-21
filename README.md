@@ -92,7 +92,9 @@ chỉ bắt đầu sau khi batch trước thành công. Nếu có lỗi, tiến 
 giữ nguyên các batch đã lưu; lần bấm sau chỉ tiếp tục với những tin còn thiếu.
 Có thể đổi model bằng `DEEPSEEK_TRANSLATION_MODEL`, nhưng việc đổi model sẽ tạo
 cache dịch mới để không trộn kết quả giữa các model. Chi phí và hạn mức phụ thuộc
-gói DeepSeek đang sử dụng.
+gói DeepSeek đang sử dụng. Tác vụ dịch tắt thinking để giảm độ trễ và token;
+timeout mặc định là 120 giây, có thể đổi bằng `DEEPSEEK_TIMEOUT_SECONDS` trong
+khoảng 10–300 giây.
 
 Trading journal mới được ghi an toàn tại `state/trading_journal.json`. Dữ liệu
 plan cũ trong `state/trading_plans.json` và các API cũ vẫn được giữ để tương

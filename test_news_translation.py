@@ -55,6 +55,7 @@ class NewsTranslationServiceTests(unittest.TestCase):
         payload = json.loads(request.data)
         self.assertEqual("deepseek-v4-pro", payload["model"])
         self.assertEqual(0, payload["temperature"])
+        self.assertEqual({"type": "disabled"}, payload["thinking"])
         self.assertEqual(8192, payload["max_tokens"])
         self.assertEqual({"type": "json_object"}, payload["response_format"])
 
@@ -81,6 +82,12 @@ class NewsTranslationServiceTests(unittest.TestCase):
             "DeepSeek API trả về HTTP 402: Insufficient Balance",
             str(NewsTranslationService._http_error(error)),
         )
+
+    @patch.dict(os.environ, {"DEEPSEEK_TIMEOUT_SECONDS": "180"})
+    def test_timeout_can_be_configured_and_is_bounded(self):
+        self.assertEqual(180, NewsTranslationService().timeout)
+        with patch.dict(os.environ, {"DEEPSEEK_TIMEOUT_SECONDS": "999"}):
+            self.assertEqual(300, NewsTranslationService().timeout)
 
 
 if __name__ == "__main__":

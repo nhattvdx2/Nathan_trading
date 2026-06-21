@@ -14,11 +14,16 @@ _JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
 
 
 class NewsTranslationService:
-    def __init__(self, timeout: float = 45.0) -> None:
+    def __init__(self, timeout: float | None = None) -> None:
         self.api_key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
         self.model = os.environ.get("DEEPSEEK_TRANSLATION_MODEL", "deepseek-v4-pro").strip()
         self.api_url = os.environ.get("DEEPSEEK_API_URL", DEEPSEEK_CHAT_URL).strip()
-        self.timeout = timeout
+        if timeout is None:
+            try:
+                timeout = float(os.environ.get("DEEPSEEK_TIMEOUT_SECONDS", "120"))
+            except ValueError:
+                timeout = 120.0
+        self.timeout = max(10.0, min(float(timeout), 300.0))
 
     @property
     def configured(self) -> bool:
@@ -95,6 +100,7 @@ class NewsTranslationService:
                     "model": self.model,
                     "stream": False,
                     "temperature": 0,
+                    "thinking": {"type": "disabled"},
                     "max_tokens": 8192,
                     "response_format": {"type": "json_object"},
                     "messages": [
