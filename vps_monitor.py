@@ -13,6 +13,7 @@ from typing import Any, Iterable
 
 COMMAND_TIMEOUT = 12
 DIRECTORY_SCAN_TIMEOUT = 120
+CPU_SAMPLE_SECONDS = 30
 
 
 def _run(command: list[str], timeout: int = COMMAND_TIMEOUT) -> subprocess.CompletedProcess[str]:
@@ -37,7 +38,7 @@ def _severity(value: float) -> str:
     return "normal"
 
 
-def _linux_cpu_percent() -> float | None:
+def _linux_cpu_percent(sample_seconds: float = CPU_SAMPLE_SECONDS) -> float | None:
     def read_cpu() -> tuple[int, int]:
         fields = Path("/proc/stat").read_text(encoding="utf-8").splitlines()[0].split()[1:]
         values = [int(value) for value in fields]
@@ -46,14 +47,16 @@ def _linux_cpu_percent() -> float | None:
 
     try:
         total_before, idle_before = read_cpu()
-        time.sleep(0.15)
+        time.sleep(sample_seconds)
         total_after, idle_after = read_cpu()
     except (OSError, ValueError, IndexError):
         return None
     total_delta = total_after - total_before
     if total_delta <= 0:
         return 0.0
-    return round(100 * (1 - (idle_after - idle_before) / total_delta), 1)
+    idle_delta = idle_after - idle_before
+    percent = 100 * (1 - idle_delta / total_delta)
+    return round(min(max(percent, 0.0), 100.0), 1)
 
 
 def _mac_cpu_percent() -> float | None:

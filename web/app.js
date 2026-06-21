@@ -229,7 +229,7 @@ async function scanDirectories() {
 $("#quickCheckBtn").addEventListener("click", async (event) => {
   const button = event.currentTarget;
   button.disabled = true;
-  button.textContent = "Đang kiểm tra…";
+  button.textContent = "Đang đo CPU trong 30 giây…";
   try {
     state.system = await api("/api/system/quick", {
       method: "POST",

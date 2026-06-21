@@ -28,6 +28,31 @@ class VpsMonitorTests(unittest.TestCase):
         self.assertEqual("warning", vps_monitor._severity(70))
         self.assertEqual("danger", vps_monitor._severity(85))
 
+    def test_linux_cpu_percent_uses_requested_sample_window(self) -> None:
+        snapshots = [
+            "cpu  100 0 100 700 100 0 0 0 0 0\n",
+            "cpu  130 0 120 750 100 0 0 0 0 0\n",
+        ]
+        with (
+            patch.object(vps_monitor.Path, "read_text", side_effect=snapshots),
+            patch.object(vps_monitor.time, "sleep") as sleep,
+        ):
+            percent = vps_monitor._linux_cpu_percent(30)
+
+        sleep.assert_called_once_with(30)
+        self.assertEqual(50.0, percent)
+
+    def test_linux_cpu_percent_is_clamped_to_valid_range(self) -> None:
+        snapshots = [
+            "cpu  100 0 100 700 100 0 0 0 0 0\n",
+            "cpu  120 0 110 690 100 0 0 0 0 0\n",
+        ]
+        with (
+            patch.object(vps_monitor.Path, "read_text", side_effect=snapshots),
+            patch.object(vps_monitor.time, "sleep"),
+        ):
+            self.assertEqual(100.0, vps_monitor._linux_cpu_percent(0))
+
 
 if __name__ == "__main__":
     unittest.main()
