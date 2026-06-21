@@ -455,16 +455,13 @@
                   type="search"
                   placeholder="Tìm tiêu đề hoặc nguồn tin"
               /></label>
-              <div class="filter-group">
-                <span>Thị trường</span>
-                <div class="filter-chips" id="marketTypeFilters">
-                  <button class="active" data-value="all" type="button">
-                    Tất cả</button
-                  ><button data-value="forex" type="button">Forex</button
-                  ><button data-value="crypto" type="button">Crypto</button
-                  ><button data-value="commodity" type="button">Hàng hóa</button
-                  ><button data-value="stock" type="button">Cổ phiếu Mỹ</button>
+              <div class="filter-group language-control">
+                <span>Ngôn ngữ hiển thị</span>
+                <div class="language-switch" id="newsLanguageFilters">
+                  <button class="active" data-value="en" type="button">English</button>
+                  <button data-value="vi" type="button">Vietnam</button>
                 </div>
+                <small id="translationStatus">Bản dịch tiếng Việt được lưu trong SQLite</small>
               </div>
               <div class="filter-group">
                 <span>Nguồn cung cấp</span>
@@ -475,6 +472,17 @@
                   <button data-value="sec" type="button">SEC</button>
                   <button data-value="bls" type="button">BLS</button>
                   <button data-value="ecb" type="button">ECB</button>
+                </div>
+              </div>
+              <div class="filter-group">
+                <span>Thị trường</span>
+                <div class="filter-chips" id="marketTypeFilters">
+                  <button class="active" data-value="all" type="button">
+                    Tất cả</button
+                  ><button data-value="forex" type="button">Forex</button
+                  ><button data-value="crypto" type="button">Crypto</button
+                  ><button data-value="commodity" type="button">Hàng hóa</button
+                  ><button data-value="stock" type="button">Cổ phiếu Mỹ</button>
                 </div>
               </div>
               <div class="filter-group">
@@ -506,14 +514,6 @@
                 <div class="range-labels">
                   <small>Tham khảo</small><small>Rất cao</small>
                 </div>
-              </div>
-              <div class="filter-group language-control">
-                <span>Ngôn ngữ hiển thị</span>
-                <div class="language-switch" id="newsLanguageFilters">
-                  <button class="active" data-value="en" type="button">English</button>
-                  <button data-value="vi" type="button">Vietnam</button>
-                </div>
-                <small id="translationStatus">Bản dịch tiếng Việt được lưu trong SQLite</small>
               </div>
               <div id="providerStatus" class="provider-status">
                 <div>
