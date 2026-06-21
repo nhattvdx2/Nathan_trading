@@ -111,12 +111,12 @@ class MarketNewsStoreTests(unittest.TestCase):
     def test_translation_cache_is_scoped_to_translation_engine(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "market_news.sqlite3"
-            first = MarketNewsStore(path, translation_engine="cerebras:model-a:v1")
+            first = MarketNewsStore(path, translation_engine="deepseek:model-a:v1")
             first.upsert_articles([article()])
             first.save_translations(
                 "vi", {"news-1": {"title": "Bản dịch A", "summary": "Nội dung A"}}
             )
-            second = MarketNewsStore(path, translation_engine="cerebras:model-b:v1")
+            second = MarketNewsStore(path, translation_engine="deepseek:model-b:v1")
             self.assertEqual({}, second.get_translations(["news-1"], "vi"))
 
 

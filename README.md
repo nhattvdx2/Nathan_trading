@@ -72,11 +72,11 @@ Sau đó truy cập `http://127.0.0.1:8080`. Dashboard có ba tab:
 ALPHA_VANTAGE_API_KEY='your-api-key' python3 dashboard.py
 ```
 
-Để bật nút **Vietnam**, cấu hình Cerebras Inference API:
+Để bật nút **Vietnam**, cấu hình DeepSeek API:
 
 ```bash
 ALPHA_VANTAGE_API_KEY='your-alpha-vantage-key' \
-CEREBRAS_API_KEY='your-cerebras-key' \
+DEEPSEEK_API_KEY='your-deepseek-key' \
 python3 dashboard.py
 ```
 
@@ -86,11 +86,11 @@ bên ngoài khi người dùng bấm **Lấy tin mới**. Tin quá 90 ngày đư
 trừ tin đã đánh dấu lưu. Trình duyệt không nhận hoặc lưu API key. Có thể đặt
 `MARKET_NEWS_USER_AGENT` thành tên ứng dụng và email liên hệ khi triển khai.
 Bản dịch tiêu đề và tóm tắt được lưu trong bảng `market_news_translations`.
-Khi người dùng chọn tiếng Việt, backend gọi model Cerebras `gpt-oss-120b` cho tin chưa dịch hoặc
+Khi người dùng chọn tiếng Việt, backend gọi model DeepSeek `deepseek-v4-pro` cho tin chưa dịch hoặc
 tin có nội dung gốc đã thay đổi; các lần xem sau đọc lại bản dịch trong SQLite.
-Có thể đổi model bằng `CEREBRAS_TRANSLATION_MODEL`, nhưng việc đổi model sẽ tạo
+Có thể đổi model bằng `DEEPSEEK_TRANSLATION_MODEL`, nhưng việc đổi model sẽ tạo
 cache dịch mới để không trộn kết quả giữa các model. Chi phí và hạn mức phụ thuộc
-gói Cerebras đang sử dụng.
+gói DeepSeek đang sử dụng.
 
 Trading journal mới được ghi an toàn tại `state/trading_journal.json`. Dữ liệu
 plan cũ trong `state/trading_plans.json` và các API cũ vẫn được giữ để tương

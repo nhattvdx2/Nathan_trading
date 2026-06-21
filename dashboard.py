@@ -250,7 +250,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                                 articles[offset : offset + 20], language
                             )
                             # Persist each successful batch immediately. If a later
-                            # Cerebras call fails, the completed work is still cached.
+                            # DeepSeek call fails, the completed work is still cached.
                             APP.market_news_store.save_translations(language, batch)
                             translated.update(batch)
                     finally:
@@ -262,7 +262,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         "cached": len(cached),
                         "translated": len(translated),
                         "configured": APP.news_translation.configured,
-                        "provider": "cerebras",
+                        "provider": "deepseek",
                         "model": APP.news_translation.model,
                     }
                 )
