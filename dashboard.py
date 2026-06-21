@@ -45,7 +45,9 @@ class DashboardApp:
         self.news_translation = NewsTranslationService()
         news_path = Path(os.environ.get("MARKET_NEWS_DB", PROJECT_DIR / "state" / "market_news.sqlite3"))
         self.market_news_store = MarketNewsStore(
-            news_path, retention_days=int(os.environ.get("MARKET_NEWS_RETENTION_DAYS", "90"))
+            news_path,
+            retention_days=int(os.environ.get("MARKET_NEWS_RETENTION_DAYS", "90")),
+            translation_engine=self.news_translation.cache_key,
         )
 
     @property
@@ -243,8 +245,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         return
                     try:
                         articles = APP.market_news_store.get_articles(missing_ids)
-                        translated = APP.news_translation.translate_articles(articles, language)
-                        APP.market_news_store.save_translations(language, translated)
+                        for offset in range(0, len(articles), 20):
+                            batch = APP.news_translation.translate_articles(
+                                articles[offset : offset + 20], language
+                            )
+                            # Persist each successful batch immediately. If a later
+                            # Cerebras call fails, the completed work is still cached.
+                            APP.market_news_store.save_translations(language, batch)
+                            translated.update(batch)
                     finally:
                         NEWS_TRANSLATION_LOCK.release()
                 self._json(
@@ -254,6 +262,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         "cached": len(cached),
                         "translated": len(translated),
                         "configured": APP.news_translation.configured,
+                        "provider": "cerebras",
+                        "model": APP.news_translation.model,
                     }
                 )
             elif path == "/api/market/news/refresh":

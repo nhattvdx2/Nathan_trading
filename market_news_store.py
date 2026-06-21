@@ -10,9 +10,10 @@ from typing import Any
 
 
 class MarketNewsStore:
-    def __init__(self, path: Path, retention_days: int = 90) -> None:
+    def __init__(self, path: Path, retention_days: int = 90, translation_engine: str = "") -> None:
         self.path = path
         self.retention_days = retention_days
+        self.translation_engine = translation_engine
         self._lock = threading.RLock()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
@@ -63,12 +64,21 @@ class MarketNewsStore:
                     title TEXT NOT NULL,
                     summary TEXT NOT NULL,
                     source_hash TEXT NOT NULL,
+                    engine TEXT NOT NULL DEFAULT '',
                     translated_at INTEGER NOT NULL,
                     PRIMARY KEY (article_id, language),
                     FOREIGN KEY (article_id) REFERENCES market_news(id) ON DELETE CASCADE
                 );
                 """
             )
+            columns = {
+                row["name"]
+                for row in connection.execute("PRAGMA table_info(market_news_translations)")
+            }
+            if "engine" not in columns:
+                connection.execute(
+                    "ALTER TABLE market_news_translations ADD COLUMN engine TEXT NOT NULL DEFAULT ''"
+                )
 
     @staticmethod
     def _source_hash(title: str, summary: str) -> str:
@@ -246,9 +256,9 @@ class MarketNewsStore:
                        n.title AS original_title, n.summary AS original_summary
                 FROM market_news_translations t
                 JOIN market_news n ON n.id = t.article_id
-                WHERE t.language = ? AND t.article_id IN ({placeholders})
+                WHERE t.language = ? AND t.engine = ? AND t.article_id IN ({placeholders})
                 """,
-                [language, *ids],
+                [language, self.translation_engine, *ids],
             ).fetchall()
         return {
             row["article_id"]: {"title": row["title"], "summary": row["summary"]}
@@ -273,12 +283,13 @@ class MarketNewsStore:
                 connection.execute(
                     """
                     INSERT INTO market_news_translations (
-                        article_id, language, title, summary, source_hash, translated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?)
+                        article_id, language, title, summary, source_hash, engine, translated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(article_id, language) DO UPDATE SET
                         title = excluded.title,
                         summary = excluded.summary,
                         source_hash = excluded.source_hash,
+                        engine = excluded.engine,
                         translated_at = excluded.translated_at
                     """,
                     (
@@ -287,6 +298,7 @@ class MarketNewsStore:
                         str(translated.get("title") or ""),
                         str(translated.get("summary") or ""),
                         self._source_hash(article["title"], article["summary"]),
+                        self.translation_engine,
                         translated_at,
                     ),
                 )

@@ -108,6 +108,17 @@ class MarketNewsStoreTests(unittest.TestCase):
             store.upsert_articles([article(title="Changed original headline")])
             self.assertEqual({}, store.get_translations(["news-1"], "vi"))
 
+    def test_translation_cache_is_scoped_to_translation_engine(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "market_news.sqlite3"
+            first = MarketNewsStore(path, translation_engine="cerebras:model-a:v1")
+            first.upsert_articles([article()])
+            first.save_translations(
+                "vi", {"news-1": {"title": "Bản dịch A", "summary": "Nội dung A"}}
+            )
+            second = MarketNewsStore(path, translation_engine="cerebras:model-b:v1")
+            self.assertEqual({}, second.get_translations(["news-1"], "vi"))
+
 
 if __name__ == "__main__":
     unittest.main()
