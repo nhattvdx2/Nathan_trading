@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
 from market_news import MarketNewsService
+from market_news_store import MarketNewsStore
 from trading_plan_store import TradingPlanStore
 from trading_journal_store import TradingJournalStore
 from vps_monitor import allowed_scan_roots, quick_check, scan_directory
@@ -25,6 +26,7 @@ PROJECT_DIR = Path(__file__).resolve().parent
 WEB_DIR = PROJECT_DIR / "web"
 MAX_BODY_SIZE = 1_000_000
 SCAN_LOCK = threading.Lock()
+NEWS_REFRESH_LOCK = threading.Lock()
 
 
 class DashboardApp:
@@ -38,6 +40,10 @@ class DashboardApp:
         self.password = os.environ.get("DASHBOARD_PASSWORD", "")
         self.csrf_token = secrets.token_urlsafe(24)
         self.market_news = MarketNewsService()
+        news_path = Path(os.environ.get("MARKET_NEWS_DB", PROJECT_DIR / "state" / "market_news.sqlite3"))
+        self.market_news_store = MarketNewsStore(
+            news_path, retention_days=int(os.environ.get("MARKET_NEWS_RETENTION_DAYS", "90"))
+        )
 
     @property
     def authentication_enabled(self) -> bool:
@@ -169,7 +175,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json({"cash_flows": APP.journal.list_cash_flows()})
             elif path == "/api/market/news":
                 query = parse_qs(parsed_url.query)
-                self._json(APP.market_news.get_news(force_refresh=query.get("refresh") == ["1"]))
+                limit = int(query.get("limit", ["500"])[0])
+                self._json(APP.market_news_store.snapshot(limit=limit))
             elif path.startswith("/api/plans/"):
                 plan_id = path.removeprefix("/api/plans/")
                 plan = APP.plans.get(plan_id)
@@ -178,6 +185,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._error("Không tìm thấy API", HTTPStatus.NOT_FOUND)
             else:
                 self._serve_static(path)
+        except ValueError as error:
+            self._error(str(error))
         except RuntimeError as error:
             self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
 
@@ -212,7 +221,21 @@ class DashboardHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             payload = self._read_json()
-            if path == "/api/system/quick":
+            if path == "/api/market/news/refresh":
+                if not NEWS_REFRESH_LOCK.acquire(blocking=False):
+                    self._error("Một lượt lấy tin đang chạy", HTTPStatus.CONFLICT)
+                    return
+                try:
+                    result = APP.market_news.get_news(force_refresh=True)
+                    stored = APP.market_news_store.upsert_articles(result["articles"])
+                    APP.market_news_store.set_refresh_metadata(result["sources"], result["fetched_at"])
+                    removed = APP.market_news_store.prune()
+                    snapshot = APP.market_news_store.snapshot()
+                    snapshot["refresh"] = {**stored, "removed": removed}
+                    self._json(snapshot)
+                finally:
+                    NEWS_REFRESH_LOCK.release()
+            elif path == "/api/system/quick":
                 self._json(quick_check("/"))
             elif path == "/api/system/directories":
                 requested = Path(str(payload.get("path", "")))
@@ -244,6 +267,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if not self._require_auth() or not self._require_write_guard():
             return
         path = urlparse(self.path).path
+        if path.startswith("/api/market/news/") and path.endswith("/saved"):
+            try:
+                article_id = path.removeprefix("/api/market/news/").removesuffix("/saved")
+                payload = self._read_json()
+                if not isinstance(payload.get("saved"), bool):
+                    raise ValueError("saved phải là boolean")
+                article = APP.market_news_store.set_saved(article_id, payload["saved"])
+                self._json(article) if article else self._error("Không tìm thấy bản tin", HTTPStatus.NOT_FOUND)
+            except ValueError as error:
+                self._error(str(error))
+            except RuntimeError as error:
+                self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
         if path == "/api/trading/settings":
             try:
                 self._json(APP.journal.update_settings(self._read_json()))

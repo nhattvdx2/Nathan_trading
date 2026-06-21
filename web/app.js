@@ -1296,16 +1296,7 @@ function impactClass(score) {
       : "impact-medium";
 }
 function loadSavedNews() {
-  try {
-    state.savedNews = JSON.parse(
-      localStorage.getItem("marketSavedNews") || "[]",
-    );
-  } catch (_) {
-    state.savedNews = [];
-  }
-}
-function persistSavedNews() {
-  localStorage.setItem("marketSavedNews", JSON.stringify(state.savedNews));
+  state.savedNews = [];
 }
 function newsCard(item) {
   const saved = state.savedNews.includes(item.id);
@@ -1371,16 +1362,24 @@ function renderSavedNews() {
   $("#savedCountBadge").textContent = items.length;
   bindNewsCardActions($("#savedNewsList"));
 }
-function toggleSavedNews(id) {
-  state.savedNews = state.savedNews.includes(id)
-    ? state.savedNews.filter((item) => item !== id)
-    : [...state.savedNews, id];
-  persistSavedNews();
-  renderMarketNews();
-  renderSavedNews();
-  showToast(
-    state.savedNews.includes(id) ? "Đã lưu bản tin" : "Đã bỏ lưu bản tin",
-  );
+async function toggleSavedNews(id) {
+  const saved = !state.savedNews.includes(id);
+  try {
+    const article = await api(`/api/market/news/${id}/saved`, {
+      method: "PUT",
+      body: JSON.stringify({ saved }),
+    });
+    const index = state.marketNews.findIndex((item) => item.id === id);
+    if (index >= 0) state.marketNews[index] = article;
+    state.savedNews = saved
+      ? [...new Set([...state.savedNews, id])]
+      : state.savedNews.filter((item) => item !== id);
+    renderMarketNews();
+    renderSavedNews();
+    showToast(saved ? "Đã lưu bản tin vào SQLite" : "Đã bỏ lưu bản tin");
+  } catch (error) {
+    showToast(error.message, true);
+  }
 }
 function openNewsDetail(id) {
   const item = state.marketNews.find((news) => news.id === id);
@@ -1461,7 +1460,9 @@ function renderProviderStatus() {
     .map(([key, name]) => {
       const status = state.marketSources[key] || {};
       const tone = status.ok ? "ready" : "pending";
-      const detail = status.ok
+      const detail = !Object.keys(status).length
+        ? "Chưa yêu cầu lấy tin"
+        : status.ok
         ? `${status.count || 0} bản tin`
         : status.configured === false
           ? "Chưa cấu hình API key"
@@ -1517,11 +1518,21 @@ function refreshAssetOptions() {
 }
 
 async function loadMarketNews(forceRefresh = false) {
-  $("#marketDataBadge").textContent = "Đang cập nhật nguồn tin";
+  $("#marketDataBadge").textContent = forceRefresh
+    ? "Đang lấy tin từ các nguồn"
+    : "Đang đọc kho tin SQLite";
   try {
-    const data = await api(`/api/market/news${forceRefresh ? "?refresh=1" : ""}`);
+    const data = forceRefresh
+      ? await api("/api/market/news/refresh", {
+          method: "POST",
+          body: JSON.stringify({}),
+        })
+      : await api("/api/market/news");
     state.marketNews = Array.isArray(data.articles) ? data.articles : [];
     state.marketSources = data.sources || {};
+    state.savedNews = state.marketNews
+      .filter((article) => article.saved)
+      .map((article) => article.id);
     refreshAssetOptions();
     renderProviderStatus();
     renderMarketSummary();
@@ -1530,10 +1541,17 @@ async function loadMarketNews(forceRefresh = false) {
     const successfulSources = Object.values(state.marketSources).filter(
       (source) => source.ok,
     ).length;
-    $("#marketDataBadge").textContent = `${successfulSources}/5 nguồn đang hoạt động`;
-    $("#marketDataBadge").classList.toggle("live", successfulSources > 0);
-    $("#marketDataBadge").classList.toggle("error", successfulSources === 0);
-    if (!state.marketNews.length) showToast("Chưa lấy được bản tin từ các nguồn đã cấu hình", true);
+    const totalStored = data.storage?.total ?? state.marketNews.length;
+    $("#marketDataBadge").textContent = data.last_fetched_at
+      ? `${totalStored} tin trong SQLite · ${successfulSources}/5 nguồn`
+      : "Chưa lấy tin · Bấm “Lấy tin mới”";
+    $("#marketDataBadge").classList.toggle("live", totalStored > 0);
+    $("#marketDataBadge").classList.toggle(
+      "error",
+      forceRefresh && successfulSources === 0,
+    );
+    if (forceRefresh && !state.marketNews.length)
+      showToast("Chưa lấy được bản tin từ các nguồn đã cấu hình", true);
   } catch (error) {
     state.marketNews = [];
     $("#marketDataBadge").textContent = "Không kết nối được nguồn tin";
@@ -1617,7 +1635,7 @@ $("#marketRefreshBtn").addEventListener("click", async (event) => {
     showToast("Đã cập nhật các nguồn tin");
   } finally {
     button.disabled = false;
-    button.textContent = "↻ Làm mới";
+    button.textContent = "↓ Lấy tin mới";
   }
 });
 $("#closeNewsDetailBtn").addEventListener("click", () =>

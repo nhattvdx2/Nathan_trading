@@ -1,0 +1,210 @@
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+
+class MarketNewsStore:
+    def __init__(self, path: Path, retention_days: int = 90) -> None:
+        self.path = path
+        self.retention_days = retention_days
+        self._lock = threading.RLock()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._initialize()
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(str(self.path), timeout=15)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute("PRAGMA foreign_keys=ON")
+        return connection
+
+    def _initialize(self) -> None:
+        with self._lock, self._connect() as connection:
+            connection.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS market_news (
+                    id TEXT PRIMARY KEY,
+                    source TEXT NOT NULL,
+                    source_key TEXT NOT NULL,
+                    logo TEXT NOT NULL,
+                    official INTEGER NOT NULL DEFAULT 0,
+                    url TEXT NOT NULL DEFAULT '',
+                    published_at TEXT NOT NULL,
+                    published_ts INTEGER NOT NULL,
+                    market TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    summary TEXT NOT NULL,
+                    assets_json TEXT NOT NULL DEFAULT '[]',
+                    sentiment TEXT NOT NULL DEFAULT 'neutral',
+                    sentiment_score REAL NOT NULL DEFAULT 0,
+                    impact INTEGER NOT NULL DEFAULT 1,
+                    topics_json TEXT NOT NULL DEFAULT '[]',
+                    watchlist INTEGER NOT NULL DEFAULT 0,
+                    saved INTEGER NOT NULL DEFAULT 0,
+                    fetched_at INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_market_news_published
+                    ON market_news(published_ts DESC);
+                CREATE INDEX IF NOT EXISTS idx_market_news_saved
+                    ON market_news(saved, published_ts DESC);
+                CREATE TABLE IF NOT EXISTS market_news_meta (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                );
+                """
+            )
+
+    @staticmethod
+    def _article_from_row(row: sqlite3.Row) -> dict[str, Any]:
+        value = dict(row)
+        value["official"] = bool(value.pop("official"))
+        value["watchlist"] = bool(value.pop("watchlist"))
+        value["saved"] = bool(value.pop("saved"))
+        value["timestamp"] = value.pop("published_ts")
+        age_seconds = max(0, int(time.time()) - value["timestamp"])
+        if age_seconds < 60:
+            value["age"] = "Vừa xong"
+        elif age_seconds < 3600:
+            value["age"] = f"{age_seconds // 60} phút trước"
+        elif age_seconds < 86400:
+            value["age"] = f"{age_seconds // 3600} giờ trước"
+        else:
+            value["age"] = f"{age_seconds // 86400} ngày trước"
+        value["assets"] = json.loads(value.pop("assets_json"))
+        value["topics"] = json.loads(value.pop("topics_json"))
+        value.pop("fetched_at", None)
+        return value
+
+    def upsert_articles(self, articles: list[dict[str, Any]]) -> dict[str, int]:
+        inserted = 0
+        updated = 0
+        fetched_at = int(time.time())
+        with self._lock, self._connect() as connection:
+            for article in articles:
+                article_id = str(article["id"])
+                url = str(article.get("url") or "")
+                if url:
+                    existing = connection.execute(
+                        "SELECT id FROM market_news WHERE url = ? LIMIT 1", (url,)
+                    ).fetchone()
+                    if existing:
+                        article_id = existing["id"]
+                exists = connection.execute(
+                    "SELECT 1 FROM market_news WHERE id = ?", (article_id,)
+                ).fetchone()
+                connection.execute(
+                    """
+                    INSERT INTO market_news (
+                        id, source, source_key, logo, official, url, published_at,
+                        published_ts, market, title, summary, assets_json, sentiment,
+                        sentiment_score, impact, topics_json, watchlist, fetched_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        source = excluded.source,
+                        source_key = excluded.source_key,
+                        logo = excluded.logo,
+                        official = excluded.official,
+                        url = excluded.url,
+                        published_at = excluded.published_at,
+                        published_ts = excluded.published_ts,
+                        market = excluded.market,
+                        title = excluded.title,
+                        summary = excluded.summary,
+                        assets_json = excluded.assets_json,
+                        sentiment = excluded.sentiment,
+                        sentiment_score = excluded.sentiment_score,
+                        impact = excluded.impact,
+                        topics_json = excluded.topics_json,
+                        watchlist = excluded.watchlist,
+                        fetched_at = excluded.fetched_at
+                    """,
+                    (
+                        article_id,
+                        str(article.get("source") or ""),
+                        str(article.get("source_key") or ""),
+                        str(article.get("logo") or ""),
+                        int(bool(article.get("official"))),
+                        url,
+                        str(article.get("published_at") or ""),
+                        int(article.get("timestamp") or fetched_at),
+                        str(article.get("market") or "forex"),
+                        str(article.get("title") or ""),
+                        str(article.get("summary") or ""),
+                        json.dumps(article.get("assets") or [], ensure_ascii=False),
+                        str(article.get("sentiment") or "neutral"),
+                        float(article.get("sentiment_score") or 0),
+                        max(1, min(10, int(article.get("impact") or 1))),
+                        json.dumps(article.get("topics") or [], ensure_ascii=False),
+                        int(bool(article.get("watchlist"))),
+                        fetched_at,
+                    ),
+                )
+                if exists:
+                    updated += 1
+                else:
+                    inserted += 1
+        return {"inserted": inserted, "updated": updated}
+
+    def prune(self, now: int | None = None) -> int:
+        cutoff = int(now or time.time()) - self.retention_days * 86400
+        with self._lock, self._connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM market_news WHERE published_ts < ? AND saved = 0", (cutoff,)
+            )
+            return cursor.rowcount
+
+    def set_refresh_metadata(self, sources: dict[str, Any], fetched_at: str) -> None:
+        with self._lock, self._connect() as connection:
+            for key, value in {
+                "sources": json.dumps(sources, ensure_ascii=False),
+                "last_fetched_at": fetched_at,
+            }.items():
+                connection.execute(
+                    "INSERT INTO market_news_meta(key, value) VALUES (?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    (key, value),
+                )
+
+    def _metadata(self, connection: sqlite3.Connection) -> dict[str, str]:
+        return {row["key"]: row["value"] for row in connection.execute("SELECT key, value FROM market_news_meta")}
+
+    def snapshot(self, limit: int = 500) -> dict[str, Any]:
+        safe_limit = max(1, min(int(limit), 2000))
+        with self._lock, self._connect() as connection:
+            latest_rows = connection.execute(
+                "SELECT * FROM market_news ORDER BY published_ts DESC LIMIT ?", (safe_limit,)
+            ).fetchall()
+            saved_rows = connection.execute(
+                "SELECT * FROM market_news WHERE saved = 1 ORDER BY published_ts DESC"
+            ).fetchall()
+            metadata = self._metadata(connection)
+            total = connection.execute("SELECT COUNT(*) FROM market_news").fetchone()[0]
+            saved = connection.execute("SELECT COUNT(*) FROM market_news WHERE saved = 1").fetchone()[0]
+        rows_by_id = {row["id"]: row for row in latest_rows}
+        rows_by_id.update({row["id"]: row for row in saved_rows})
+        rows = sorted(rows_by_id.values(), key=lambda row: row["published_ts"], reverse=True)
+        try:
+            sources = json.loads(metadata.get("sources", "{}"))
+        except json.JSONDecodeError:
+            sources = {}
+        return {
+            "articles": [self._article_from_row(row) for row in rows],
+            "sources": sources,
+            "last_fetched_at": metadata.get("last_fetched_at", ""),
+            "storage": {"total": total, "saved": saved, "retention_days": self.retention_days},
+        }
+
+    def set_saved(self, article_id: str, saved: bool) -> dict[str, Any] | None:
+        with self._lock, self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE market_news SET saved = ? WHERE id = ?", (int(saved), article_id)
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = connection.execute("SELECT * FROM market_news WHERE id = ?", (article_id,)).fetchone()
+        return self._article_from_row(row)

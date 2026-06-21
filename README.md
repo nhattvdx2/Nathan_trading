@@ -72,8 +72,10 @@ Sau đó truy cập `http://127.0.0.1:8080`. Dashboard có ba tab:
 ALPHA_VANTAGE_API_KEY='your-api-key' python3 dashboard.py
 ```
 
-Backend giữ API key, chuẩn hóa dữ liệu và cache kết quả 5 phút. Trình duyệt chỉ
-gọi `/api/market/news`, không nhận hoặc lưu API key. Có thể đặt
+Backend giữ API key và lưu tin đã chuẩn hóa vào SQLite tại
+`state/market_news.sqlite3`. Mở tab chỉ đọc SQLite; hệ thống chỉ gọi các nguồn
+bên ngoài khi người dùng bấm **Lấy tin mới**. Tin quá 90 ngày được dọn tự động,
+trừ tin đã đánh dấu lưu. Trình duyệt không nhận hoặc lưu API key. Có thể đặt
 `MARKET_NEWS_USER_AGENT` thành tên ứng dụng và email liên hệ khi triển khai.
 
 Trading journal mới được ghi an toàn tại `state/trading_journal.json`. Dữ liệu

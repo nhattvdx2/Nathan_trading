@@ -56,6 +56,7 @@ sed \
   printf 'DASHBOARD_SCAN_ROOTS=%s\n' "$(systemd_quote "${DASHBOARD_SCAN_ROOTS:-/,/var,/home,/opt}")"
   printf 'ALPHA_VANTAGE_API_KEY=%s\n' "$(systemd_quote "${ALPHA_VANTAGE_API_KEY:-}")"
   printf 'MARKET_NEWS_USER_AGENT=%s\n' "$(systemd_quote "${MARKET_NEWS_USER_AGENT:-get-data-trading/1.0 nhattvdx2@users.noreply.github.com}")"
+  printf 'MARKET_NEWS_RETENTION_DAYS=%s\n' "$(systemd_quote "${MARKET_NEWS_RETENTION_DAYS:-90}")"
 } >"$temporary_environment"
 
 "${SUDO[@]}" install -m 0600 "$temporary_environment" /etc/get-data-dashboard.env
