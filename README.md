@@ -72,11 +72,23 @@ Sau đó truy cập `http://127.0.0.1:8080`. Dashboard có ba tab:
 ALPHA_VANTAGE_API_KEY='your-api-key' python3 dashboard.py
 ```
 
+Để bật nút **Vietnam**, cấu hình Google Cloud Translation API v2 chính thức:
+
+```bash
+ALPHA_VANTAGE_API_KEY='your-alpha-vantage-key' \
+GOOGLE_TRANSLATE_API_KEY='your-google-translate-key' \
+python3 dashboard.py
+```
+
 Backend giữ API key và lưu tin đã chuẩn hóa vào SQLite tại
 `state/market_news.sqlite3`. Mở tab chỉ đọc SQLite; hệ thống chỉ gọi các nguồn
 bên ngoài khi người dùng bấm **Lấy tin mới**. Tin quá 90 ngày được dọn tự động,
 trừ tin đã đánh dấu lưu. Trình duyệt không nhận hoặc lưu API key. Có thể đặt
 `MARKET_NEWS_USER_AGENT` thành tên ứng dụng và email liên hệ khi triển khai.
+Bản dịch tiêu đề và tóm tắt được lưu trong bảng `market_news_translations`.
+Khi người dùng chọn tiếng Việt, backend chỉ gọi Google cho tin chưa dịch hoặc
+tin có nội dung gốc đã thay đổi; các lần xem sau đọc lại bản dịch trong SQLite.
+Google Cloud Translation có thể phát sinh phí theo tài khoản/quota Google Cloud.
 
 Trading journal mới được ghi an toàn tại `state/trading_journal.json`. Dữ liệu
 plan cũ trong `state/trading_plans.json` và các API cũ vẫn được giữ để tương

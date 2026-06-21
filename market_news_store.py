@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import sqlite3
 import threading
 import time
@@ -56,8 +57,22 @@ class MarketNewsStore:
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS market_news_translations (
+                    article_id TEXT NOT NULL,
+                    language TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    summary TEXT NOT NULL,
+                    source_hash TEXT NOT NULL,
+                    translated_at INTEGER NOT NULL,
+                    PRIMARY KEY (article_id, language),
+                    FOREIGN KEY (article_id) REFERENCES market_news(id) ON DELETE CASCADE
+                );
                 """
             )
+
+    @staticmethod
+    def _source_hash(title: str, summary: str) -> str:
+        return hashlib.sha256(f"{title}\0{summary}".encode("utf-8")).hexdigest()
 
     @staticmethod
     def _article_from_row(row: sqlite3.Row) -> dict[str, Any]:
@@ -192,12 +207,89 @@ class MarketNewsStore:
             sources = json.loads(metadata.get("sources", "{}"))
         except json.JSONDecodeError:
             sources = {}
+        articles = [self._article_from_row(row) for row in rows]
+        translations = self.get_translations([article["id"] for article in articles], "vi")
+        for article in articles:
+            article["translations"] = {}
+            if article["id"] in translations:
+                article["translations"]["vi"] = translations[article["id"]]
         return {
-            "articles": [self._article_from_row(row) for row in rows],
+            "articles": articles,
             "sources": sources,
             "last_fetched_at": metadata.get("last_fetched_at", ""),
             "storage": {"total": total, "saved": saved, "retention_days": self.retention_days},
         }
+
+    def get_articles(self, article_ids: list[str]) -> list[dict[str, Any]]:
+        ids = list(dict.fromkeys(str(item) for item in article_ids if item))
+        if not ids:
+            return []
+        placeholders = ",".join("?" for _ in ids)
+        with self._lock, self._connect() as connection:
+            rows = connection.execute(
+                f"SELECT * FROM market_news WHERE id IN ({placeholders})", ids
+            ).fetchall()
+        by_id = {row["id"]: self._article_from_row(row) for row in rows}
+        return [by_id[article_id] for article_id in ids if article_id in by_id]
+
+    def get_translations(
+        self, article_ids: list[str], language: str
+    ) -> dict[str, dict[str, str]]:
+        ids = list(dict.fromkeys(str(item) for item in article_ids if item))
+        if not ids:
+            return {}
+        placeholders = ",".join("?" for _ in ids)
+        with self._lock, self._connect() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT t.article_id, t.title, t.summary, t.source_hash,
+                       n.title AS original_title, n.summary AS original_summary
+                FROM market_news_translations t
+                JOIN market_news n ON n.id = t.article_id
+                WHERE t.language = ? AND t.article_id IN ({placeholders})
+                """,
+                [language, *ids],
+            ).fetchall()
+        return {
+            row["article_id"]: {"title": row["title"], "summary": row["summary"]}
+            for row in rows
+            if row["source_hash"]
+            == self._source_hash(row["original_title"], row["original_summary"])
+        }
+
+    def save_translations(
+        self, language: str, translations: dict[str, dict[str, str]]
+    ) -> None:
+        if not translations:
+            return
+        translated_at = int(time.time())
+        with self._lock, self._connect() as connection:
+            for article_id, translated in translations.items():
+                article = connection.execute(
+                    "SELECT title, summary FROM market_news WHERE id = ?", (article_id,)
+                ).fetchone()
+                if not article:
+                    continue
+                connection.execute(
+                    """
+                    INSERT INTO market_news_translations (
+                        article_id, language, title, summary, source_hash, translated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(article_id, language) DO UPDATE SET
+                        title = excluded.title,
+                        summary = excluded.summary,
+                        source_hash = excluded.source_hash,
+                        translated_at = excluded.translated_at
+                    """,
+                    (
+                        article_id,
+                        language,
+                        str(translated.get("title") or ""),
+                        str(translated.get("summary") or ""),
+                        self._source_hash(article["title"], article["summary"]),
+                        translated_at,
+                    ),
+                )
 
     def set_saved(self, article_id: str, saved: bool) -> dict[str, Any] | None:
         with self._lock, self._connect() as connection:

@@ -85,6 +85,29 @@ class MarketNewsStoreTests(unittest.TestCase):
                 {item["id"] for item in snapshot["articles"]},
             )
 
+    def test_translation_is_cached_and_returned_in_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = MarketNewsStore(Path(directory) / "market_news.sqlite3")
+            store.upsert_articles([article()])
+            store.save_translations(
+                "vi",
+                {"news-1": {"title": "Cập nhật thị trường", "summary": "Thông báo chính thức"}},
+            )
+            snapshot = store.snapshot()
+            self.assertEqual(
+                "Cập nhật thị trường", snapshot["articles"][0]["translations"]["vi"]["title"]
+            )
+
+    def test_translation_cache_is_invalidated_when_source_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = MarketNewsStore(Path(directory) / "market_news.sqlite3")
+            store.upsert_articles([article()])
+            store.save_translations(
+                "vi", {"news-1": {"title": "Bản dịch cũ", "summary": "Mô tả cũ"}}
+            )
+            store.upsert_articles([article(title="Changed original headline")])
+            self.assertEqual({}, store.get_translations(["news-1"], "vi"))
+
 
 if __name__ == "__main__":
     unittest.main()

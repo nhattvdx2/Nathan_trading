@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from market_news import MarketNewsService
 from market_news_store import MarketNewsStore
+from news_translation import NewsTranslationService
 from trading_plan_store import TradingPlanStore
 from trading_journal_store import TradingJournalStore
 from vps_monitor import allowed_scan_roots, quick_check, scan_directory
@@ -27,6 +28,7 @@ WEB_DIR = PROJECT_DIR / "web"
 MAX_BODY_SIZE = 1_000_000
 SCAN_LOCK = threading.Lock()
 NEWS_REFRESH_LOCK = threading.Lock()
+NEWS_TRANSLATION_LOCK = threading.Lock()
 
 
 class DashboardApp:
@@ -40,6 +42,7 @@ class DashboardApp:
         self.password = os.environ.get("DASHBOARD_PASSWORD", "")
         self.csrf_token = secrets.token_urlsafe(24)
         self.market_news = MarketNewsService()
+        self.news_translation = NewsTranslationService()
         news_path = Path(os.environ.get("MARKET_NEWS_DB", PROJECT_DIR / "state" / "market_news.sqlite3"))
         self.market_news_store = MarketNewsStore(
             news_path, retention_days=int(os.environ.get("MARKET_NEWS_RETENTION_DAYS", "90"))
@@ -221,7 +224,39 @@ class DashboardHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             payload = self._read_json()
-            if path == "/api/market/news/refresh":
+            if path == "/api/market/news/translate":
+                language = str(payload.get("language") or "")
+                article_ids = payload.get("article_ids")
+                if language != "vi":
+                    raise ValueError("Ngôn ngữ dịch không được hỗ trợ")
+                if not isinstance(article_ids, list) or not article_ids:
+                    raise ValueError("article_ids phải là danh sách không rỗng")
+                if len(article_ids) > 500 or any(not isinstance(item, str) for item in article_ids):
+                    raise ValueError("Mỗi lượt chỉ được dịch tối đa 500 bản tin")
+                article_ids = list(dict.fromkeys(article_ids))
+                cached = APP.market_news_store.get_translations(article_ids, language)
+                missing_ids = [item for item in article_ids if item not in cached]
+                translated: dict[str, dict[str, str]] = {}
+                if missing_ids:
+                    if not NEWS_TRANSLATION_LOCK.acquire(blocking=False):
+                        self._error("Một lượt dịch tin đang chạy", HTTPStatus.CONFLICT)
+                        return
+                    try:
+                        articles = APP.market_news_store.get_articles(missing_ids)
+                        translated = APP.news_translation.translate_articles(articles, language)
+                        APP.market_news_store.save_translations(language, translated)
+                    finally:
+                        NEWS_TRANSLATION_LOCK.release()
+                self._json(
+                    {
+                        "language": language,
+                        "translations": {**cached, **translated},
+                        "cached": len(cached),
+                        "translated": len(translated),
+                        "configured": APP.news_translation.configured,
+                    }
+                )
+            elif path == "/api/market/news/refresh":
                 if not NEWS_REFRESH_LOCK.acquire(blocking=False):
                     self._error("Một lượt lấy tin đang chạy", HTTPStatus.CONFLICT)
                     return

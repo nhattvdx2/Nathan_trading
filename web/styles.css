@@ -1425,6 +1425,39 @@ label textarea {
   border-color: #657a35;
   background: #273118;
 }
+.language-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid #29333e;
+  border-radius: 9px;
+  background: #10151a;
+}
+.language-switch button {
+  padding: 7px 8px;
+  color: var(--muted);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 10px;
+  font-weight: 800;
+}
+.language-switch button.active {
+  color: #eaff9e;
+  background: #273118;
+}
+.language-switch button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+.language-control > small {
+  display: block;
+  margin-top: 7px;
+  color: #68727d;
+  font-size: 9px;
+  line-height: 1.45;
+}
 .filter-group select {
   padding: 8px;
   font-size: 11px;
