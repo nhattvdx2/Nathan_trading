@@ -1,4 +1,4 @@
-const state = { csrf: "", scanRoots: [], system: null, systemPanel: "cpu", tradingPanel: "overview", settings: null, levels: [], trades: [], cashFlows: [], currentCapital: 0, historyPage: 1, historyPageSize: 10, reportMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1) };
+const state = { csrf: "", scanRoots: [], system: null, systemPanel: "cpu", tradingPanel: "overview", settings: null, levels: [], trades: [], cashFlows: [], currentCapital: 0, historyPage: 1, historyPageSize: 10, reportMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1), marketView: "news", newsMarket: "all", newsSentiment: "all", newsSort: "latest", savedNews: [] };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
@@ -400,6 +400,98 @@ $$('[data-report-days]').forEach(button => button.addEventListener("click", () =
 $("#customReportRange").addEventListener("click", event => { $("#reportCustomRange").classList.remove("hidden"); $$('[data-report-days]').forEach(button => button.classList.remove("active")); event.currentTarget.classList.add("active"); });
 $("#previousReportMonth").addEventListener("click", () => { state.reportMonth = new Date(state.reportMonth.getFullYear(), state.reportMonth.getMonth() - 1, 1); renderPnlCalendar(); });
 $("#nextReportMonth").addEventListener("click", () => { state.reportMonth = new Date(state.reportMonth.getFullYear(), state.reportMonth.getMonth() + 1, 1); renderPnlCalendar(); });
+
+const mockMarketNews = [
+  { id: "fed-rate", source: "Federal Reserve", logo: "FED", official: true, age: "18 phút trước", timestamp: 8, market: "forex", title: "Fed giữ quan điểm thận trọng, thị trường giảm kỳ vọng cắt giảm lãi suất sớm", summary: "Biên bản mới nhất cho thấy các nhà hoạch định chính sách cần thêm bằng chứng lạm phát hạ nhiệt trước khi điều chỉnh lãi suất.", assets: ["USD", "XAUUSD", "EURUSD"], sentiment: "negative", impact: 9, watchlist: true, reason: "Thông điệp lãi suất của Fed có thể tác động trực tiếp đến lợi suất trái phiếu, đồng USD và giá vàng.", up: "Nếu dữ liệu lạm phát yếu hơn dự báo, vàng có thể phục hồi khi kỳ vọng nới lỏng quay lại.", down: "USD có thể tiếp tục mạnh lên và gây áp lực lên vàng nếu Fed duy trì lập trường cứng rắn." },
+  { id: "btc-etf", source: "Alpha Vantage", logo: "AV", official: false, age: "37 phút trước", timestamp: 7, market: "crypto", title: "Dòng vốn ETF Bitcoin giao ngay tăng trở lại sau ba phiên rút ròng", summary: "Nhu cầu từ các quỹ tổ chức cải thiện, trong khi Bitcoin giữ được vùng hỗ trợ quan trọng sau nhịp biến động mạnh.", assets: ["BTC", "ETH"], sentiment: "positive", impact: 7, watchlist: true, reason: "Dòng vốn ETF phản ánh nhu cầu tổ chức và thường có tương quan với động lượng ngắn hạn của Bitcoin.", up: "Dòng vốn tiếp tục dương có thể củng cố đà phục hồi và kéo theo nhóm tài sản crypto lớn.", down: "Đà tăng có thể thất bại nếu dòng vốn đảo chiều hoặc Bitcoin mất vùng hỗ trợ gần nhất." },
+  { id: "pce-preview", source: "Bureau of Economic Analysis", logo: "BEA", official: true, age: "1 giờ trước", timestamp: 6, market: "forex", title: "Thị trường chờ dữ liệu Core PCE của Mỹ trước khi định vị cho tuần mới", summary: "Chỉ số lạm phát ưa thích của Fed được dự báo hạ nhẹ, nhưng một bất ngờ tăng có thể làm thay đổi kỳ vọng chính sách.", assets: ["USD", "XAUUSD", "EURUSD"], sentiment: "neutral", impact: 10, watchlist: true, reason: "Core PCE là thước đo lạm phát được Fed theo dõi sát và có thể tạo biến động lớn trên nhiều thị trường.", up: "Số liệu thấp hơn dự báo có thể hỗ trợ vàng, cổ phiếu và các tài sản rủi ro.", down: "Số liệu cao hơn dự báo có thể đẩy lợi suất và USD tăng, gây áp lực lên vàng." },
+  { id: "gold-demand", source: "Alpha Vantage", logo: "AV", official: false, age: "2 giờ trước", timestamp: 5, market: "commodity", title: "Nhu cầu trú ẩn giúp giá vàng ổn định trước loạt dữ liệu kinh tế Mỹ", summary: "Giá vàng giữ nền khi nhà đầu tư cân bằng rủi ro địa chính trị với triển vọng lãi suất duy trì ở mức cao.", assets: ["XAUUSD", "USD"], sentiment: "positive", impact: 6, watchlist: true, reason: "Vàng đang phản ứng đồng thời với nhu cầu trú ẩn và thay đổi kỳ vọng lãi suất Mỹ.", up: "Rủi ro địa chính trị tăng hoặc USD suy yếu có thể đưa vàng kiểm tra vùng kháng cự gần.", down: "Lợi suất thực tăng sẽ làm chi phí cơ hội nắm giữ vàng cao hơn." },
+  { id: "ecb-guidance", source: "European Central Bank", logo: "ECB", official: true, age: "3 giờ trước", timestamp: 4, market: "forex", title: "ECB nhấn mạnh lộ trình lãi suất sẽ tiếp tục phụ thuộc vào dữ liệu", summary: "Ngân hàng Trung ương châu Âu chưa cam kết chu kỳ giảm lãi suất cố định và sẽ đánh giá từng cuộc họp.", assets: ["EURUSD", "USD"], sentiment: "neutral", impact: 7, watchlist: false, reason: "Kỳ vọng chênh lệch lãi suất Mỹ–Eurozone là động lực lớn của EURUSD.", up: "Lập trường ít ôn hòa hơn dự kiến có thể hỗ trợ đồng EUR.", down: "Dữ liệu tăng trưởng yếu sẽ làm tăng áp lực nới lỏng và kéo EUR giảm." },
+  { id: "nvda-ai", source: "Alpha Vantage", logo: "AV", official: false, age: "4 giờ trước", timestamp: 3, market: "stock", title: "Cổ phiếu bán dẫn dẫn dắt Nasdaq khi nhu cầu hạ tầng AI duy trì mạnh", summary: "Nhóm chip phục hồi nhờ kỳ vọng chi tiêu trung tâm dữ liệu tiếp tục tăng trong nửa cuối năm.", assets: ["NVDA", "NASDAQ"], sentiment: "positive", impact: 5, watchlist: false, reason: "Nhóm bán dẫn có tỷ trọng lớn và ảnh hưởng mạnh đến động lượng của Nasdaq.", up: "Triển vọng doanh thu AI tích cực có thể tiếp tục nâng định giá nhóm chip.", down: "Định giá cao khiến nhóm này nhạy cảm với lợi suất tăng hoặc hướng dẫn doanh thu yếu." },
+  { id: "oil-supply", source: "Energy Information Administration", logo: "EIA", official: true, age: "5 giờ trước", timestamp: 2, market: "commodity", title: "Tồn kho dầu thô Mỹ tăng ngoài dự kiến, giá dầu chịu áp lực ngắn hạn", summary: "Dữ liệu tồn kho cho thấy nguồn cung thương mại tăng trong lúc nhu cầu nhiên liệu chưa tạo được bất ngờ tích cực.", assets: ["OIL", "USD"], sentiment: "negative", impact: 6, watchlist: false, reason: "Biến động tồn kho là tín hiệu ngắn hạn quan trọng đối với cân bằng cung cầu dầu.", up: "Nhu cầu mùa hè phục hồi hoặc rủi ro nguồn cung có thể hạn chế đà giảm.", down: "Tồn kho tiếp tục tăng sẽ củng cố lo ngại dư cung và gây áp lực lên giá." },
+  { id: "sec-filing", source: "Securities and Exchange Commission", logo: "SEC", official: true, age: "6 giờ trước", timestamp: 1, market: "stock", title: "SEC cập nhật yêu cầu công bố rủi ro an ninh mạng đối với doanh nghiệp niêm yết", summary: "Hướng dẫn mới làm rõ thời điểm và phạm vi thông tin doanh nghiệp cần công bố sau một sự cố trọng yếu.", assets: ["SP500", "NASDAQ"], sentiment: "neutral", impact: 4, watchlist: false, reason: "Thay đổi quy định có thể ảnh hưởng đến chi phí tuân thủ và đánh giá rủi ro doanh nghiệp.", up: "Minh bạch tốt hơn có thể hỗ trợ niềm tin dài hạn của nhà đầu tư.", down: "Chi phí tuân thủ và rủi ro pháp lý có thể tăng với doanh nghiệp bị ảnh hưởng." }
+];
+
+const mockEconomicEvents = [
+  { time: "15:00", region: "EU", country: "Eurozone", name: "Manufacturing PMI", note: "Chỉ số quản lý thu mua sản xuất", previous: "49.4", forecast: "49.8", actual: "—", impact: "medium" },
+  { time: "16:30", region: "UK", country: "Anh", name: "Services PMI", note: "Chỉ số PMI dịch vụ", previous: "52.9", forecast: "53.1", actual: "—", impact: "high" },
+  { time: "19:30", region: "US", country: "Hoa Kỳ", name: "Core PCE Price Index", note: "Lạm phát PCE lõi · MoM", previous: "0.3%", forecast: "0.2%", actual: "—", impact: "high" },
+  { time: "19:30", region: "US", country: "Hoa Kỳ", name: "Initial Jobless Claims", note: "Đơn xin trợ cấp thất nghiệp", previous: "242K", forecast: "238K", actual: "—", impact: "high" },
+  { time: "21:00", region: "US", country: "Hoa Kỳ", name: "Pending Home Sales", note: "Doanh số nhà chờ bán · MoM", previous: "-0.4%", forecast: "0.6%", actual: "—", impact: "medium" }
+];
+
+function sentimentLabel(value) { return ({ positive: "Tích cực", negative: "Tiêu cực", neutral: "Trung lập" })[value] || value; }
+function impactClass(score) { return score >= 8 ? "impact-high" : score <= 4 ? "impact-low" : "impact-medium"; }
+function loadSavedNews() { try { state.savedNews = JSON.parse(localStorage.getItem("marketSavedNews") || "[]"); } catch (_) { state.savedNews = []; } }
+function persistSavedNews() { localStorage.setItem("marketSavedNews", JSON.stringify(state.savedNews)); }
+function newsCard(item) {
+  const saved = state.savedNews.includes(item.id);
+  return `<article class="news-card ${impactClass(item.impact)}" data-news-id="${item.id}"><div class="news-impact-bar"></div><div class="news-card-body"><div class="news-meta"><div class="news-source-line"><span class="source-logo">${item.logo}</span><span class="${item.official ? "official-source" : ""}">${escapeHtml(item.source)}</span><i>·</i><span>${item.age}</span></div><span class="impact-score"><i></i>${item.impact}/10</span></div><h3>${escapeHtml(item.title)}</h3><p class="news-card-summary">${escapeHtml(item.summary)}</p><div class="news-tags"><span class="sentiment-pill ${item.sentiment}">${sentimentLabel(item.sentiment)}</span>${item.assets.map(asset => `<span class="news-tag">${escapeHtml(asset)}</span>`).join("")}</div><div class="news-card-footer"><span class="muted">${item.official ? "Nguồn chính thức" : "Tin tổng hợp"}</span><div class="news-card-actions"><button class="save-news-button ${saved ? "saved" : ""}" data-id="${item.id}" type="button" title="${saved ? "Bỏ lưu" : "Lưu tin"}">${saved ? "♥" : "♡"}</button><button class="journal-news-button" data-id="${item.id}" type="button" title="Thêm vào nhật ký">＋</button><button class="read-news-button" data-id="${item.id}" type="button">Xem phân tích →</button></div></div></div></article>`;
+}
+function currentNewsFilters() { return { search: $("#newsSearch").value.trim().toLowerCase(), asset: $("#assetFilter").value, impact: Number($("#impactFilter").value) }; }
+function filteredMarketNews() {
+  const filters = currentNewsFilters();
+  const filtered = mockMarketNews.filter(item => (state.newsMarket === "all" || item.market === state.newsMarket) && (state.newsSentiment === "all" || item.sentiment === state.newsSentiment) && (filters.asset === "all" || item.assets.includes(filters.asset)) && item.impact >= filters.impact && (!filters.search || `${item.title} ${item.summary} ${item.assets.join(" ")} ${item.source}`.toLowerCase().includes(filters.search)) && (state.newsSort !== "watchlist" || item.watchlist));
+  return [...filtered].sort((a, b) => state.newsSort === "impact" ? b.impact - a.impact || b.timestamp - a.timestamp : b.timestamp - a.timestamp);
+}
+function bindNewsCardActions(root = document) {
+  $$(".save-news-button", root).forEach(button => button.addEventListener("click", () => toggleSavedNews(button.dataset.id)));
+  $$(".read-news-button", root).forEach(button => button.addEventListener("click", () => openNewsDetail(button.dataset.id)));
+  $$(".journal-news-button", root).forEach(button => button.addEventListener("click", () => showToast("Giao diện đã sẵn sàng liên kết tin với nhật ký giao dịch")));
+}
+function renderMarketNews() {
+  const items = filteredMarketNews();
+  $("#marketNewsList").innerHTML = items.map(newsCard).join("");
+  $("#marketNewsList").classList.toggle("hidden", !items.length); $("#marketNewsEmpty").classList.toggle("hidden", !!items.length);
+  $("#newsResultCount").textContent = `${items.length} bản tin`;
+  $("#newsCountBadge").textContent = mockMarketNews.length;
+  bindNewsCardActions($("#marketNewsList"));
+}
+function renderSavedNews() {
+  const items = state.savedNews.map(id => mockMarketNews.find(item => item.id === id)).filter(Boolean);
+  $("#savedNewsList").innerHTML = items.map(newsCard).join("");
+  $("#savedNewsList").classList.toggle("hidden", !items.length); $("#savedNewsEmpty").classList.toggle("hidden", !!items.length);
+  $("#savedCountBadge").textContent = items.length;
+  bindNewsCardActions($("#savedNewsList"));
+}
+function toggleSavedNews(id) {
+  state.savedNews = state.savedNews.includes(id) ? state.savedNews.filter(item => item !== id) : [...state.savedNews, id];
+  persistSavedNews(); renderMarketNews(); renderSavedNews(); showToast(state.savedNews.includes(id) ? "Đã lưu bản tin" : "Đã bỏ lưu bản tin");
+}
+function openNewsDetail(id) {
+  const item = mockMarketNews.find(news => news.id === id); if (!item) return;
+  $("#newsDetailSource").textContent = `${item.source} · ${item.age}`;
+  $("#newsDetailContent").innerHTML = `<div class="news-tags"><span class="sentiment-pill ${item.sentiment}">${sentimentLabel(item.sentiment)}</span><span class="news-tag">Impact ${item.impact}/10</span>${item.assets.map(asset => `<span class="news-tag">${escapeHtml(asset)}</span>`).join("")}</div><h2>${escapeHtml(item.title)}</h2><p class="detail-lead">${escapeHtml(item.summary)}</p><div class="detail-insight"><span>Vì sao tin này quan trọng?</span><p>${escapeHtml(item.reason)}</p></div><div class="detail-insight-grid"><div class="detail-insight scenario-up"><span>Kịch bản tích cực</span><p>${escapeHtml(item.up)}</p></div><div class="detail-insight scenario-down"><span>Kịch bản tiêu cực</span><p>${escapeHtml(item.down)}</p></div></div><p class="detail-disclaimer">Phân tích và bản dịch hiện là nội dung minh họa cho giao diện, không phải khuyến nghị đầu tư. Khi tích hợp API, nội dung sẽ luôn dẫn về nguồn gốc.</p><div class="detail-actions"><button class="button secondary save-detail-news" type="button">${state.savedNews.includes(id) ? "♥ Đã lưu" : "♡ Lưu tin"}</button><button class="button primary journal-detail-news" type="button">+ Thêm vào nhật ký</button></div>`;
+  $(".save-detail-news").addEventListener("click", () => { toggleSavedNews(id); $("#newsDetailDialog").close(); });
+  $(".journal-detail-news").addEventListener("click", () => showToast("Giao diện đã sẵn sàng liên kết tin với nhật ký giao dịch"));
+  $("#newsDetailDialog").showModal();
+}
+function renderEconomicEvents() {
+  $("#economicEventList").innerHTML = mockEconomicEvents.map(item => `<article class="economic-event ${item.impact}"><div class="event-time"><strong>${item.time}</strong><span>GMT+7</span></div><div class="event-region"><strong>${item.region}</strong><span>${item.country}</span></div><div class="event-name"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(item.note)}</span><div class="event-importance"><i class="on"></i><i class="on"></i><i class="${item.impact === "high" ? "on" : ""}"></i></div></div><div class="event-value"><span>Kỳ trước</span><strong>${item.previous}</strong></div><div class="event-value"><span>Dự báo</span><strong>${item.forecast}</strong></div><div class="event-value actual"><span>Thực tế</span><strong>${item.actual}</strong></div><button class="event-alert-button" type="button">♢ Đặt nhắc</button></article>`).join("");
+  $$(".event-alert-button").forEach(button => button.addEventListener("click", () => { button.textContent = button.textContent.includes("Đã") ? "♢ Đặt nhắc" : "✓ Đã đặt"; button.classList.toggle("positive"); }));
+}
+function renderMarketWatchlist() {
+  const rows = [{ symbol: "XAUUSD", name: "Vàng / USD", news: 12, sentiment: "+68%", mark: "AU" }, { symbol: "BTCUSD", name: "Bitcoin / USD", news: 9, sentiment: "+54%", mark: "₿" }, { symbol: "EURUSD", name: "Euro / USD", news: 7, sentiment: "−22%", mark: "€" }, { symbol: "NASDAQ", name: "US Tech 100", news: 6, sentiment: "+47%", mark: "NQ" }];
+  $("#marketWatchlist").innerHTML = rows.map(item => `<div class="watchlist-row"><div class="watchlist-asset"><span class="asset-mark">${item.mark}</span><div><strong>${item.symbol}</strong><small>${item.name}</small></div></div><div class="watchlist-stats"><strong class="${item.sentiment.startsWith("+") ? "positive" : "negative"}">${item.sentiment}</strong><small>${item.news} tin</small></div></div>`).join("");
+}
+function setMarketView(view) {
+  state.marketView = view; $$(".market-mode").forEach(button => button.classList.toggle("active", button.dataset.marketView === view));
+  $$(".market-view").forEach(panel => panel.classList.toggle("active", panel.id === `${view}MarketView`));
+  if (view === "saved") renderSavedNews();
+}
+$$('.market-mode').forEach(button => button.addEventListener('click', () => setMarketView(button.dataset.marketView)));
+$$('#marketTypeFilters button').forEach(button => button.addEventListener('click', () => { state.newsMarket = button.dataset.value; $$('#marketTypeFilters button').forEach(item => item.classList.toggle('active', item === button)); renderMarketNews(); }));
+$$('#sentimentFilters button').forEach(button => button.addEventListener('click', () => { state.newsSentiment = button.dataset.value; $$('#sentimentFilters button').forEach(item => item.classList.toggle('active', item === button)); renderMarketNews(); }));
+$$('#newsSortFilters button').forEach(button => button.addEventListener('click', () => { state.newsSort = button.dataset.value; $$('#newsSortFilters button').forEach(item => item.classList.toggle('active', item === button)); renderMarketNews(); }));
+$("#newsSearch").addEventListener("input", renderMarketNews); $("#assetFilter").addEventListener("change", renderMarketNews);
+$("#impactFilter").addEventListener("input", event => { $("#impactFilterValue").textContent = `${event.target.value}+`; renderMarketNews(); });
+$("#resetNewsFilters").addEventListener("click", () => { state.newsMarket = "all"; state.newsSentiment = "all"; state.newsSort = "latest"; $("#newsSearch").value = ""; $("#assetFilter").value = "all"; $("#impactFilter").value = "1"; $("#impactFilterValue").textContent = "1+"; $$('#marketTypeFilters button, #sentimentFilters button, #newsSortFilters button').forEach(button => button.classList.toggle('active', button.dataset.value === "all" || button.dataset.value === "latest")); renderMarketNews(); });
+$("#marketRefreshBtn").addEventListener("click", event => { const button = event.currentTarget; button.disabled = true; button.textContent = "↻ Đang làm mới"; setTimeout(() => { button.disabled = false; button.textContent = "↻ Làm mới"; showToast("Đã làm mới dữ liệu minh họa"); }, 650); });
+$("#closeNewsDetailBtn").addEventListener("click", () => $("#newsDetailDialog").close());
+$$('#calendarPeriods button').forEach(button => button.addEventListener('click', () => { $$('#calendarPeriods button').forEach(item => item.classList.toggle('active', item === button)); }));
+$(".event-reminder").addEventListener("click", event => { const button = event.currentTarget; const active = button.classList.toggle("positive"); button.textContent = active ? "✓ Đã đặt nhắc trước 15 phút" : "♢ Nhắc tôi trước 15 phút"; });
+
+loadSavedNews(); renderMarketNews(); renderSavedNews(); renderEconomicEvents(); renderMarketWatchlist();
 applyReportRange(180);
 
 (async function init() {

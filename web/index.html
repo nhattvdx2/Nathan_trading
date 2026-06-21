@@ -18,6 +18,7 @@
   <nav class="tabs" aria-label="Điều hướng chính">
     <button class="tab active" data-tab="system">Hiệu năng VPS</button>
     <button class="tab" data-tab="plans">Trading</button>
+    <button class="tab" data-tab="market">Tin thị trường</button>
   </nav>
 
   <main>
@@ -186,6 +187,120 @@
         </div>
       </section>
     </section>
+
+    <section id="marketTab" class="tab-panel market-tab">
+      <div class="market-hero">
+        <div>
+          <div class="market-live-label"><span></span> Market intelligence</div>
+          <h2>Chuyển động thị trường</h2>
+          <p class="muted">Tin tức, tín hiệu và sự kiện kinh tế quan trọng trong một luồng duy nhất.</p>
+        </div>
+        <div class="market-hero-actions">
+          <span class="demo-data-badge">Dữ liệu minh họa</span>
+          <button id="marketRefreshBtn" class="button secondary small" type="button">↻ Làm mới</button>
+        </div>
+      </div>
+
+      <div class="market-summary-grid">
+        <article class="market-summary-card sentiment-summary">
+          <div class="summary-icon positive">↗</div>
+          <div><span>Tâm lý thị trường</span><strong>Tích cực nhẹ</strong><small>62% tin tích cực trong 24h</small></div>
+          <div class="sentiment-meter" aria-label="Tâm lý tích cực 62%"><i style="width:62%"></i></div>
+        </article>
+        <article class="market-summary-card">
+          <div class="summary-icon warning">!</div>
+          <div><span>Tin ảnh hưởng cao</span><strong>6</strong><small>2 tin mới trong 3 giờ qua</small></div>
+        </article>
+        <article class="market-summary-card">
+          <div class="summary-icon event">◷</div>
+          <div><span>Sự kiện tiếp theo</span><strong>US Core PCE</strong><small>19:30 · Còn 02g 18p</small></div>
+        </article>
+        <article class="market-summary-card">
+          <div class="summary-icon pulse">⌁</div>
+          <div><span>Tài sản nổi bật</span><strong>XAUUSD</strong><small>12 tin · biến động cao</small></div>
+        </article>
+      </div>
+
+      <div class="market-mode-tabs" role="tablist" aria-label="Chế độ xem tin thị trường">
+        <button class="market-mode active" data-market-view="news" type="button"><span>▤</span> Luồng tin <b id="newsCountBadge">8</b></button>
+        <button class="market-mode" data-market-view="calendar" type="button"><span>▦</span> Lịch kinh tế <b>5</b></button>
+        <button class="market-mode" data-market-view="saved" type="button"><span>♡</span> Đã lưu <b id="savedCountBadge">0</b></button>
+      </div>
+
+      <section id="newsMarketView" class="market-view active">
+        <div class="market-content-grid">
+          <aside class="market-filter-panel">
+            <div class="filter-title"><h3>Bộ lọc</h3><button id="resetNewsFilters" type="button">Đặt lại</button></div>
+            <label class="market-search"><span>⌕</span><input id="newsSearch" type="search" placeholder="Tìm tin hoặc mã tài sản"></label>
+            <div class="filter-group">
+              <span>Thị trường</span>
+              <div class="filter-chips" id="marketTypeFilters">
+                <button class="active" data-value="all" type="button">Tất cả</button><button data-value="forex" type="button">Forex</button><button data-value="crypto" type="button">Crypto</button><button data-value="commodity" type="button">Hàng hóa</button><button data-value="stock" type="button">Cổ phiếu Mỹ</button>
+              </div>
+            </div>
+            <div class="filter-group">
+              <label>Mã tài sản<select id="assetFilter"><option value="all">Tất cả tài sản</option><option>XAUUSD</option><option>BTC</option><option>EURUSD</option><option>USD</option><option>NVDA</option><option>OIL</option></select></label>
+            </div>
+            <div class="filter-group">
+              <span>Sentiment</span>
+              <div class="sentiment-filter" id="sentimentFilters">
+                <button class="active" data-value="all" type="button">Tất cả</button><button data-value="positive" type="button"><i class="positive-dot"></i>Tích cực</button><button data-value="neutral" type="button"><i class="neutral-dot"></i>Trung lập</button><button data-value="negative" type="button"><i class="negative-dot"></i>Tiêu cực</button>
+              </div>
+            </div>
+            <div class="filter-group impact-control">
+              <div><span>Mức ảnh hưởng tối thiểu</span><strong id="impactFilterValue">1+</strong></div>
+              <input id="impactFilter" type="range" min="1" max="10" value="1">
+              <div class="range-labels"><small>Tham khảo</small><small>Rất cao</small></div>
+            </div>
+            <div class="provider-status">
+              <div><span class="provider-dot ready"></span><p><strong>RSS chính thức</strong><small>Sẵn sàng tích hợp</small></p></div>
+              <div><span class="provider-dot pending"></span><p><strong>Alpha Vantage</strong><small>Chưa cấu hình API</small></p></div>
+            </div>
+          </aside>
+
+          <div class="news-feed-column">
+            <div class="feed-toolbar">
+              <div class="feed-pills" id="newsSortFilters"><button class="active" data-value="latest" type="button">Mới nhất</button><button data-value="impact" type="button">Quan trọng nhất</button><button data-value="watchlist" type="button">Theo dõi</button></div>
+              <span id="newsResultCount" class="muted"></span>
+            </div>
+            <div id="marketNewsList" class="market-news-list"></div>
+            <div id="marketNewsEmpty" class="market-empty hidden"><span>⌕</span><h3>Không tìm thấy bản tin</h3><p>Thử thay đổi từ khóa hoặc bộ lọc.</p></div>
+          </div>
+
+          <aside class="market-right-rail">
+            <section class="next-event-card">
+              <div class="rail-heading"><span>Sắp diễn ra</span><b>Ảnh hưởng cao</b></div>
+              <div class="event-country"><span class="country-flag">US</span><div><strong>Core PCE Price Index</strong><small>Chỉ số giá tiêu dùng cá nhân lõi</small></div></div>
+              <div class="event-countdown"><div><strong>02</strong><span>GIỜ</span></div><i>:</i><div><strong>18</strong><span>PHÚT</span></div><i>:</i><div><strong>42</strong><span>GIÂY</span></div></div>
+              <div class="event-figures"><div><span>Kỳ trước</span><b>2.8%</b></div><div><span>Dự báo</span><b>2.7%</b></div><div><span>Thực tế</span><b>—</b></div></div>
+              <button class="event-reminder button secondary small" type="button">♢ Nhắc tôi trước 15 phút</button>
+            </section>
+            <section class="watchlist-card">
+              <div class="rail-heading"><span>Đang được chú ý</span><button type="button">24H</button></div>
+              <div id="marketWatchlist"></div>
+            </section>
+          </aside>
+        </div>
+      </section>
+
+      <section id="calendarMarketView" class="market-view">
+        <div class="calendar-toolbar">
+          <div class="calendar-periods" id="calendarPeriods"><button class="active" type="button">Hôm nay</button><button type="button">Ngày mai</button><button type="button">Tuần này</button></div>
+          <div class="calendar-tools"><label>Quốc gia<select><option>Tất cả quốc gia</option><option>Hoa Kỳ</option><option>Eurozone</option><option>Anh</option><option>Nhật Bản</option></select></label><label class="high-impact-toggle"><input type="checkbox" checked> Chỉ ảnh hưởng cao</label></div>
+        </div>
+        <div class="calendar-integration-note"><span>ⓘ</span><div><strong>Giao diện đang dùng dữ liệu minh họa</strong><p>Lịch thực sẽ được đồng bộ từ Trading Economics khi cấu hình API. Không có yêu cầu mạng nào được gửi ở phiên bản này.</p></div></div>
+        <div class="economic-calendar-shell">
+          <div class="calendar-date-heading"><div><strong>Hôm nay</strong><span>Thứ Hai, 22 tháng 6</span></div><small>Múi giờ GMT+7</small></div>
+          <div id="economicEventList" class="economic-event-list"></div>
+        </div>
+      </section>
+
+      <section id="savedMarketView" class="market-view">
+        <div class="saved-view-heading"><div><p class="eyebrow">Thư viện cá nhân</p><h3>Tin đã lưu</h3><p class="muted">Những bản tin bạn muốn xem lại hoặc liên kết với nhật ký giao dịch.</p></div></div>
+        <div id="savedNewsList" class="market-news-list saved-news-list"></div>
+        <div id="savedNewsEmpty" class="market-empty"><span>♡</span><h3>Chưa có tin được lưu</h3><p>Bấm biểu tượng trái tim trên một bản tin để lưu tại đây.</p></div>
+      </section>
+    </section>
   </main>
 
   <dialog id="levelDialog" class="level-dialog">
@@ -253,6 +368,16 @@
         <button type="submit" class="button primary">Lưu</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="newsDetailDialog" class="news-detail-dialog">
+    <div class="news-detail-shell">
+      <div class="dialog-heading">
+        <div><p class="eyebrow">Market intelligence</p><span id="newsDetailSource" class="muted"></span></div>
+        <button type="button" id="closeNewsDetailBtn" class="icon-button" aria-label="Đóng">×</button>
+      </div>
+      <div id="newsDetailContent"></div>
+    </div>
   </dialog>
 
   <div id="toast" class="toast hidden" role="status"></div>
