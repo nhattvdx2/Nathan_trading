@@ -1569,30 +1569,49 @@ async function setNewsLanguage(language) {
     return;
   const buttons = $$("#newsLanguageFilters button");
   buttons.forEach((button) => (button.disabled = true));
+  let completedCount = 0;
+  let translatedCount = 0;
+  let totalPending = 0;
   try {
-    let translatedCount = 0;
     if (language === "vi") {
-      const firstMissing = filteredMarketNews().find(
-        (item) => !item.translations?.vi,
+      const missingIds = state.marketNews
+        .filter((item) => !item.translations?.vi)
+        .map((item) => item.id);
+      totalPending = missingIds.length;
+      state.newsLanguage = "vi";
+      buttons.forEach((button) =>
+        button.classList.toggle("active", button.dataset.value === "vi"),
       );
-      const missingIds = firstMissing ? [firstMissing.id] : [];
-      $("#translationStatus").textContent = firstMissing
-        ? "Đang dịch bản tin đầu tiên chưa có cache…"
+      $("#translationStatus").textContent = totalPending
+        ? `Cần dịch ${totalPending} tin · Chuẩn bị batch đầu tiên…`
         : "Đang dùng bản dịch đã lưu trong SQLite";
-      if (missingIds.length) {
+      for (let offset = 0; offset < missingIds.length; offset += 10) {
+        const batchIds = missingIds.slice(offset, offset + 10);
+        $("#translationStatus").textContent =
+          `Đang dịch ${offset + 1}–${offset + batchIds.length}/${totalPending}…`;
         const data = await api("/api/market/news/translate", {
           method: "POST",
           body: JSON.stringify({
             language: "vi",
-            article_ids: missingIds,
+            article_ids: batchIds,
           }),
         });
         translatedCount += Number(data.translated || 0);
-        Object.entries(data.translations || {}).forEach(([id, translation]) => {
+        const translations = Object.entries(data.translations || {});
+        if (translations.length !== batchIds.length)
+          throw new Error(
+            `Batch ${offset / 10 + 1} trả về ${translations.length}/${batchIds.length} bản dịch`,
+          );
+        completedCount += translations.length;
+        translations.forEach(([id, translation]) => {
           const article = state.marketNews.find((item) => item.id === id);
           if (!article) return;
           article.translations = { ...(article.translations || {}), vi: translation };
         });
+        $("#translationStatus").textContent =
+          `Đã xử lý ${completedCount}/${totalPending} tin · Dịch mới ${translatedCount}`;
+        renderMarketNews();
+        renderSavedNews();
       }
     }
     state.newsLanguage = language;
@@ -1601,14 +1620,17 @@ async function setNewsLanguage(language) {
     );
     $("#translationStatus").textContent =
       language === "vi"
-        ? translatedCount
-          ? "Đã dịch 1 tin; bấm Vietnam lần nữa để dịch tin kế tiếp"
+        ? totalPending
+          ? `Hoàn tất ${completedCount}/${totalPending} tin · Dịch mới ${translatedCount}`
           : "Đang dùng bản dịch đã lưu trong SQLite"
         : "Bản dịch tiếng Việt được lưu trong SQLite";
     renderMarketNews();
     renderSavedNews();
   } catch (error) {
-    $("#translationStatus").textContent = "Không thể tải bản dịch tiếng Việt";
+    $("#translationStatus").textContent =
+      `Đã xử lý ${completedCount}/${totalPending} tin · Đã dừng do lỗi`;
+    renderMarketNews();
+    renderSavedNews();
     showToast(error.message, true);
   } finally {
     buttons.forEach((button) => (button.disabled = false));
