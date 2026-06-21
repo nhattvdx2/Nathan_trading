@@ -53,6 +53,10 @@ class NewsTranslationServiceTests(unittest.TestCase):
         payload = json.loads(request.data)
         self.assertEqual("gpt-oss-120b", payload["model"])
         self.assertEqual(0, payload["temperature"])
+        self.assertEqual("low", payload["reasoning_effort"])
+        self.assertTrue(payload["response_format"]["json_schema"]["strict"])
+        schema = payload["response_format"]["json_schema"]["schema"]
+        self.assertFalse(schema["additionalProperties"])
 
     @patch.dict(os.environ, {}, clear=True)
     def test_requires_api_key_only_when_translation_is_needed(self):

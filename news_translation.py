@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 
 
 CEREBRAS_CHAT_URL = "https://api.cerebras.ai/v1/chat/completions"
-TRANSLATION_PROMPT_VERSION = "v1"
+TRANSLATION_PROMPT_VERSION = "v2"
 _JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
 
 
@@ -78,6 +78,34 @@ class NewsTranslationService:
                     "model": self.model,
                     "stream": False,
                     "temperature": 0,
+                    "reasoning_effort": "low",
+                    "response_format": {
+                        "type": "json_schema",
+                        "json_schema": {
+                            "name": "news_translations",
+                            "strict": True,
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "translations": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {"type": "string"},
+                                                "title": {"type": "string"},
+                                                "summary": {"type": "string"},
+                                            },
+                                            "required": ["id", "title", "summary"],
+                                            "additionalProperties": False,
+                                        },
+                                    }
+                                },
+                                "required": ["translations"],
+                                "additionalProperties": False,
+                            },
+                        },
+                    },
                     "messages": [
                         {
                             "role": "system",
