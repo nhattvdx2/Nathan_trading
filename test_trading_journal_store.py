@@ -150,14 +150,16 @@ class TradingJournalStoreTests(unittest.TestCase):
             self.assertEqual("08:00", levels[0]["p1"]["entry_start"])
             self.assertEqual("12:00", levels[0]["p1"]["entry_end"])
 
-    def test_level_keeps_overall_target_and_max_drawdown(self):
+    def test_level_keeps_overall_target_drawdown_and_standard_size(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TradingJournalStore(Path(directory) / "journal.json")
             level = store.update_levels([{
                 "cap": 1000, "target_expect": 120, "max_drawdown": 50,
+                "standard_size": 0.2,
             }])[0]
             self.assertEqual(120, level["target_expect"])
             self.assertEqual(50, level["max_drawdown"])
+            self.assertEqual(0.2, level["standard_size"])
 
     def test_legacy_target_total_is_migrated_to_expect_range(self):
         with tempfile.TemporaryDirectory() as directory:
