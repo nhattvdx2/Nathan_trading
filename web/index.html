@@ -616,13 +616,13 @@
         <section id="calendarMarketView" class="market-view">
           <div class="calendar-toolbar">
             <div class="calendar-periods" id="calendarPeriods">
-              <button class="active" type="button">Hôm nay</button
-              ><button type="button">Ngày mai</button
-              ><button type="button">Tuần này</button>
+              <button class="active" data-period="today" type="button">Hôm nay</button
+              ><button data-period="tomorrow" type="button">Ngày mai</button
+              ><button data-period="week" type="button">Tuần này</button>
             </div>
             <div class="calendar-tools">
               <label
-                >Quốc gia<select>
+                >Quốc gia<select id="calendarCountryFilter">
                   <option>Tất cả quốc gia</option>
                   <option>Hoa Kỳ</option>
                   <option>Eurozone</option>
@@ -630,28 +630,35 @@
                   <option>Nhật Bản</option>
                 </select></label
               ><label class="high-impact-toggle"
-                ><input type="checkbox" checked /> Chỉ ảnh hưởng cao</label
+                ><input id="calendarHighImpactFilter" type="checkbox" checked /> Chỉ ảnh hưởng cao</label
               >
+              <button id="calendarRefreshBtn" class="button secondary small" type="button">
+                ↓ Cập nhật lịch
+              </button>
             </div>
           </div>
           <div class="calendar-integration-note">
             <span>ⓘ</span>
             <div>
-              <strong>Giao diện đang dùng dữ liệu minh họa</strong>
-              <p>
-                Lịch thực sẽ được đồng bộ từ Trading Economics khi cấu hình API.
-                Không có yêu cầu mạng nào được gửi ở phiên bản này.
+              <strong id="calendarDataStatus">Chưa cập nhật lịch kinh tế</strong>
+              <p id="calendarDataNote">
+                Chỉ kết nối Investing.com khi bạn bấm “Cập nhật lịch”; dữ liệu thành công được lưu SQLite.
+                <a href="https://www.investing.com/economic-calendar" target="_blank" rel="noopener noreferrer">Mở nguồn ↗</a>
               </p>
             </div>
           </div>
           <div class="economic-calendar-shell">
             <div class="calendar-date-heading">
               <div>
-                <strong>Hôm nay</strong><span>Thứ Hai, 22 tháng 6</span>
+                <strong id="calendarRangeTitle">Hôm nay</strong><span id="calendarRangeDate"></span>
               </div>
-              <small>Múi giờ GMT+7</small>
+              <small>Thời gian theo dữ liệu nguồn</small>
             </div>
             <div id="economicEventList" class="economic-event-list"></div>
+            <div id="economicCalendarEmpty" class="market-empty hidden">
+              <span>▦</span><h3>Chưa có sự kiện</h3>
+              <p>Bấm “Cập nhật lịch” hoặc thay đổi bộ lọc.</p>
+            </div>
           </div>
         </section>
 

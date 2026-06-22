@@ -25,6 +25,9 @@ const state = {
   savedNews: [],
   marketNews: [],
   marketSources: {},
+  economicEvents: [],
+  economicCalendarStatus: {},
+  calendarPeriod: "today",
 };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -1380,64 +1383,6 @@ const fallbackMarketNews = [
   },
 ];
 
-const mockEconomicEvents = [
-  {
-    time: "15:00",
-    region: "EU",
-    country: "Eurozone",
-    name: "Manufacturing PMI",
-    note: "Chỉ số quản lý thu mua sản xuất",
-    previous: "49.4",
-    forecast: "49.8",
-    actual: "—",
-    impact: "medium",
-  },
-  {
-    time: "16:30",
-    region: "UK",
-    country: "Anh",
-    name: "Services PMI",
-    note: "Chỉ số PMI dịch vụ",
-    previous: "52.9",
-    forecast: "53.1",
-    actual: "—",
-    impact: "high",
-  },
-  {
-    time: "19:30",
-    region: "US",
-    country: "Hoa Kỳ",
-    name: "Core PCE Price Index",
-    note: "Lạm phát PCE lõi · MoM",
-    previous: "0.3%",
-    forecast: "0.2%",
-    actual: "—",
-    impact: "high",
-  },
-  {
-    time: "19:30",
-    region: "US",
-    country: "Hoa Kỳ",
-    name: "Initial Jobless Claims",
-    note: "Đơn xin trợ cấp thất nghiệp",
-    previous: "242K",
-    forecast: "238K",
-    actual: "—",
-    impact: "high",
-  },
-  {
-    time: "21:00",
-    region: "US",
-    country: "Hoa Kỳ",
-    name: "Pending Home Sales",
-    note: "Doanh số nhà chờ bán · MoM",
-    previous: "-0.4%",
-    forecast: "0.6%",
-    actual: "—",
-    impact: "medium",
-  },
-];
-
 function sentimentLabel(value) {
   return (
     { positive: "Tích cực", negative: "Tiêu cực", neutral: "Trung lập" }[
@@ -1560,20 +1505,97 @@ function openNewsDetail(id) {
   $("#newsDetailDialog").showModal();
 }
 function renderEconomicEvents() {
-  $("#economicEventList").innerHTML = mockEconomicEvents
+  const now = new Date();
+  const dateKey = (date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const eventDateKey = (item) => String(item.event_at || "").slice(0, 10).replaceAll("/", "-");
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const monday = new Date(today);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const sunday = new Date(monday);
+  sunday.setDate(sunday.getDate() + 6);
+  const country = $("#calendarCountryFilter").value;
+  const highOnly = $("#calendarHighImpactFilter").checked;
+  const items = state.economicEvents.filter((item) => {
+    const key = eventDateKey(item);
+    const inPeriod =
+      state.calendarPeriod === "today"
+        ? key === dateKey(today)
+        : state.calendarPeriod === "tomorrow"
+          ? key === dateKey(tomorrow)
+          : key >= dateKey(monday) && key <= dateKey(sunday);
+    return (
+      inPeriod &&
+      (country === "all" || item.country === country) &&
+      (!highOnly || Number(item.importance) >= 3)
+    );
+  });
+  $("#economicEventList").innerHTML = items
     .map(
       (item) =>
-        `<article class="economic-event ${item.impact}"><div class="event-time"><strong>${item.time}</strong><span>GMT+7</span></div><div class="event-region"><strong>${item.region}</strong><span>${item.country}</span></div><div class="event-name"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(item.note)}</span><div class="event-importance"><i class="on"></i><i class="on"></i><i class="${item.impact === "high" ? "on" : ""}"></i></div></div><div class="event-value"><span>Kỳ trước</span><strong>${item.previous}</strong></div><div class="event-value"><span>Dự báo</span><strong>${item.forecast}</strong></div><div class="event-value actual"><span>Thực tế</span><strong>${item.actual}</strong></div><button class="event-alert-button" type="button">♢ Đặt nhắc</button></article>`,
+        `<article class="economic-event ${Number(item.importance) >= 3 ? "high" : Number(item.importance) === 2 ? "medium" : "low"}"><div class="event-time"><strong>${escapeHtml(item.time)}</strong><span>Nguồn</span></div><div class="event-region"><strong>${escapeHtml(item.currency)}</strong><span>${escapeHtml(item.country)}</span></div><div class="event-name"><strong>${escapeHtml(item.name)}</strong><span>Investing.com</span><div class="event-importance">${[1, 2, 3].map((level) => `<i class="${level <= Number(item.importance) ? "on" : ""}"></i>`).join("")}</div></div><div class="event-value"><span>Kỳ trước</span><strong>${escapeHtml(item.previous)}</strong></div><div class="event-value"><span>Dự báo</span><strong>${escapeHtml(item.forecast)}</strong></div><div class="event-value actual"><span>Thực tế</span><strong>${escapeHtml(item.actual)}</strong></div><a class="event-alert-button" href="${escapeHtml(item.source_url)}" target="_blank" rel="noopener noreferrer">Mở nguồn ↗</a></article>`,
     )
     .join("");
-  $$(".event-alert-button").forEach((button) =>
-    button.addEventListener("click", () => {
-      button.textContent = button.textContent.includes("Đã")
-        ? "♢ Đặt nhắc"
-        : "✓ Đã đặt";
-      button.classList.toggle("positive");
-    }),
-  );
+  $("#economicEventList").classList.toggle("hidden", !items.length);
+  $("#economicCalendarEmpty").classList.toggle("hidden", !!items.length);
+  const rangeDate =
+    state.calendarPeriod === "today"
+      ? today
+      : state.calendarPeriod === "tomorrow"
+        ? tomorrow
+        : monday;
+  $("#calendarRangeTitle").textContent =
+    { today: "Hôm nay", tomorrow: "Ngày mai", week: "Tuần này" }[state.calendarPeriod];
+  $("#calendarRangeDate").textContent = rangeDate.toLocaleDateString("vi-VN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+}
+
+function refreshCalendarCountries() {
+  const select = $("#calendarCountryFilter");
+  const current = select.value;
+  const countries = [...new Set(state.economicEvents.map((item) => item.country).filter(Boolean))].sort();
+  select.innerHTML =
+    `<option value="all">Tất cả quốc gia</option>` +
+    countries.map((item) => `<option value="${escapeHtml(item)}">${escapeHtml(item)}</option>`).join("");
+  select.value = countries.includes(current) ? current : "all";
+}
+
+async function loadEconomicCalendar(forceRefresh = false) {
+  $("#calendarDataStatus").textContent = forceRefresh
+    ? "Đang kết nối Investing.com…"
+    : "Đang đọc lịch từ SQLite…";
+  try {
+    const data = forceRefresh
+      ? await api("/api/market/calendar/refresh", { method: "POST", body: JSON.stringify({}) })
+      : await api("/api/market/calendar");
+    state.economicEvents = Array.isArray(data.events) ? data.events : [];
+    state.economicCalendarStatus = data.status || {};
+    refreshCalendarCountries();
+    renderEconomicEvents();
+    const lastSuccess = Number(data.status?.last_success_at || 0);
+    if (data.status?.ok) {
+      $("#calendarDataStatus").textContent = `${state.economicEvents.length} sự kiện trong SQLite`;
+      $("#calendarDataNote").innerHTML =
+        `Cập nhật thành công ${lastSuccess ? new Date(lastSuccess * 1000).toLocaleString("vi-VN") : ""}. <a href="${escapeHtml(data.source_url)}" target="_blank" rel="noopener noreferrer">Mở nguồn ↗</a>`;
+    } else if (data.status?.error) {
+      $("#calendarDataStatus").textContent = state.economicEvents.length
+        ? "Đang hiển thị dữ liệu cache"
+        : "Không cập nhật được Investing.com";
+      $("#calendarDataNote").innerHTML =
+        `${escapeHtml(data.status.error)}. <a href="${escapeHtml(data.source_url)}" target="_blank" rel="noopener noreferrer">Mở nguồn ↗</a>`;
+      if (forceRefresh) showToast(data.status.error, true);
+    } else {
+      $("#calendarDataStatus").textContent = "Chưa cập nhật lịch kinh tế";
+    }
+  } catch (error) {
+    $("#calendarDataStatus").textContent = "Không đọc được lịch kinh tế";
+    showToast(error.message, true);
+  }
 }
 function renderMarketWatchlist() {
   const rows = [
@@ -1885,11 +1907,26 @@ $("#closeNewsDetailBtn").addEventListener("click", () =>
 );
 $$("#calendarPeriods button").forEach((button) =>
   button.addEventListener("click", () => {
+    state.calendarPeriod = button.dataset.period;
     $$("#calendarPeriods button").forEach((item) =>
       item.classList.toggle("active", item === button),
     );
+    renderEconomicEvents();
   }),
 );
+$("#calendarCountryFilter").addEventListener("change", renderEconomicEvents);
+$("#calendarHighImpactFilter").addEventListener("change", renderEconomicEvents);
+$("#calendarRefreshBtn").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  button.textContent = "↻ Đang cập nhật";
+  try {
+    await loadEconomicCalendar(true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "↓ Cập nhật lịch";
+  }
+});
 $(".event-reminder").addEventListener("click", (event) => {
   const button = event.currentTarget;
   const active = button.classList.toggle("positive");
@@ -1914,7 +1951,7 @@ applyReportRange(180);
       ? "Đã bảo vệ"
       : "Chỉ truy cập nội bộ";
     $("#connectionBadge").className = "badge normal";
-    await Promise.all([loadJournal(), loadMarketNews()]);
+    await Promise.all([loadJournal(), loadMarketNews(), loadEconomicCalendar()]);
   } catch (error) {
     $("#connectionBadge").textContent = "Mất kết nối";
     $("#connectionBadge").className = "badge danger";

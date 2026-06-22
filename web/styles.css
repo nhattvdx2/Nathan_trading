@@ -2128,6 +2128,9 @@ label textarea {
   color: #71869e;
   font-size: 10px;
 }
+.calendar-integration-note a {
+  color: #8fbbff;
+}
 .economic-calendar-shell {
   overflow: hidden;
   border: 1px solid var(--border);
@@ -2224,6 +2227,7 @@ label textarea {
   border-radius: 7px;
   background: #151b21;
   font-size: 9px;
+  text-decoration: none;
 }
 .saved-view-heading {
   margin-bottom: 18px;

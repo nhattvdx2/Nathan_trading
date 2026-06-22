@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
+from economic_calendar import InvestingCalendarProvider
+from economic_calendar_store import EconomicCalendarStore
 from market_news import MarketNewsService
 from market_news_store import MarketNewsStore
 from news_translation import NewsTranslationService
@@ -29,6 +31,7 @@ MAX_BODY_SIZE = 1_000_000
 SCAN_LOCK = threading.Lock()
 NEWS_REFRESH_LOCK = threading.Lock()
 NEWS_TRANSLATION_LOCK = threading.Lock()
+ECONOMIC_CALENDAR_LOCK = threading.Lock()
 
 
 class DashboardApp:
@@ -48,6 +51,10 @@ class DashboardApp:
             news_path,
             retention_days=int(os.environ.get("MARKET_NEWS_RETENTION_DAYS", "90")),
             translation_engine=self.news_translation.cache_key,
+        )
+        self.economic_calendar = InvestingCalendarProvider()
+        self.economic_calendar_store = EconomicCalendarStore(
+            news_path, retention_days=int(os.environ.get("MARKET_NEWS_RETENTION_DAYS", "90"))
         )
 
     @property
@@ -184,6 +191,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 query = parse_qs(parsed_url.query)
                 limit = int(query.get("limit", ["500"])[0])
                 self._json(APP.market_news_store.snapshot(limit=limit))
+            elif path == "/api/market/calendar":
+                query = parse_qs(parsed_url.query)
+                limit = int(query.get("limit", ["1000"])[0])
+                self._json(APP.economic_calendar_store.snapshot(limit=limit))
             elif path.startswith("/api/plans/"):
                 plan_id = path.removeprefix("/api/plans/")
                 plan = APP.plans.get(plan_id)
@@ -228,7 +239,21 @@ class DashboardHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             payload = self._read_json()
-            if path == "/api/market/news/translate":
+            if path == "/api/market/calendar/refresh":
+                if not ECONOMIC_CALENDAR_LOCK.acquire(blocking=False):
+                    self._error("Một lượt cập nhật lịch kinh tế đang chạy", HTTPStatus.CONFLICT)
+                    return
+                try:
+                    result = APP.economic_calendar.fetch()
+                    stored = APP.economic_calendar_store.upsert(result["events"])
+                    APP.economic_calendar_store.set_status(result)
+                    removed = APP.economic_calendar_store.prune()
+                    snapshot = APP.economic_calendar_store.snapshot()
+                    snapshot["refresh"] = {**stored, "removed": removed}
+                    self._json(snapshot)
+                finally:
+                    ECONOMIC_CALENDAR_LOCK.release()
+            elif path == "/api/market/news/translate":
                 language = str(payload.get("language") or "")
                 article_ids = payload.get("article_ids")
                 if language != "vi":
