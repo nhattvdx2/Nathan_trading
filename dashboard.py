@@ -174,6 +174,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(APP.journal.get_settings())
             elif path == "/api/trading/levels":
                 self._json({"levels": APP.journal.get_levels()})
+            elif path == "/api/trading/daily-plans":
+                self._json({"daily_plans": APP.journal.list_daily_plans()})
             elif path == "/api/trading/trades":
                 self._json(APP.journal.list_trades())
             elif path == "/api/trading/cash-flows":
@@ -342,6 +344,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             except RuntimeError as error:
                 self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
             return
+        if path == "/api/trading/daily-plans":
+            try:
+                self._json(APP.journal.set_daily_plan(self._read_json()))
+            except ValueError as error:
+                self._error(str(error))
+            except RuntimeError as error:
+                self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
         if path.startswith("/api/trading/trades/"):
             try:
                 trade_id = path.removeprefix("/api/trading/trades/")
@@ -392,6 +402,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
             try:
                 deleted = APP.journal.delete_cash_flow(path.removeprefix("/api/trading/cash-flows/"))
                 self._json({"deleted": True}) if deleted else self._error("Không tìm thấy giao dịch nạp/rút", HTTPStatus.NOT_FOUND)
+            except RuntimeError as error:
+                self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
+        if path.startswith("/api/trading/daily-plans/"):
+            try:
+                deleted = APP.journal.delete_daily_plan(path.removeprefix("/api/trading/daily-plans/"))
+                self._json({"deleted": True}) if deleted else self._error("Không tìm thấy kế hoạch ngày", HTTPStatus.NOT_FOUND)
+            except ValueError as error:
+                self._error(str(error))
             except RuntimeError as error:
                 self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
             return

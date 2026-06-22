@@ -107,6 +107,27 @@
           <div id="levelEmpty" class="empty-state">
             Chưa có Level. Bấm “+ Level” để bắt đầu.
           </div>
+
+          <section class="daily-plan-section">
+            <div class="report-heading daily-plan-heading">
+              <div>
+                <p class="eyebrow">Kế hoạch vốn</p>
+                <h3>Plan lợi nhuận theo ngày</h3>
+                <p class="muted">Bấm vào từng ngày để nhập lợi nhuận kỳ vọng.</p>
+              </div>
+              <div class="month-switcher">
+                <button id="previousPlanMonth" type="button" aria-label="Tháng trước">‹</button>
+                <strong id="planMonthLabel"></strong>
+                <button id="nextPlanMonth" type="button" aria-label="Tháng sau">›</button>
+              </div>
+            </div>
+            <div id="dailyPlanSummary" class="daily-plan-summary"></div>
+            <div class="calendar-weekdays">
+              <span>T2</span><span>T3</span><span>T4</span><span>T5</span
+              ><span>T6</span><span>T7</span><span>CN</span>
+            </div>
+            <div id="dailyPlanCalendar" class="pnl-calendar daily-plan-calendar"></div>
+          </section>
         </section>
 
         <section id="historyTradingPanel" class="trading-panel">
@@ -816,6 +837,35 @@
           <button type="button" id="cancelCashFlowBtn" class="button secondary">
             Hủy
           </button>
+          <button type="submit" class="button primary">Lưu</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dailyPlanDialog" class="compact-dialog">
+      <form id="dailyPlanForm" method="dialog">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">Kế hoạch vốn theo ngày</p>
+            <h2 id="dailyPlanDialogTitle">Lợi nhuận kỳ vọng</h2>
+          </div>
+          <button type="button" id="closeDailyPlanDialogBtn" class="icon-button" aria-label="Đóng">×</button>
+        </div>
+        <div class="form-section">
+          <label>Ngày<input id="dailyPlanDate" type="date" readonly /></label>
+          <label
+            >Lợi nhuận kỳ vọng ($)<input
+              id="dailyPlanExpectedProfit"
+              type="number"
+              min="0"
+              step="any"
+              required
+          /></label>
+        </div>
+        <div class="dialog-actions daily-plan-dialog-actions">
+          <button type="button" id="deleteDailyPlanBtn" class="button danger">Xóa kế hoạch ngày</button>
+          <span class="dialog-action-spacer"></span>
+          <button type="button" id="cancelDailyPlanBtn" class="button secondary">Hủy</button>
           <button type="submit" class="button primary">Lưu</button>
         </div>
       </form>

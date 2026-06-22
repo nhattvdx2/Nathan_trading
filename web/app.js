@@ -6,12 +6,14 @@ const state = {
   tradingPanel: "overview",
   settings: null,
   levels: [],
+  dailyPlans: {},
   trades: [],
   cashFlows: [],
   currentCapital: 0,
   historyPage: 1,
   historyPageSize: 10,
   reportMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  planMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   marketView: "news",
   newsMarket: "all",
   newsSource: "all",
@@ -444,14 +446,16 @@ async function loadCashFlowsSafely() {
 }
 
 async function loadJournal() {
-  const [settings, levels, tradeData, cashFlowData] = await Promise.all([
+  const [settings, levels, dailyPlanData, tradeData, cashFlowData] = await Promise.all([
     api("/api/trading/settings"),
     api("/api/trading/levels"),
+    api("/api/trading/daily-plans"),
     api("/api/trading/trades"),
     loadCashFlowsSafely(),
   ]);
   state.settings = settings;
   state.levels = levels.levels;
+  state.dailyPlans = dailyPlanData.daily_plans;
   state.trades = tradeData.trades;
   state.cashFlows = cashFlowData.cash_flows;
   state.currentCapital = tradeData.current_cap;
@@ -460,6 +464,7 @@ async function loadJournal() {
   $("#contractNas").value = settings.contract_sizes.NAS100;
   $("#contractSp").value = settings.contract_sizes.SP500;
   renderLevels();
+  renderDailyPlanCalendar();
   renderHistory();
   renderCashFlows();
   renderReport();
@@ -721,6 +726,52 @@ function renderPnlCalendar() {
         `<div><span>${label}</span><strong class="${tone > 0 ? "positive" : tone < 0 ? "negative" : ""}">${value}</strong></div>`,
     )
     .join("");
+}
+
+function renderDailyPlanCalendar() {
+  const year = state.planMonth.getFullYear(),
+    month = state.planMonth.getMonth(),
+    monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}`;
+  $("#planMonthLabel").textContent = monthPrefix;
+  const firstOffset = (new Date(year, month, 1).getDay() + 6) % 7,
+    daysInMonth = new Date(year, month + 1, 0).getDate(),
+    cells = [];
+  for (let index = 0; index < firstOffset; index += 1)
+    cells.push(`<div class="calendar-day calendar-blank"></div>`);
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const key = `${monthPrefix}-${String(day).padStart(2, "0")}`,
+      expected = state.dailyPlans[key],
+      hasPlan = expected != null,
+      isToday = key === localToday();
+    cells.push(
+      `<button type="button" class="calendar-day daily-plan-day${hasPlan ? " has-plan" : ""}${isToday ? " today" : ""}" data-date="${key}" aria-label="Nhập lợi nhuận kỳ vọng ngày ${day}"><strong>${day}</strong><span>${hasPlan ? `+${Number(expected).toFixed(2)} $` : "Chưa đặt"}</span></button>`,
+    );
+  }
+  $("#dailyPlanCalendar").innerHTML = cells.join("");
+  $$(".daily-plan-day").forEach((button) =>
+    button.addEventListener("click", () => openDailyPlan(button.dataset.date)),
+  );
+
+  const monthPlans = Object.entries(state.dailyPlans).filter(([date]) =>
+      date.startsWith(monthPrefix),
+    ),
+    totalExpected = monthPlans.reduce(
+      (sum, [, value]) => sum + Number(value),
+      0,
+    );
+  $("#dailyPlanSummary").innerHTML = `<div><span>Expect tháng</span><strong>${money(totalExpected)}</strong></div><div><span>Số ngày đã lên plan</span><strong>${monthPlans.length}</strong></div>`;
+}
+
+function openDailyPlan(date) {
+  const expected = state.dailyPlans[date];
+  $("#dailyPlanDate").value = date;
+  $("#dailyPlanExpectedProfit").value = expected ?? "";
+  $("#dailyPlanDialogTitle").textContent = new Date(
+    `${date}T00:00`,
+  ).toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
+  $("#deleteDailyPlanBtn").classList.toggle("hidden", expected == null);
+  $("#dailyPlanDialog").showModal();
+  $("#dailyPlanExpectedProfit").focus();
 }
 function renderSymbolRanking(trades) {
   const totals = { XAU: 0, NAS100: 0, SP500: 0 };
@@ -1055,6 +1106,59 @@ $("#nextReportMonth").addEventListener("click", () => {
     1,
   );
   renderPnlCalendar();
+});
+$("#previousPlanMonth").addEventListener("click", () => {
+  state.planMonth = new Date(
+    state.planMonth.getFullYear(),
+    state.planMonth.getMonth() - 1,
+    1,
+  );
+  renderDailyPlanCalendar();
+});
+$("#nextPlanMonth").addEventListener("click", () => {
+  state.planMonth = new Date(
+    state.planMonth.getFullYear(),
+    state.planMonth.getMonth() + 1,
+    1,
+  );
+  renderDailyPlanCalendar();
+});
+$("#closeDailyPlanDialogBtn").addEventListener("click", () =>
+  $("#dailyPlanDialog").close(),
+);
+$("#cancelDailyPlanBtn").addEventListener("click", () =>
+  $("#dailyPlanDialog").close(),
+);
+$("#dailyPlanForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const date = $("#dailyPlanDate").value;
+  try {
+    const result = await api("/api/trading/daily-plans", {
+      method: "PUT",
+      body: JSON.stringify({
+        date,
+        expected_profit: readNumber("#dailyPlanExpectedProfit"),
+      }),
+    });
+    state.dailyPlans[result.date] = result.expected_profit;
+    $("#dailyPlanDialog").close();
+    renderDailyPlanCalendar();
+    showToast("Đã lưu lợi nhuận kỳ vọng");
+  } catch (error) {
+    showToast(error.message, true);
+  }
+});
+$("#deleteDailyPlanBtn").addEventListener("click", async () => {
+  const date = $("#dailyPlanDate").value;
+  try {
+    await api(`/api/trading/daily-plans/${date}`, { method: "DELETE" });
+    delete state.dailyPlans[date];
+    $("#dailyPlanDialog").close();
+    renderDailyPlanCalendar();
+    showToast("Đã xóa kế hoạch ngày");
+  } catch (error) {
+    showToast(error.message, true);
+  }
 });
 
 const fallbackMarketNews = [

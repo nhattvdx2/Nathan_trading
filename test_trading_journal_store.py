@@ -22,6 +22,27 @@ def trade_payload(**overrides):
 
 
 class TradingJournalStoreTests(unittest.TestCase):
+    def test_daily_profit_plan_supports_create_update_and_delete(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+
+            created = store.set_daily_plan({"date": "2026-06-22", "expected_profit": 25.5})
+            self.assertEqual({"date": "2026-06-22", "expected_profit": 25.5}, created)
+            self.assertEqual({"2026-06-22": 25.5}, store.list_daily_plans())
+
+            store.set_daily_plan({"date": "2026-06-22", "expected_profit": 30})
+            self.assertEqual({"2026-06-22": 30}, store.list_daily_plans())
+            self.assertTrue(store.delete_daily_plan("2026-06-22"))
+            self.assertEqual({}, store.list_daily_plans())
+
+    def test_daily_profit_plan_rejects_invalid_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            with self.assertRaisesRegex(ValueError, "Ngày không hợp lệ"):
+                store.set_daily_plan({"date": "22-06-2026", "expected_profit": 10})
+            with self.assertRaisesRegex(ValueError, "khoảng"):
+                store.set_daily_plan({"date": "2026-06-22", "expected_profit": -1})
+
     def test_buy_sell_pnl_cap_and_holding_time(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TradingJournalStore(Path(directory) / "journal.json")

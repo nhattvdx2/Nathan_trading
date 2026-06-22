@@ -5,7 +5,7 @@ import os
 import threading
 import uuid
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -66,6 +66,17 @@ def _time(value: Any) -> str:
         datetime.strptime(text, "%H:%M")
     except ValueError as error:
         raise ValueError(f"Khung giờ không hợp lệ: {text}") from error
+    return text
+
+
+def _date(value: Any) -> str:
+    text = _text(value, 10)
+    try:
+        parsed = date.fromisoformat(text)
+    except ValueError as error:
+        raise ValueError(f"Ngày không hợp lệ: {text}") from error
+    if parsed.isoformat() != text:
+        raise ValueError(f"Ngày không hợp lệ: {text}")
     return text
 
 
@@ -256,7 +267,13 @@ class TradingJournalStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
     def _default(self) -> dict[str, Any]:
-        return {"settings": normalize_settings({}), "levels": [], "trades": [], "cash_flows": []}
+        return {
+            "settings": normalize_settings({}),
+            "levels": [],
+            "trades": [],
+            "cash_flows": [],
+            "daily_plans": {},
+        }
 
     def _read(self) -> dict[str, Any]:
         if not self.path.exists():
@@ -271,6 +288,7 @@ class TradingJournalStore:
         value.setdefault("levels", [])
         value.setdefault("trades", [])
         value.setdefault("cash_flows", [])
+        value.setdefault("daily_plans", {})
         return value
 
     def _write(self, value: dict[str, Any]) -> None:
@@ -292,6 +310,32 @@ class TradingJournalStore:
     def get_levels(self) -> list[dict[str, Any]]:
         with self._lock:
             return deepcopy(self._read()["levels"])
+
+    def list_daily_plans(self) -> dict[str, float]:
+        with self._lock:
+            plans = self._read()["daily_plans"]
+            return dict(sorted(plans.items()))
+
+    def set_daily_plan(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(payload, dict):
+            raise ValueError("Kế hoạch theo ngày phải là một object")
+        plan_date = _date(payload.get("date"))
+        expected_profit = _number(payload.get("expected_profit"), required=True)
+        with self._lock:
+            data = self._read()
+            data["daily_plans"][plan_date] = expected_profit
+            self._write(data)
+            return {"date": plan_date, "expected_profit": expected_profit}
+
+    def delete_daily_plan(self, plan_date: str) -> bool:
+        plan_date = _date(plan_date)
+        with self._lock:
+            data = self._read()
+            if plan_date not in data["daily_plans"]:
+                return False
+            del data["daily_plans"][plan_date]
+            self._write(data)
+            return True
 
     def update_levels(self, payload: Any) -> list[dict[str, Any]]:
         with self._lock:
