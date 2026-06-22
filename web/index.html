@@ -73,6 +73,9 @@
           <button class="subtab active" data-trading-panel="overview">
             Overview
           </button>
+          <button class="subtab" data-trading-panel="daily-plan">
+            Plan Trading ngày
+          </button>
           <button class="subtab" data-trading-panel="history">
             Lịch sử vào lệnh
           </button>
@@ -133,6 +136,20 @@
               <aside id="dailyPlanDetail" class="daily-plan-detail" aria-live="polite"></aside>
             </div>
           </section>
+        </section>
+
+        <section id="daily-planTradingPanel" class="trading-panel">
+          <div class="daily-trading-plan-shell">
+            <div class="daily-trading-plan-heading">
+              <div>
+                <p class="eyebrow">Kế hoạch giao dịch tự động</p>
+                <h2>Plan Trading ngày</h2>
+                <p id="dailyTradingPlanDate" class="muted"></p>
+              </div>
+              <span id="dailyTradingPlanLevel" class="daily-plan-level-badge"></span>
+            </div>
+            <div id="dailyTradingPlanContent"></div>
+          </div>
         </section>
 
         <section id="historyTradingPanel" class="trading-panel">

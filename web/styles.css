@@ -1096,6 +1096,159 @@ label textarea {
 .calendar-blank {
   visibility: hidden;
 }
+.daily-trading-plan-shell {
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: 28px;
+  border: 1px solid #20252d;
+  border-radius: 20px;
+  background: #080a0d;
+}
+.daily-trading-plan-heading,
+.daily-session-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+.daily-trading-plan-heading {
+  margin-bottom: 22px;
+}
+.daily-trading-plan-heading h2,
+.daily-trading-plan-heading p,
+.daily-session-heading h3,
+.daily-session-heading p {
+  margin-bottom: 0;
+}
+.daily-plan-level-badge {
+  min-width: 68px;
+  padding: 10px 15px;
+  color: var(--accent);
+  border: 1px solid #52671e;
+  border-radius: 999px;
+  background: #1c260f;
+  font-size: 18px;
+  font-weight: 850;
+  text-align: center;
+}
+.daily-trading-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.daily-trading-metrics article {
+  display: grid;
+  gap: 5px;
+  min-height: 120px;
+  align-content: center;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: #11171d;
+}
+.daily-trading-metrics span,
+.daily-trading-metrics small {
+  color: var(--muted);
+}
+.daily-trading-metrics strong {
+  font-size: 22px;
+}
+.daily-cap-progress {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: #0e1318;
+}
+.daily-cap-progress > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.daily-cap-progress span {
+  color: var(--muted);
+}
+.daily-session-heading {
+  margin: 34px 0 14px;
+}
+.daily-session-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.daily-session-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #10151a;
+}
+.daily-session-card.active-session {
+  border-color: #667d2c;
+  background: #18200f;
+  box-shadow: inset 0 0 0 1px #3d4d1c;
+}
+.daily-session-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.daily-session-title strong {
+  color: var(--accent);
+  font-size: 20px;
+}
+.daily-session-title span {
+  padding: 4px 7px;
+  color: var(--accent);
+  border-radius: 999px;
+  background: #334313;
+  font-size: 10px;
+  font-weight: 800;
+}
+.daily-session-card h3 {
+  margin: 10px 0 14px;
+  font-size: 17px;
+}
+.daily-session-card dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.daily-session-card dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.daily-session-card dt {
+  color: var(--muted);
+}
+.daily-session-card dd {
+  margin: 0;
+  font-weight: 750;
+  text-align: right;
+}
+.daily-session-sizes {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 16px 0 12px;
+}
+.daily-session-sizes span {
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: #202832;
+  font-size: 11px;
+}
+.daily-session-card > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
 .daily-plan-section {
   max-width: 1180px;
   margin: 42px auto 0;
@@ -2372,6 +2525,13 @@ label textarea {
   .daily-plan-layout {
     grid-template-columns: 1fr;
   }
+  .daily-trading-metrics,
+  .daily-session-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .daily-session-card:last-child {
+    grid-column: 1 / -1;
+  }
   .daily-plan-detail {
     min-height: 340px;
   }
@@ -2475,6 +2635,24 @@ label textarea {
   .daily-plan-section {
     padding: 16px 12px;
     border-radius: 14px;
+  }
+  .daily-trading-plan-shell {
+    padding: 18px 12px;
+    border-radius: 14px;
+  }
+  .daily-trading-plan-heading,
+  .daily-session-heading,
+  .daily-cap-progress > div {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .daily-trading-metrics,
+  .daily-session-grid,
+  .daily-cap-progress {
+    grid-template-columns: 1fr;
+  }
+  .daily-session-card:last-child {
+    grid-column: auto;
   }
   .daily-plan-detail {
     min-height: 280px;

@@ -126,6 +126,7 @@ $$("[data-trading-panel]").forEach((button) =>
         item.id === `${state.tradingPanel}TradingPanel`,
       ),
     );
+    if (state.tradingPanel === "daily-plan") renderDailyTradingPlan();
   }),
 );
 
@@ -318,6 +319,88 @@ function phaseInfo(value = {}, name = "P") {
     .join("");
   return `<span class="phase-info" tabindex="0" aria-label="Xem chi tiết ${name}">ⓘ<span class="phase-tooltip" role="tooltip"><strong>${name} · ${phaseTime(value)}</strong><span>Target Expect: ${targetExpect(value)}</span><span>Max Drawdown: ${money(value.max_drawdown)}</span><span>Max Position: ${value.max_position ?? "—"}</span><span>Chiến lược: ${escapeHtml(value.strategy || "—")}</span><span class="phase-tooltip-title">Cấu hình sản phẩm</span>${rows}</span></span>`;
 }
+
+function currentPhase(phase, currentTime) {
+  const start = phase.entry_start,
+    end = phase.entry_end;
+  if (!start || !end) return false;
+  return start <= end
+    ? currentTime >= start && currentTime <= end
+    : currentTime >= start || currentTime <= end;
+}
+
+function renderDailyTradingPlan() {
+  const root = $("#dailyTradingPlanContent"),
+    today = localToday(),
+    todayDate = new Date(`${today}T00:00`);
+  $("#dailyTradingPlanDate").textContent = todayDate.toLocaleDateString(
+    "vi-VN",
+    { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" },
+  );
+  if (!state.levels.length) {
+    $("#dailyTradingPlanLevel").textContent = "Chưa có Level";
+    root.innerHTML = `<div class="empty-state">Hãy tạo Level trong Overview để hệ thống lập kế hoạch giao dịch ngày.</div>`;
+    return;
+  }
+  const capital = Number(state.currentCapital || 0),
+    ordered = state.levels
+      .map((level, index) => ({ level, index }))
+      .sort((a, b) => Number(a.level.cap || 0) - Number(b.level.cap || 0)),
+    eligible = ordered.filter(
+      ({ level }) => Number(level.cap || 0) <= capital,
+    ),
+    selected = eligible[eligible.length - 1] || ordered[0],
+    level = selected.level,
+    next = ordered.find(({ level: item }) => Number(item.cap || 0) > capital),
+    dailyOverride = state.dailyPlans[today],
+    target = Number(
+      dailyOverride?.expected_profit ?? level.target_expect ?? 0,
+    ),
+    maxDrawdown =
+      dailyOverride?.max_drawdown ?? level.max_drawdown ?? null,
+    standardSize =
+      dailyOverride?.position_size ?? level.standard_size ?? null,
+    todayClosed = state.trades.filter(
+      (trade) => trade.pnl != null && trade.closed_at?.startsWith(today),
+    ),
+    todayPnl = todayClosed.reduce((sum, trade) => sum + trade.pnl, 0),
+    remainingTarget = Math.max(target - todayPnl, 0),
+    currentTime = new Date().toTimeString().slice(0, 5),
+    sourceLabel = dailyOverride ? "Theo plan ngày" : "Theo mục tiêu Level";
+  $("#dailyTradingPlanLevel").textContent = `L${level.level || selected.index + 1}`;
+
+  const metrics = [
+    ["Vốn hiện tại", money(capital), "Vốn sau P&L và nạp/rút"],
+    ["Target hôm nay", money(target), sourceLabel],
+    ["P&L hôm nay", signedMoney(todayPnl), `${todayClosed.length} lệnh đã đóng`],
+    ["Target còn lại", money(remainingTarget), target ? `${Math.min(Math.max((todayPnl / target) * 100, 0), 100).toFixed(1)}% hoàn thành` : "Chưa đặt Target"],
+    ["Max Drawdown", money(maxDrawdown), sourceLabel],
+    ["Standard Size", standardSize ?? "—", sourceLabel],
+  ];
+  const phases = [level.p1, level.p2, level.p3].map(
+    (phase) => phase || emptyPhase(),
+  );
+  root.innerHTML = `<div class="daily-trading-metrics">${metrics
+    .map(
+      ([label, value, note]) =>
+        `<article><span>${label}</span><strong>${value}</strong><small>${note}</small></article>`,
+    )
+    .join("")}</div>
+    <div class="daily-cap-progress"><div><span>Vốn chuẩn Level</span><strong>${money(level.cap)}</strong></div><div><span>Level tiếp theo</span><strong>${next ? `${money(next.level.cap)} · còn ${money(Number(next.level.cap) - capital)}` : "Đang ở Level cao nhất"}</strong></div></div>
+    <div class="daily-session-heading"><div><p class="eyebrow">Khung giao dịch</p><h3>Kế hoạch P1 / P2 / P3</h3></div><span class="muted">Giờ hiện tại ${currentTime}</span></div>
+    <div class="daily-session-grid">${phases
+      .map((phase, index) => {
+        const active = currentPhase(phase, currentTime),
+          instruments = Object.entries(phase.instruments || {})
+            .map(
+              ([symbol, item]) =>
+                `<span>${symbol === "SP500" ? "S&P500" : symbol}: ${item.size ?? "—"}</span>`,
+            )
+            .join("");
+        return `<article class="daily-session-card${active ? " active-session" : ""}"><div class="daily-session-title"><strong>P${index + 1}</strong>${active ? "<span>Đang áp dụng</span>" : ""}</div><h3>${phaseTime(phase)}</h3><dl><div><dt>Target Expect</dt><dd>${targetExpect(phase)}</dd></div><div><dt>Max Drawdown</dt><dd>${money(phase.max_drawdown)}</dd></div><div><dt>Max Position</dt><dd>${phase.max_position ?? "—"}</dd></div></dl><div class="daily-session-sizes">${instruments || "Chưa cấu hình sản phẩm"}</div><p>${escapeHtml(phase.strategy || "Chưa có ghi chú chiến lược.")}</p></article>`;
+      })
+      .join("")}</div>`;
+}
 function renderLevels() {
   $("#levelTableBody").innerHTML = state.levels
     .map((level, index) => {
@@ -389,6 +472,7 @@ async function persistLevels(message = "Đã lưu Overview") {
   });
   state.levels = result.levels;
   renderLevels();
+  renderDailyTradingPlan();
   showToast(message);
 }
 function openLevel(index = -1) {
@@ -475,6 +559,7 @@ async function loadJournal() {
   $("#contractSp").value = settings.contract_sizes.SP500;
   renderLevels();
   renderDailyPlanCalendar();
+  renderDailyTradingPlan();
   renderHistory();
   renderCashFlows();
   renderReport();
@@ -843,6 +928,7 @@ async function saveSelectedDailyPlan(event) {
     };
     state.editingDailyPlan = false;
     renderDailyPlanCalendar();
+    renderDailyTradingPlan();
     showToast("Đã lưu plan theo ngày");
   } catch (error) {
     showToast(error.message, true);
@@ -857,6 +943,7 @@ async function deleteSelectedDailyPlan() {
     state.selectedPlanDate = null;
     state.editingDailyPlan = false;
     renderDailyPlanCalendar();
+    renderDailyTradingPlan();
     showToast("Đã xóa plan ngày");
   } catch (error) {
     showToast(error.message, true);
@@ -1006,6 +1093,7 @@ async function loadTrades() {
   state.currentCapital = result.current_cap;
   renderHistory();
   renderReport();
+  renderDailyTradingPlan();
 }
 async function refreshFinancialData() {
   const [tradeData, cashFlowData] = await Promise.all([
@@ -1018,6 +1106,7 @@ async function refreshFinancialData() {
   renderHistory();
   renderCashFlows();
   renderReport();
+  renderDailyTradingPlan();
 }
 function localParts(value) {
   if (!value) return ["", ""];
