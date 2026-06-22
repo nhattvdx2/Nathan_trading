@@ -452,49 +452,31 @@ function renderDailyTradingPlan() {
     (phase) => phase || emptyPhase(),
   );
   const slotWindows = phases.map((phase) => phaseWindow(session.start, phase)),
-    firstPerformance = phaseTradePerformance(phases[0], slotWindows[0], now),
-    firstTarget =
-      phases[0].target_expect_from ??
-      phases[0].target_total ??
-      phases[0].target_expect_to ??
-      null,
-    firstRiskFailed =
-      phases[0].max_drawdown != null &&
-      firstPerformance.trough <= -Number(phases[0].max_drawdown),
-    firstPassed =
-      !firstRiskFailed &&
-      firstTarget != null &&
-      firstPerformance.peak >= firstTarget,
-    sequence = firstPassed ? [0, 1, 2] : [0, 0, 1],
+    sequence = [],
     phaseStates = [];
-  sequence.forEach((phaseIndex, slotIndex) => {
+  let phaseIndex = 0;
+  slotWindows.forEach((window, slotIndex) => {
     const phase = phases[phaseIndex],
-      window = slotWindows[slotIndex],
       performance = phaseTradePerformance(phase, window, now),
       passTarget =
         phase.target_expect_from ??
         phase.target_total ??
         phase.target_expect_to ??
         null,
-      previousPassed = phaseStates[slotIndex - 1]?.passed || false,
-      isRepeatP1 = slotIndex === 1 && phaseIndex === 0,
-      unlocked = slotIndex === 0 || isRepeatP1 || previousPassed,
       riskFailed =
-        unlocked &&
         phase.max_drawdown != null &&
         performance.trough <= -Number(phase.max_drawdown),
       passed =
-        unlocked &&
         !riskFailed &&
         passTarget != null &&
         performance.peak >= passTarget;
-    let status = "locked";
+    let status = "failed";
     if (riskFailed) status = "risk-failed";
     else if (passed) status = "passed";
-    else if (unlocked && !window) status = "unconfigured";
-    else if (unlocked && now < window.start) status = "waiting";
-    else if (unlocked && now <= window.end) status = "active";
-    else if (unlocked) status = "failed";
+    else if (!window) status = "unconfigured";
+    else if (now < window.start) status = "waiting";
+    else if (now <= window.end) status = "active";
+    sequence.push(phaseIndex);
     phaseStates.push({
       phase,
       phaseIndex,
@@ -509,6 +491,7 @@ function renderDailyTradingPlan() {
         performance.entries > Number(phase.max_position),
       status,
     });
+    if (passed) phaseIndex = Math.min(phaseIndex + 1, phases.length - 1);
   });
   const statusLabels = {
     passed: "Đã pass",
@@ -516,10 +499,12 @@ function renderDailyTradingPlan() {
     waiting: "Chờ khung giờ",
     failed: "Chưa đạt Target",
     "risk-failed": "Fail Max Drawdown",
-    locked: "Đang khóa",
     unconfigured: "Chưa cấu hình",
   },
     sequenceLabel = sequence.map((index) => `P${index + 1}`).join(" → "),
+    hasRepeatedPhase = sequence.some(
+      (item, index) => index > 0 && item === sequence[index - 1],
+    ),
     phaseAlerts = phaseStates.flatMap(
       ({ phase, phaseIndex, slotIndex, riskFailed, overPosition }) => {
         const label = `Lượt ${slotIndex + 1} · P${phaseIndex + 1}`,
@@ -543,7 +528,7 @@ function renderDailyTradingPlan() {
     )
     .join("")}</div>
     <div class="daily-cap-progress"><div><span>Level cố định trong phiên</span><strong>L${level.level || selected.index + 1} · ${money(level.cap)}</strong></div><div><span>Level có thể áp dụng từ 08:00 phiên sau</span><strong>${next ? `${money(next.level.cap)} · còn ${money(Math.max(Number(next.level.cap) - currentCapital, 0))}` : "Đang ở Level cao nhất"}</strong></div></div>
-    <div class="daily-session-heading"><div><p class="eyebrow">Luồng tuần tự</p><h3>${sequenceLabel}</h3></div><span class="muted">${firstPassed ? "P1 đã pass · dùng luồng mặc định" : "P1 chưa pass · lặp lại P1 ở lượt tiếp theo"} · ${currentTime}</span></div>
+    <div class="daily-session-heading"><div><p class="eyebrow">Luồng tuần tự</p><h3>${sequenceLabel}</h3></div><span class="muted">${hasRepeatedPhase ? "P chưa pass được lặp lại; khi pass sẽ chuyển sang P tiếp theo" : "Các P đã pass và chuyển tuần tự"} · ${currentTime}</span></div>
     ${phaseAlerts.length ? `<div class="daily-flow-alerts">${phaseAlerts.join("")}</div>` : ""}
     <div class="daily-session-grid">${phaseStates
       .map(({ phase, phaseIndex, slotIndex, window, performance, passTarget, status }) => {
