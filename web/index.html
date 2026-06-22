@@ -433,8 +433,8 @@
           <article class="market-summary-card">
             <div class="summary-icon event">◷</div>
             <div>
-              <span>Sự kiện tiếp theo</span><strong>US Core PCE</strong
-              ><small>19:30 · Còn 02g 18p</small>
+              <span>Sự kiện tiếp theo</span><strong id="nextEventSummaryName">—</strong
+              ><small id="nextEventSummaryTime">Chưa có lịch kinh tế Mỹ</small>
             </div>
           </article>
           <article class="market-summary-card">
@@ -573,30 +573,31 @@
             </div>
 
             <aside class="market-right-rail">
-              <section class="next-event-card">
+              <section id="nextEventCard" class="next-event-card">
                 <div class="rail-heading">
-                  <span>Sắp diễn ra</span><b>Ảnh hưởng cao</b>
+                  <span>Sắp diễn ra</span><b id="nextEventImpactLabel">Ảnh hưởng cao</b>
                 </div>
                 <div class="event-country">
-                  <span class="country-flag">US</span>
+                  <span id="nextEventFlag" class="country-flag">US</span>
                   <div>
-                    <strong>Core PCE Price Index</strong
-                    ><small>Chỉ số giá tiêu dùng cá nhân lõi</small>
+                    <strong id="nextEventName">Chưa có sự kiện</strong
+                    ><small id="nextEventDate">Cập nhật lịch kinh tế để xem dữ liệu</small>
                   </div>
                 </div>
                 <div class="event-countdown">
-                  <div><strong>02</strong><span>GIỜ</span></div>
+                  <div><strong id="nextEventHours">—</strong><span>GIỜ</span></div>
                   <i>:</i>
-                  <div><strong>18</strong><span>PHÚT</span></div>
+                  <div><strong id="nextEventMinutes">—</strong><span>PHÚT</span></div>
                   <i>:</i>
-                  <div><strong>42</strong><span>GIÂY</span></div>
+                  <div><strong id="nextEventSeconds">—</strong><span>GIÂY</span></div>
                 </div>
                 <div class="event-figures">
-                  <div><span>Kỳ trước</span><b>2.8%</b></div>
-                  <div><span>Dự báo</span><b>2.7%</b></div>
-                  <div><span>Thực tế</span><b>—</b></div>
+                  <div><span>Kỳ trước</span><b id="nextEventPrevious">—</b></div>
+                  <div><span>Dự báo</span><b id="nextEventForecast">—</b></div>
+                  <div><span>Thực tế</span><b id="nextEventActual">—</b></div>
                 </div>
                 <button
+                  id="nextEventReminder"
                   class="event-reminder button secondary small"
                   type="button"
                 >
@@ -623,11 +624,8 @@
             <div class="calendar-tools">
               <label
                 >Quốc gia<select id="calendarCountryFilter">
-                  <option>Tất cả quốc gia</option>
-                  <option>Hoa Kỳ</option>
-                  <option>Eurozone</option>
-                  <option>Anh</option>
-                  <option>Nhật Bản</option>
+                  <option value="all">Tất cả quốc gia</option>
+                  <option value="United States" selected>Hoa Kỳ</option>
                 </select></label
               ><label class="high-impact-toggle"
                 ><input id="calendarHighImpactFilter" type="checkbox" /> Chỉ ảnh hưởng cao</label

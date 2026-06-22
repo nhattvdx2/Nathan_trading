@@ -102,6 +102,9 @@ của Tạp Chí Phố Wall khi người dùng bấm **Cập nhật lịch**. Re
 hưởng, actual, forecast và previous. Nếu nguồn lỗi hoặc thay đổi cấu trúc, lần
 cập nhật dừng và giao diện tiếp tục hiển thị cache gần nhất. Mỗi sự kiện luôn có
 liên kết về trang nguồn; việc sử dụng dữ liệu phải tuân thủ điều khoản của nguồn.
+Lịch mặc định lọc `United States`. Card **Sắp diễn ra** tự chọn sự kiện Mỹ có
+mức ảnh hưởng cao gần nhất, hiển thị actual/forecast/previous và cập nhật bộ đếm
+ngược mỗi giây; khi sự kiện bắt đầu, card tự chuyển sang sự kiện kế tiếp.
 
 Trading journal mới được ghi an toàn tại `state/trading_journal.json`. Dữ liệu
 plan cũ trong `state/trading_plans.json` và các API cũ vẫn được giữ để tương

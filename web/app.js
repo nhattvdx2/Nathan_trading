@@ -28,6 +28,8 @@ const state = {
   economicEvents: [],
   economicCalendarStatus: {},
   calendarPeriod: "today",
+  calendarCountry: "United States",
+  nextEconomicEvent: null,
 };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -1516,7 +1518,7 @@ function renderEconomicEvents() {
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
   const sunday = new Date(monday);
   sunday.setDate(sunday.getDate() + 6);
-  const country = $("#calendarCountryFilter").value;
+  const country = state.calendarCountry;
   const highOnly = $("#calendarHighImpactFilter").checked;
   const items = state.economicEvents.filter((item) => {
     const key = eventDateKey(item);
@@ -1555,14 +1557,75 @@ function renderEconomicEvents() {
   });
 }
 
+let nextEventCountdownTimer = null;
+
+function renderNextEconomicEvent() {
+  if (nextEventCountdownTimer) clearInterval(nextEventCountdownTimer);
+  const now = Date.now() / 1000;
+  const item = [...state.economicEvents]
+    .filter(
+      (event) =>
+        event.country === "United States" &&
+        Number(event.importance) >= 3 &&
+        Number(event.timestamp) > now,
+    )
+    .sort((a, b) => Number(a.timestamp) - Number(b.timestamp))[0];
+  state.nextEconomicEvent = item || null;
+  const reminder = $("#nextEventReminder");
+  reminder.classList.remove("positive");
+  reminder.textContent = "♢ Nhắc tôi trước 15 phút";
+  reminder.disabled = !item;
+  reminder.dataset.eventId = item?.id || "";
+  if (!item) {
+    $("#nextEventName").textContent = "Chưa có sự kiện";
+    $("#nextEventDate").textContent = "Không có sự kiện Mỹ ảnh hưởng cao sắp tới";
+    $("#nextEventPrevious").textContent = "—";
+    $("#nextEventForecast").textContent = "—";
+    $("#nextEventActual").textContent = "—";
+    $("#nextEventHours").textContent = "—";
+    $("#nextEventMinutes").textContent = "—";
+    $("#nextEventSeconds").textContent = "—";
+    $("#nextEventSummaryName").textContent = "—";
+    $("#nextEventSummaryTime").textContent = "Chưa có lịch kinh tế Mỹ quan trọng";
+    return;
+  }
+  $("#nextEventName").textContent = item.name;
+  $("#nextEventDate").textContent = `${item.country} · ${item.event_at.slice(0, 10)}`;
+  $("#nextEventPrevious").textContent = item.previous;
+  $("#nextEventForecast").textContent = item.forecast;
+  $("#nextEventActual").textContent = item.actual;
+  $("#nextEventSummaryName").textContent = `US ${item.name}`;
+  const updateCountdown = () => {
+    const remaining = Math.max(0, Number(item.timestamp) - Date.now() / 1000);
+    if (remaining <= 0) {
+      clearInterval(nextEventCountdownTimer);
+      nextEventCountdownTimer = null;
+      renderNextEconomicEvent();
+      return;
+    }
+    const hours = Math.floor(remaining / 3600);
+    const minutes = Math.floor((remaining % 3600) / 60);
+    const seconds = Math.floor(remaining % 60);
+    $("#nextEventHours").textContent = String(hours).padStart(2, "0");
+    $("#nextEventMinutes").textContent = String(minutes).padStart(2, "0");
+    $("#nextEventSeconds").textContent = String(seconds).padStart(2, "0");
+    $("#nextEventSummaryTime").textContent =
+      `${item.time} · Còn ${hours}g ${minutes}p`;
+  };
+  updateCountdown();
+  nextEventCountdownTimer = setInterval(updateCountdown, 1000);
+}
+
 function refreshCalendarCountries() {
   const select = $("#calendarCountryFilter");
-  const current = select.value;
   const countries = [...new Set(state.economicEvents.map((item) => item.country).filter(Boolean))].sort();
   select.innerHTML =
     `<option value="all">Tất cả quốc gia</option>` +
     countries.map((item) => `<option value="${escapeHtml(item)}">${escapeHtml(item)}</option>`).join("");
-  select.value = countries.includes(current) ? current : "all";
+  state.calendarCountry = countries.includes(state.calendarCountry)
+    ? state.calendarCountry
+    : "all";
+  select.value = state.calendarCountry;
 }
 
 async function loadEconomicCalendar(forceRefresh = false) {
@@ -1577,6 +1640,7 @@ async function loadEconomicCalendar(forceRefresh = false) {
     state.economicCalendarStatus = data.status || {};
     refreshCalendarCountries();
     renderEconomicEvents();
+    renderNextEconomicEvent();
     const lastSuccess = Number(data.status?.last_success_at || 0);
     if (data.status?.ok) {
       $("#calendarDataStatus").textContent = `${state.economicEvents.length} sự kiện trong SQLite`;
@@ -1914,7 +1978,10 @@ $$("#calendarPeriods button").forEach((button) =>
     renderEconomicEvents();
   }),
 );
-$("#calendarCountryFilter").addEventListener("change", renderEconomicEvents);
+$("#calendarCountryFilter").addEventListener("change", (event) => {
+  state.calendarCountry = event.target.value;
+  renderEconomicEvents();
+});
 $("#calendarHighImpactFilter").addEventListener("change", renderEconomicEvents);
 $("#calendarRefreshBtn").addEventListener("click", async (event) => {
   const button = event.currentTarget;
@@ -1939,6 +2006,7 @@ loadSavedNews();
 renderMarketNews();
 renderSavedNews();
 renderEconomicEvents();
+renderNextEconomicEvent();
 renderMarketWatchlist();
 applyReportRange(180);
 
