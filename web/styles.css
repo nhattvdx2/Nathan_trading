@@ -1176,16 +1176,20 @@ label textarea {
   margin: 34px 0 14px;
 }
 .daily-session-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
   gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scroll-snap-type: x proximity;
 }
 .daily-session-card {
-  min-width: 0;
+  min-width: 310px;
+  flex: 1 0 310px;
   padding: 18px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: #10151a;
+  scroll-snap-align: start;
 }
 .daily-session-card.active-session {
   border-color: #667d2c;
@@ -1209,6 +1213,31 @@ label textarea {
   background: #334313;
   font-size: 10px;
   font-weight: 800;
+}
+.daily-session-card.phase-passed {
+  border-color: #286148;
+  background: #0d2a20;
+}
+.daily-session-card.phase-passed .daily-session-title span {
+  color: var(--normal);
+  background: #123d2e;
+}
+.daily-session-card.phase-locked {
+  opacity: 0.58;
+}
+.daily-session-card.phase-locked .daily-session-title span,
+.daily-session-card.phase-waiting .daily-session-title span,
+.daily-session-card.phase-unconfigured .daily-session-title span {
+  color: var(--muted);
+  background: #252c34;
+}
+.daily-session-card.phase-failed {
+  border-color: #66302e;
+  background: #2a1516;
+}
+.daily-session-card.phase-failed .daily-session-title span {
+  color: var(--danger);
+  background: #451f20;
 }
 .daily-session-card h3 {
   margin: 10px 0 14px;
@@ -2525,12 +2554,8 @@ label textarea {
   .daily-plan-layout {
     grid-template-columns: 1fr;
   }
-  .daily-trading-metrics,
-  .daily-session-grid {
+  .daily-trading-metrics {
     grid-template-columns: 1fr 1fr;
-  }
-  .daily-session-card:last-child {
-    grid-column: 1 / -1;
   }
   .daily-plan-detail {
     min-height: 340px;
@@ -2647,12 +2672,12 @@ label textarea {
     flex-direction: column;
   }
   .daily-trading-metrics,
-  .daily-session-grid,
   .daily-cap-progress {
     grid-template-columns: 1fr;
   }
-  .daily-session-card:last-child {
-    grid-column: auto;
+  .daily-session-card {
+    min-width: 84vw;
+    flex-basis: 84vw;
   }
   .daily-plan-detail {
     min-height: 280px;
