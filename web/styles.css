@@ -1239,6 +1239,14 @@ label textarea {
   color: var(--danger);
   background: #451f20;
 }
+.daily-session-card.phase-risk-failed {
+  border-color: #8a3733;
+  background: #321719;
+}
+.daily-session-card.phase-risk-failed .daily-session-title span {
+  color: var(--danger);
+  background: #571f21;
+}
 .daily-session-card h3 {
   margin: 10px 0 14px;
   font-size: 17px;
@@ -1277,6 +1285,29 @@ label textarea {
   margin: 0;
   color: var(--muted);
   font-size: 12px;
+}
+.daily-phase-alert {
+  display: grid;
+  gap: 5px;
+  margin-top: 14px;
+  padding: 11px;
+  border: 1px solid;
+  border-radius: 9px;
+  font-size: 12px;
+}
+.daily-phase-alert.danger {
+  color: #ffc1bf;
+  border-color: #74302f;
+  background: #441d1f;
+}
+.daily-phase-alert.warning {
+  color: #ffe0a4;
+  border-color: #765521;
+  background: #3a2b13;
+}
+.daily-phase-alert b {
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
 }
 .daily-plan-section {
   max-width: 1180px;
