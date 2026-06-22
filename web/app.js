@@ -519,7 +519,23 @@ function renderDailyTradingPlan() {
     locked: "Đang khóa",
     unconfigured: "Chưa cấu hình",
   },
-    sequenceLabel = sequence.map((index) => `P${index + 1}`).join(" → ");
+    sequenceLabel = sequence.map((index) => `P${index + 1}`).join(" → "),
+    phaseAlerts = phaseStates.flatMap(
+      ({ phase, phaseIndex, slotIndex, riskFailed, overPosition }) => {
+        const label = `Lượt ${slotIndex + 1} · P${phaseIndex + 1}`,
+          nextStart = slotWindows[slotIndex + 1]?.start || session.end,
+          alerts = [];
+        if (riskFailed)
+          alerts.push(
+            `<div class="daily-phase-alert danger"><strong>${label}: Đã chạm Max Drawdown ${money(phase.max_drawdown)}.</strong><span>Hãy nghỉ ngơi, xem lại chiến lược và lên plan cho phase tiếp theo.</span><span>Phase tiếp theo bắt đầu sau <b data-countdown-to="${nextStart.getTime()}"></b></span></div>`,
+          );
+        if (overPosition)
+          alerts.push(
+            `<div class="daily-phase-alert warning"><strong>${label}: Bạn đã vào quá số lệnh quy định.</strong><span>Hãy dừng mở thêm vị thế trong phase này.</span></div>`,
+          );
+        return alerts;
+      },
+    );
   root.innerHTML = `<div class="daily-trading-metrics">${metrics
     .map(
       ([label, value, note]) =>
@@ -528,18 +544,18 @@ function renderDailyTradingPlan() {
     .join("")}</div>
     <div class="daily-cap-progress"><div><span>Level cố định trong phiên</span><strong>L${level.level || selected.index + 1} · ${money(level.cap)}</strong></div><div><span>Level có thể áp dụng từ 08:00 phiên sau</span><strong>${next ? `${money(next.level.cap)} · còn ${money(Math.max(Number(next.level.cap) - currentCapital, 0))}` : "Đang ở Level cao nhất"}</strong></div></div>
     <div class="daily-session-heading"><div><p class="eyebrow">Luồng tuần tự</p><h3>${sequenceLabel}</h3></div><span class="muted">${firstPassed ? "P1 đã pass · dùng luồng mặc định" : "P1 chưa pass · lặp lại P1 ở lượt tiếp theo"} · ${currentTime}</span></div>
+    ${phaseAlerts.length ? `<div class="daily-flow-alerts">${phaseAlerts.join("")}</div>` : ""}
     <div class="daily-session-grid">${phaseStates
-      .map(({ phase, phaseIndex, slotIndex, window, performance, passTarget, riskFailed, overPosition, status }) => {
+      .map(({ phase, phaseIndex, slotIndex, window, performance, passTarget, status }) => {
         const active = status === "active",
           repeated = slotIndex > 0 && sequence[slotIndex - 1] === phaseIndex,
-          nextStart = slotWindows[slotIndex + 1]?.start || session.end,
           instruments = Object.entries(phase.instruments || {})
             .map(
               ([symbol, item]) =>
                 `<span>${symbol === "SP500" ? "S&P500" : symbol}: ${item.size ?? "—"}</span>`,
             )
             .join("");
-        return `<article class="daily-session-card phase-${status}${active ? " active-session" : ""}"><div class="daily-session-title"><strong>Lượt ${slotIndex + 1} · P${phaseIndex + 1}${repeated ? " (Lặp lại)" : ""}</strong><span>${statusLabels[status]}</span></div><h3>${window ? `${window.start.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} – ${window.end.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}` : "Chưa có khung giờ"}</h3><dl><div><dt>Mốc pass</dt><dd>${money(passTarget)}</dd></div><div><dt>P&L phase</dt><dd class="${performance.pnl > 0 ? "positive" : performance.pnl < 0 ? "negative" : ""}">${signedMoney(performance.pnl)}</dd></div><div><dt>Đỉnh P&L</dt><dd>${signedMoney(performance.peak)}</dd></div><div><dt>Đáy P&L</dt><dd>${signedMoney(performance.trough)}</dd></div><div><dt>Số lệnh vào</dt><dd>${performance.entries} / ${phase.max_position ?? "—"}</dd></div><div><dt>Số lệnh đóng</dt><dd>${performance.trades}</dd></div><div><dt>Max Drawdown</dt><dd>${money(phase.max_drawdown)}</dd></div></dl>${riskFailed ? `<div class="daily-phase-alert danger"><strong>Đã chạm Max Drawdown.</strong><span>Hãy nghỉ ngơi, xem lại chiến lược và lên plan cho phase tiếp theo.</span><span>Phase tiếp theo bắt đầu sau <b data-countdown-to="${nextStart.getTime()}"></b></span></div>` : ""}${overPosition ? `<div class="daily-phase-alert warning"><strong>Bạn đã vào quá số lệnh quy định.</strong><span>Hãy dừng mở thêm vị thế trong phase này.</span></div>` : ""}<div class="daily-session-sizes">${instruments || "Chưa cấu hình sản phẩm"}</div><p>${escapeHtml(phase.strategy || "Chưa có ghi chú chiến lược.")}</p></article>`;
+        return `<article class="daily-session-card phase-${status}${active ? " active-session" : ""}"><div class="daily-session-title"><strong>Lượt ${slotIndex + 1} · P${phaseIndex + 1}${repeated ? " (Lặp lại)" : ""}</strong><span>${statusLabels[status]}</span></div><h3>${window ? `${window.start.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} – ${window.end.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}` : "Chưa có khung giờ"}</h3><dl><div><dt>Mốc pass</dt><dd>${money(passTarget)}</dd></div><div><dt>P&L phase</dt><dd class="${performance.pnl > 0 ? "positive" : performance.pnl < 0 ? "negative" : ""}">${signedMoney(performance.pnl)}</dd></div><div><dt>Đỉnh P&L</dt><dd>${signedMoney(performance.peak)}</dd></div><div><dt>Đáy P&L</dt><dd>${signedMoney(performance.trough)}</dd></div><div><dt>Số lệnh vào</dt><dd>${performance.entries} / ${phase.max_position ?? "—"}</dd></div><div><dt>Số lệnh đóng</dt><dd>${performance.trades}</dd></div><div><dt>Max Drawdown</dt><dd>${money(phase.max_drawdown)}</dd></div></dl><div class="daily-session-sizes">${instruments || "Chưa cấu hình sản phẩm"}</div><p>${escapeHtml(phase.strategy || "Chưa có ghi chú chiến lược.")}</p></article>`;
       })
       .join("")}</div>`;
   updateDailyPlanCountdowns(now);

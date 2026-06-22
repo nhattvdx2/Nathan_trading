@@ -1295,6 +1295,14 @@ label textarea {
   border-radius: 9px;
   font-size: 12px;
 }
+.daily-flow-alerts {
+  display: grid;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+.daily-flow-alerts .daily-phase-alert {
+  margin-top: 0;
+}
 .daily-phase-alert.danger {
   color: #ffc1bf;
   border-color: #74302f;
