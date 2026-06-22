@@ -146,6 +146,8 @@ def normalize_levels(payload: Any, existing: list[dict[str, Any]] | None = None)
                 "id": level_id,
                 "level": len(levels) + 1,
                 "cap": _number(raw.get("cap")),
+                "target_expect": _number(raw.get("target_expect")),
+                "max_drawdown": _number(raw.get("max_drawdown")),
                 "p1": _normalize_phase(raw.get("p1")),
                 "p2": _normalize_phase(raw.get("p2")),
                 "p3": _normalize_phase(raw.get("p3")),

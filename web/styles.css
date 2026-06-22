@@ -576,17 +576,20 @@ label textarea {
   margin: 0;
 }
 .level-table {
-  min-width: 970px;
+  min-width: 1160px;
 }
 .level-table th:nth-child(1) {
   width: 70px;
 }
 .level-table th:nth-child(2) {
-  width: 130px;
+  width: 120px;
 }
-.level-table th:nth-child(3),
+.level-table th:nth-child(3) {
+  width: 180px;
+}
 .level-table th:nth-child(4),
-.level-table th:nth-child(5) {
+.level-table th:nth-child(5),
+.level-table th:nth-child(6) {
   width: 205px;
 }
 .level-table th:last-child {
@@ -604,6 +607,32 @@ label textarea {
 .level-cap {
   font-size: 16px;
   font-weight: 750;
+}
+.level-goals {
+  min-width: 180px;
+}
+.level-goals > div {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+}
+.level-goals > div + div {
+  border-top: 1px solid var(--border);
+}
+.level-goals span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.level-goals strong {
+  font-size: 14px;
+}
+.level-summary-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
 }
 .phase-time-summary {
   position: relative;
@@ -2399,6 +2428,9 @@ label textarea {
     padding: 17px;
   }
   .level-phase-forms {
+    grid-template-columns: 1fr;
+  }
+  .level-summary-fields {
     grid-template-columns: 1fr;
   }
   .phase-tooltip {

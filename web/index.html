@@ -95,6 +95,7 @@
                 <tr>
                   <th>Level</th>
                   <th>Cap</th>
+                  <th>Mục tiêu Level</th>
                   <th>P1</th>
                   <th>P2</th>
                   <th>P3</th>
@@ -695,7 +696,7 @@
           </button>
         </div>
         <input id="levelId" type="hidden" />
-        <div class="form-section">
+        <div class="form-section level-summary-fields">
           <label
             >Vốn ($)<input
               id="levelCap"
@@ -703,6 +704,20 @@
               min="0"
               step="any"
               required
+          /></label>
+          <label
+            >Target Expect ($)<input
+              id="levelTargetExpect"
+              type="number"
+              min="0"
+              step="any"
+          /></label>
+          <label
+            >Max Drawdown ($)<input
+              id="levelMaxDrawdown"
+              type="number"
+              min="0"
+              step="any"
           /></label>
         </div>
         <div id="levelPhaseForms" class="level-phase-forms"></div>

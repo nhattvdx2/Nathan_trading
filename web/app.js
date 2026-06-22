@@ -322,7 +322,7 @@ function renderLevels() {
         level.p3 || emptyPhase(),
       ];
       const actions = `<div class="row-actions level-actions"><button class="icon-button edit-level" data-index="${index}" type="button" aria-label="Sửa Level" title="Sửa">✎</button><button class="icon-button clone-level" data-index="${index}" type="button" aria-label="Clone Level" title="Clone">⧉</button><button class="icon-button move-level-up" data-index="${index}" type="button" aria-label="Đưa lên" title="Đưa lên">↑</button><button class="icon-button move-level-down" data-index="${index}" type="button" aria-label="Đưa xuống" title="Đưa xuống">↓</button><button class="icon-button delete-level" data-index="${index}" type="button" aria-label="Xóa Level" title="Xóa">×</button></div>`;
-      return `<tr class="level-summary-row"><td rowspan="4" class="level-number">L${index + 1}</td><td rowspan="4" class="level-cap">${money(level.cap)}</td>${phases.map((phase, phaseIndex) => `<td class="phase-time-summary"><div class="phase-time-content"><span>${phaseTime(phase)}</span>${phaseInfo(phase, `P${phaseIndex + 1}`)}</div></td>`).join("")}<td rowspan="4">${actions}</td></tr>
+      return `<tr class="level-summary-row"><td rowspan="4" class="level-number">L${index + 1}</td><td rowspan="4" class="level-cap">${money(level.cap)}</td><td rowspan="4" class="level-goals"><div><span>Target Expect</span><strong>${money(level.target_expect)}</strong></div><div><span>Max Drawdown</span><strong>${money(level.max_drawdown)}</strong></div></td>${phases.map((phase, phaseIndex) => `<td class="phase-time-summary"><div class="phase-time-content"><span>${phaseTime(phase)}</span>${phaseInfo(phase, `P${phaseIndex + 1}`)}</div></td>`).join("")}<td rowspan="4">${actions}</td></tr>
       <tr class="level-detail-row">${phases.map((phase) => `<td><span>Target Expect:</span> <strong>${targetExpect(phase)}</strong></td>`).join("")}</tr>
       <tr class="level-detail-row">${phases.map((phase) => `<td><span>Max Drawdown:</span> <strong>${money(phase.max_drawdown)}</strong></td>`).join("")}</tr>
       <tr class="level-detail-row">${phases.map((phase) => `<td><span>Max Position:</span> <strong>${phase.max_position ?? "—"}</strong></td>`).join("")}</tr>`;
@@ -394,6 +394,8 @@ function openLevel(index = -1) {
     ? `Sửa Level L${index + 1}`
     : "Thêm Level";
   $("#levelCap").value = level?.cap ?? "";
+  $("#levelTargetExpect").value = level?.target_expect ?? "";
+  $("#levelMaxDrawdown").value = level?.max_drawdown ?? "";
   $("#levelPhaseForms").innerHTML = ["p1", "p2", "p3"]
     .map((name) => phaseForm(name, level?.[name] || emptyPhase()))
     .join("");
@@ -513,6 +515,8 @@ $("#levelForm").addEventListener("submit", async (event) => {
   const level = {
     id: id || crypto.randomUUID(),
     cap: readNumber("#levelCap"),
+    target_expect: readNumber("#levelTargetExpect"),
+    max_drawdown: readNumber("#levelMaxDrawdown"),
     p1: collectPhase($('[data-phase="p1"]', $("#levelPhaseForms"))),
     p2: collectPhase($('[data-phase="p2"]', $("#levelPhaseForms"))),
     p3: collectPhase($('[data-phase="p3"]', $("#levelPhaseForms"))),
