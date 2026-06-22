@@ -96,12 +96,12 @@ gói DeepSeek đang sử dụng. Tác vụ dịch tắt thinking để giảm đ
 timeout mặc định là 120 giây, có thể đổi bằng `DEEPSEEK_TIMEOUT_SECONDS` trong
 khoảng 10–300 giây.
 
-Tab **Lịch kinh tế** đọc dữ liệu cache từ cùng SQLite và chỉ kết nối trang HTML
-công khai của Investing.com khi người dùng bấm **Cập nhật lịch**. Mỗi sự kiện
-luôn có liên kết về trang nguồn. Provider không vượt Cloudflare và không dùng
-endpoint nội bộ; nếu Investing.com trả `403` hoặc thay đổi HTML, lần cập nhật sẽ
-dừng và giao diện tiếp tục hiển thị cache gần nhất. Việc sử dụng hoặc phân phối
-lại dữ liệu phải tuân thủ điều khoản của Investing.com.
+Tab **Lịch kinh tế** đọc dữ liệu cache từ cùng SQLite và chỉ gọi endpoint JSON
+của Tạp Chí Phố Wall khi người dùng bấm **Cập nhật lịch**. Request dùng `tz=7`
+để nhận giờ Việt Nam và lấy dữ liệu theo tuần, gồm quốc gia, tiền tệ, mức ảnh
+hưởng, actual, forecast và previous. Nếu nguồn lỗi hoặc thay đổi cấu trúc, lần
+cập nhật dừng và giao diện tiếp tục hiển thị cache gần nhất. Mỗi sự kiện luôn có
+liên kết về trang nguồn; việc sử dụng dữ liệu phải tuân thủ điều khoản của nguồn.
 
 Trading journal mới được ghi an toàn tại `state/trading_journal.json`. Dữ liệu
 plan cũ trong `state/trading_plans.json` và các API cũ vẫn được giữ để tương

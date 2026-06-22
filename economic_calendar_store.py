@@ -98,6 +98,10 @@ class EconomicCalendarStore:
             "last_attempt_at": str(result.get("fetched_at") or int(time.time())),
             "last_ok": json.dumps(bool(result.get("ok"))),
             "last_error": str(result.get("error") or ""),
+            "provider": str(result.get("provider") or "tapchiphowall"),
+            "source_url": str(
+                result.get("source_url") or "https://tapchiphowall.com/economic-calendar"
+            ),
         }
         if result.get("ok"):
             values["last_success_at"] = values["last_attempt_at"]
@@ -114,6 +118,13 @@ class EconomicCalendarStore:
         with self._lock, self._connect() as connection:
             cursor = connection.execute(
                 "DELETE FROM economic_events WHERE event_ts > 0 AND event_ts < ?", (cutoff,)
+            )
+            return cursor.rowcount
+
+    def remove_other_providers(self, provider: str) -> int:
+        with self._lock, self._connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM economic_events WHERE provider <> ?", (provider,)
             )
             return cursor.rowcount
 
@@ -136,8 +147,10 @@ class EconomicCalendarStore:
             events.append(event)
         return {
             "events": events,
-            "provider": "investing",
-            "source_url": "https://www.investing.com/economic-calendar",
+            "provider": meta.get("provider", "tapchiphowall"),
+            "source_url": meta.get(
+                "source_url", "https://tapchiphowall.com/economic-calendar"
+            ),
             "status": {
                 "ok": meta.get("last_ok") == "true",
                 "error": meta.get("last_error", ""),

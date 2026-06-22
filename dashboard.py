@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from economic_calendar import InvestingCalendarProvider
+from economic_calendar import TapChiPhoWallCalendarProvider
 from economic_calendar_store import EconomicCalendarStore
 from market_news import MarketNewsService
 from market_news_store import MarketNewsStore
@@ -52,7 +52,7 @@ class DashboardApp:
             retention_days=int(os.environ.get("MARKET_NEWS_RETENTION_DAYS", "90")),
             translation_engine=self.news_translation.cache_key,
         )
-        self.economic_calendar = InvestingCalendarProvider()
+        self.economic_calendar = TapChiPhoWallCalendarProvider()
         self.economic_calendar_store = EconomicCalendarStore(
             news_path, retention_days=int(os.environ.get("MARKET_NEWS_RETENTION_DAYS", "90"))
         )
@@ -246,10 +246,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 try:
                     result = APP.economic_calendar.fetch()
                     stored = APP.economic_calendar_store.upsert(result["events"])
+                    replaced = (
+                        APP.economic_calendar_store.remove_other_providers(result["provider"])
+                        if result["ok"]
+                        else 0
+                    )
                     APP.economic_calendar_store.set_status(result)
                     removed = APP.economic_calendar_store.prune()
                     snapshot = APP.economic_calendar_store.snapshot()
-                    snapshot["refresh"] = {**stored, "removed": removed}
+                    snapshot["refresh"] = {
+                        **stored,
+                        "removed": removed,
+                        "replaced_provider_events": replaced,
+                    }
                     self._json(snapshot)
                 finally:
                     ECONOMIC_CALENDAR_LOCK.release()

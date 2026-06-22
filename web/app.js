@@ -1535,7 +1535,7 @@ function renderEconomicEvents() {
   $("#economicEventList").innerHTML = items
     .map(
       (item) =>
-        `<article class="economic-event ${Number(item.importance) >= 3 ? "high" : Number(item.importance) === 2 ? "medium" : "low"}"><div class="event-time"><strong>${escapeHtml(item.time)}</strong><span>Nguồn</span></div><div class="event-region"><strong>${escapeHtml(item.currency)}</strong><span>${escapeHtml(item.country)}</span></div><div class="event-name"><strong>${escapeHtml(item.name)}</strong><span>Investing.com</span><div class="event-importance">${[1, 2, 3].map((level) => `<i class="${level <= Number(item.importance) ? "on" : ""}"></i>`).join("")}</div></div><div class="event-value"><span>Kỳ trước</span><strong>${escapeHtml(item.previous)}</strong></div><div class="event-value"><span>Dự báo</span><strong>${escapeHtml(item.forecast)}</strong></div><div class="event-value actual"><span>Thực tế</span><strong>${escapeHtml(item.actual)}</strong></div><a class="event-alert-button" href="${escapeHtml(item.source_url)}" target="_blank" rel="noopener noreferrer">Mở nguồn ↗</a></article>`,
+        `<article class="economic-event ${Number(item.importance) >= 3 ? "high" : Number(item.importance) === 2 ? "medium" : "low"}"><div class="event-time"><strong>${escapeHtml(item.time)}</strong><span>GMT+7</span></div><div class="event-region"><strong>${escapeHtml(item.currency)}</strong><span>${escapeHtml(item.country)}</span></div><div class="event-name"><strong>${escapeHtml(item.name)}</strong><span>Tạp Chí Phố Wall</span><div class="event-importance">${[1, 2, 3].map((level) => `<i class="${level <= Number(item.importance) ? "on" : ""}"></i>`).join("")}</div></div><div class="event-value"><span>Kỳ trước</span><strong>${escapeHtml(item.previous)}</strong></div><div class="event-value"><span>Dự báo</span><strong>${escapeHtml(item.forecast)}</strong></div><div class="event-value actual"><span>Thực tế</span><strong>${escapeHtml(item.actual)}</strong></div><a class="event-alert-button" href="${escapeHtml(item.source_url)}" target="_blank" rel="noopener noreferrer">Mở nguồn ↗</a></article>`,
     )
     .join("");
   $("#economicEventList").classList.toggle("hidden", !items.length);
@@ -1567,7 +1567,7 @@ function refreshCalendarCountries() {
 
 async function loadEconomicCalendar(forceRefresh = false) {
   $("#calendarDataStatus").textContent = forceRefresh
-    ? "Đang kết nối Investing.com…"
+    ? "Đang kết nối Tạp Chí Phố Wall…"
     : "Đang đọc lịch từ SQLite…";
   try {
     const data = forceRefresh
@@ -1585,7 +1585,7 @@ async function loadEconomicCalendar(forceRefresh = false) {
     } else if (data.status?.error) {
       $("#calendarDataStatus").textContent = state.economicEvents.length
         ? "Đang hiển thị dữ liệu cache"
-        : "Không cập nhật được Investing.com";
+        : "Không cập nhật được Tạp Chí Phố Wall";
       $("#calendarDataNote").innerHTML =
         `${escapeHtml(data.status.error)}. <a href="${escapeHtml(data.source_url)}" target="_blank" rel="noopener noreferrer">Mở nguồn ↗</a>`;
       if (forceRefresh) showToast(data.status.error, true);
