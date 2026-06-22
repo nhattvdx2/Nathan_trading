@@ -344,8 +344,22 @@ function phaseWindow(sessionStart, phase) {
   return { start, end };
 }
 
-function phaseTradePerformance(phase, window, now = new Date()) {
-  if (!window) return { pnl: 0, peak: 0, trough: 0, trades: 0, entries: 0 };
+function phaseTradePerformance(
+  phase,
+  window,
+  now = new Date(),
+  passTarget = null,
+) {
+  if (!window)
+    return {
+      pnl: 0,
+      peak: 0,
+      trough: 0,
+      trades: 0,
+      entries: 0,
+      passAt: null,
+      riskFailedAt: null,
+    };
   const trades = state.trades
     .filter((trade) => {
       if (trade.pnl == null || !trade.closed_at) return false;
@@ -355,18 +369,57 @@ function phaseTradePerformance(phase, window, now = new Date()) {
     .sort((a, b) => a.closed_at.localeCompare(b.closed_at));
   let pnl = 0,
     peak = 0,
-    trough = 0;
-  trades.forEach((trade) => {
+    trough = 0,
+    processedTrades = 0,
+    passAt = null,
+    riskFailedAt = null;
+  for (const trade of trades) {
     pnl += trade.pnl;
     peak = Math.max(peak, pnl);
     trough = Math.min(trough, pnl);
-  });
+    processedTrades += 1;
+    const closed = new Date(trade.closed_at);
+    if (
+      phase.max_drawdown != null &&
+      trough <= -Number(phase.max_drawdown)
+    ) {
+      riskFailedAt = closed;
+      break;
+    }
+    if (passTarget != null && peak >= Number(passTarget)) {
+      passAt = closed;
+      break;
+    }
+  }
+  const effectiveEnd = passAt || riskFailedAt || new Date(Math.min(window.end, now));
   const entries = state.trades.filter((trade) => {
     if (!trade.opened_at) return false;
     const opened = new Date(trade.opened_at);
-    return opened > window.start && opened <= window.end && opened <= now;
+    return opened > window.start && opened <= effectiveEnd;
   }).length;
-  return { pnl, peak, trough, trades: trades.length, entries };
+  return {
+    pnl,
+    peak,
+    trough,
+    trades: processedTrades,
+    entries,
+    passAt,
+    riskFailedAt,
+  };
+}
+
+function nextMinute(value) {
+  const result = new Date(value);
+  result.setSeconds(0, 0);
+  result.setMinutes(result.getMinutes() + 1);
+  return result;
+}
+
+function phaseClock(value, isEnd = false) {
+  const hours = value.getHours(),
+    minutes = value.getMinutes();
+  if (isEnd && hours === 23 && minutes === 59) return "24:00";
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 }
 
 function updateDailyPlanCountdowns(now = new Date()) {
@@ -455,21 +508,31 @@ function renderDailyTradingPlan() {
     sequence = [],
     phaseStates = [];
   let phaseIndex = 0;
-  slotWindows.forEach((window, slotIndex) => {
-    const phase = phases[phaseIndex],
-      performance = phaseTradePerformance(phase, window, now),
+  slotWindows.forEach((plannedWindow, slotIndex) => {
+    const previous = phaseStates[slotIndex - 1],
+      immediateStart = previous?.performance.passAt
+        ? nextMinute(previous.performance.passAt)
+        : null,
+      hasRemainingWindow =
+        immediateStart && previous.window && immediateStart < previous.window.end,
+      window = hasRemainingWindow
+        ? { start: immediateStart, end: previous.window.end }
+        : plannedWindow,
+      phase = phases[phaseIndex],
       passTarget =
         phase.target_expect_from ??
         phase.target_total ??
         phase.target_expect_to ??
         null,
+      performance = phaseTradePerformance(
+        phase,
+        window,
+        now,
+        passTarget,
+      ),
       riskFailed =
-        phase.max_drawdown != null &&
-        performance.trough <= -Number(phase.max_drawdown),
-      passed =
-        !riskFailed &&
-        passTarget != null &&
-        performance.peak >= passTarget;
+        performance.riskFailedAt != null,
+      passed = performance.passAt != null;
     let status = "failed";
     if (riskFailed) status = "risk-failed";
     else if (passed) status = "passed";
@@ -508,7 +571,10 @@ function renderDailyTradingPlan() {
     phaseAlerts = phaseStates.flatMap(
       ({ phase, phaseIndex, slotIndex, riskFailed, overPosition }) => {
         const label = `Lượt ${slotIndex + 1} · P${phaseIndex + 1}`,
-          nextStart = slotWindows[slotIndex + 1]?.start || session.end,
+          nextStart =
+            phaseStates[slotIndex + 1]?.window?.start ||
+            slotWindows[slotIndex + 1]?.start ||
+            session.end,
           alerts = [];
         if (riskFailed)
           alerts.push(
@@ -534,13 +600,15 @@ function renderDailyTradingPlan() {
       .map(({ phase, phaseIndex, slotIndex, window, performance, passTarget, status }) => {
         const active = status === "active",
           repeated = slotIndex > 0 && sequence[slotIndex - 1] === phaseIndex,
+          displayEnd =
+            performance.passAt || performance.riskFailedAt || window?.end,
           instruments = Object.entries(phase.instruments || {})
             .map(
               ([symbol, item]) =>
                 `<span>${symbol === "SP500" ? "S&P500" : symbol}: ${item.size ?? "—"}</span>`,
             )
             .join("");
-        return `<article class="daily-session-card phase-${status}${active ? " active-session" : ""}"><div class="daily-session-title"><strong>Lượt ${slotIndex + 1} · P${phaseIndex + 1}${repeated ? " (Lặp lại)" : ""}</strong><span>${statusLabels[status]}</span></div><h3>${window ? `${window.start.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} – ${window.end.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}` : "Chưa có khung giờ"}</h3><dl><div><dt>Mốc pass</dt><dd>${money(passTarget)}</dd></div><div><dt>P&L phase</dt><dd class="${performance.pnl > 0 ? "positive" : performance.pnl < 0 ? "negative" : ""}">${signedMoney(performance.pnl)}</dd></div><div><dt>Đỉnh P&L</dt><dd>${signedMoney(performance.peak)}</dd></div><div><dt>Đáy P&L</dt><dd>${signedMoney(performance.trough)}</dd></div><div><dt>Số lệnh vào</dt><dd>${performance.entries} / ${phase.max_position ?? "—"}</dd></div><div><dt>Số lệnh đóng</dt><dd>${performance.trades}</dd></div><div><dt>Max Drawdown</dt><dd>${money(phase.max_drawdown)}</dd></div></dl><div class="daily-session-sizes">${instruments || "Chưa cấu hình sản phẩm"}</div><p>${escapeHtml(phase.strategy || "Chưa có ghi chú chiến lược.")}</p></article>`;
+        return `<article class="daily-session-card phase-${status}${active ? " active-session" : ""}"><div class="daily-session-title"><strong>Lượt ${slotIndex + 1} · P${phaseIndex + 1}${repeated ? " (Lặp lại)" : ""}</strong><span>${statusLabels[status]}</span></div><h3>${window ? `${phaseClock(window.start)} – ${phaseClock(displayEnd, true)}` : "Chưa có khung giờ"}</h3><dl><div><dt>Mốc pass</dt><dd>${money(passTarget)}</dd></div><div><dt>P&L phase</dt><dd class="${performance.pnl > 0 ? "positive" : performance.pnl < 0 ? "negative" : ""}">${signedMoney(performance.pnl)}</dd></div><div><dt>Đỉnh P&L</dt><dd>${signedMoney(performance.peak)}</dd></div><div><dt>Đáy P&L</dt><dd>${signedMoney(performance.trough)}</dd></div><div><dt>Số lệnh vào</dt><dd>${performance.entries} / ${phase.max_position ?? "—"}</dd></div><div><dt>Số lệnh đóng</dt><dd>${performance.trades}</dd></div><div><dt>Max Drawdown</dt><dd>${money(phase.max_drawdown)}</dd></div></dl><div class="daily-session-sizes">${instruments || "Chưa cấu hình sản phẩm"}</div><p>${escapeHtml(phase.strategy || "Chưa có ghi chú chiến lược.")}</p></article>`;
       })
       .join("")}</div>`;
   updateDailyPlanCountdowns(now);
