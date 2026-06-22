@@ -311,21 +311,44 @@ class TradingJournalStore:
         with self._lock:
             return deepcopy(self._read()["levels"])
 
-    def list_daily_plans(self) -> dict[str, float]:
+    def list_daily_plans(self) -> dict[str, dict[str, float | None]]:
         with self._lock:
             plans = self._read()["daily_plans"]
-            return dict(sorted(plans.items()))
+            normalized = {}
+            for plan_date, plan in sorted(plans.items()):
+                if isinstance(plan, dict):
+                    normalized[plan_date] = {
+                        "expected_profit": plan.get("expected_profit"),
+                        "position_size": plan.get("position_size"),
+                        "max_drawdown": plan.get("max_drawdown"),
+                    }
+                else:
+                    # Compatibility with the first daily-plan format, which
+                    # stored only the expected profit as a number.
+                    normalized[plan_date] = {
+                        "expected_profit": plan,
+                        "position_size": None,
+                        "max_drawdown": None,
+                    }
+            return normalized
 
     def set_daily_plan(self, payload: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(payload, dict):
             raise ValueError("Kế hoạch theo ngày phải là một object")
         plan_date = _date(payload.get("date"))
         expected_profit = _number(payload.get("expected_profit"), required=True)
+        position_size = _number(payload.get("position_size"), 0.000001, required=True)
+        max_drawdown = _number(payload.get("max_drawdown"), required=True)
+        plan = {
+            "expected_profit": expected_profit,
+            "position_size": position_size,
+            "max_drawdown": max_drawdown,
+        }
         with self._lock:
             data = self._read()
-            data["daily_plans"][plan_date] = expected_profit
+            data["daily_plans"][plan_date] = plan
             self._write(data)
-            return {"date": plan_date, "expected_profit": expected_profit}
+            return {"date": plan_date, **plan}
 
     def delete_daily_plan(self, plan_date: str) -> bool:
         plan_date = _date(plan_date)

@@ -26,12 +26,24 @@ class TradingJournalStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             store = TradingJournalStore(Path(directory) / "journal.json")
 
-            created = store.set_daily_plan({"date": "2026-06-22", "expected_profit": 25.5})
-            self.assertEqual({"date": "2026-06-22", "expected_profit": 25.5}, created)
-            self.assertEqual({"2026-06-22": 25.5}, store.list_daily_plans())
+            created = store.set_daily_plan({
+                "date": "2026-06-22", "expected_profit": 25.5,
+                "position_size": 0.2, "max_drawdown": 10,
+            })
+            self.assertEqual({
+                "date": "2026-06-22", "expected_profit": 25.5,
+                "position_size": 0.2, "max_drawdown": 10,
+            }, created)
+            self.assertEqual({"2026-06-22": {
+                "expected_profit": 25.5, "position_size": 0.2,
+                "max_drawdown": 10,
+            }}, store.list_daily_plans())
 
-            store.set_daily_plan({"date": "2026-06-22", "expected_profit": 30})
-            self.assertEqual({"2026-06-22": 30}, store.list_daily_plans())
+            store.set_daily_plan({
+                "date": "2026-06-22", "expected_profit": 30,
+                "position_size": 0.3, "max_drawdown": 12,
+            })
+            self.assertEqual(30, store.list_daily_plans()["2026-06-22"]["expected_profit"])
             self.assertTrue(store.delete_daily_plan("2026-06-22"))
             self.assertEqual({}, store.list_daily_plans())
 
@@ -39,9 +51,24 @@ class TradingJournalStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             store = TradingJournalStore(Path(directory) / "journal.json")
             with self.assertRaisesRegex(ValueError, "Ngày không hợp lệ"):
-                store.set_daily_plan({"date": "22-06-2026", "expected_profit": 10})
+                store.set_daily_plan({
+                    "date": "22-06-2026", "expected_profit": 10,
+                    "position_size": 0.1, "max_drawdown": 5,
+                })
             with self.assertRaisesRegex(ValueError, "khoảng"):
-                store.set_daily_plan({"date": "2026-06-22", "expected_profit": -1})
+                store.set_daily_plan({
+                    "date": "2026-06-22", "expected_profit": -1,
+                    "position_size": 0.1, "max_drawdown": 5,
+                })
+
+    def test_daily_profit_plan_reads_legacy_numeric_value(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "journal.json"
+            path.write_text('{"daily_plans":{"2026-06-22":25}}', encoding="utf-8")
+            plan = TradingJournalStore(path).list_daily_plans()["2026-06-22"]
+            self.assertEqual(25, plan["expected_profit"])
+            self.assertIsNone(plan["position_size"])
+            self.assertIsNone(plan["max_drawdown"])
 
     def test_buy_sell_pnl_cap_and_holding_time(self):
         with tempfile.TemporaryDirectory() as directory:

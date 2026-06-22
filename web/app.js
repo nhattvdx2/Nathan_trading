@@ -14,6 +14,8 @@ const state = {
   historyPageSize: 10,
   reportMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   planMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  selectedPlanDate: null,
+  editingDailyPlan: false,
   marketView: "news",
   newsMarket: "all",
   newsSource: "all",
@@ -740,38 +742,114 @@ function renderDailyPlanCalendar() {
     cells.push(`<div class="calendar-day calendar-blank"></div>`);
   for (let day = 1; day <= daysInMonth; day += 1) {
     const key = `${monthPrefix}-${String(day).padStart(2, "0")}`,
-      expected = state.dailyPlans[key],
-      hasPlan = expected != null,
-      isToday = key === localToday();
+      plan = state.dailyPlans[key],
+      hasPlan = plan != null,
+      isToday = key === localToday(),
+      isSelected = key === state.selectedPlanDate;
     cells.push(
-      `<button type="button" class="calendar-day daily-plan-day${hasPlan ? " has-plan" : ""}${isToday ? " today" : ""}" data-date="${key}" aria-label="Nhập lợi nhuận kỳ vọng ngày ${day}"><strong>${day}</strong><span>${hasPlan ? `+${Number(expected).toFixed(2)} $` : "Chưa đặt"}</span></button>`,
+      `<button type="button" class="calendar-day daily-plan-day${hasPlan ? " has-plan" : ""}${isToday ? " today" : ""}${isSelected ? " selected" : ""}" data-date="${key}" aria-label="Xem plan ngày ${day}"><strong>${day}</strong><span>${hasPlan ? `+${Number(plan.expected_profit).toFixed(2)} $` : "Chưa đặt"}</span></button>`,
     );
   }
   $("#dailyPlanCalendar").innerHTML = cells.join("");
   $$(".daily-plan-day").forEach((button) =>
-    button.addEventListener("click", () => openDailyPlan(button.dataset.date)),
+    button.addEventListener("click", () => selectDailyPlan(button.dataset.date)),
   );
-
-  const monthPlans = Object.entries(state.dailyPlans).filter(([date]) =>
-      date.startsWith(monthPrefix),
-    ),
-    totalExpected = monthPlans.reduce(
-      (sum, [, value]) => sum + Number(value),
-      0,
-    );
-  $("#dailyPlanSummary").innerHTML = `<div><span>Expect tháng</span><strong>${money(totalExpected)}</strong></div><div><span>Số ngày đã lên plan</span><strong>${monthPlans.length}</strong></div>`;
+  renderDailyPlanDetail();
 }
 
-function openDailyPlan(date) {
-  const expected = state.dailyPlans[date];
-  $("#dailyPlanDate").value = date;
-  $("#dailyPlanExpectedProfit").value = expected ?? "";
-  $("#dailyPlanDialogTitle").textContent = new Date(
-    `${date}T00:00`,
-  ).toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
-  $("#deleteDailyPlanBtn").classList.toggle("hidden", expected == null);
-  $("#dailyPlanDialog").showModal();
-  $("#dailyPlanExpectedProfit").focus();
+function selectDailyPlan(date) {
+  state.selectedPlanDate = date;
+  state.editingDailyPlan = state.dailyPlans[date] == null;
+  renderDailyPlanCalendar();
+}
+
+function dailyPlanDateLabel(date) {
+  return new Date(`${date}T00:00`).toLocaleDateString("vi-VN", {
+    weekday: "long",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
+function renderDailyPlanDetail() {
+  const root = $("#dailyPlanDetail"),
+    date = state.selectedPlanDate;
+  if (!date) {
+    root.innerHTML = "";
+    root.classList.add("is-empty");
+    return;
+  }
+  root.classList.remove("is-empty");
+  const plan = state.dailyPlans[date];
+  if (plan && !state.editingDailyPlan) {
+    root.innerHTML = `<div class="daily-plan-detail-heading"><div><p class="eyebrow">Chi tiết ngày</p><h3>${escapeHtml(dailyPlanDateLabel(date))}</h3></div><button id="editDailyPlanBtn" type="button" class="button secondary small">Sửa</button></div>
+      <div class="daily-plan-detail-list">
+        <div><span>Số tiền Target</span><strong>${money(plan.expected_profit)}</strong></div>
+        <div><span>Khối lượng lệnh</span><strong>${plan.position_size ?? "—"}</strong></div>
+        <div><span>Max Drawdown</span><strong>${money(plan.max_drawdown)}</strong></div>
+      </div>
+      <button id="deleteDailyPlanBtn" type="button" class="button danger small">Xóa plan ngày</button>`;
+    $("#editDailyPlanBtn").addEventListener("click", () => {
+      state.editingDailyPlan = true;
+      renderDailyPlanDetail();
+    });
+    $("#deleteDailyPlanBtn").addEventListener("click", deleteSelectedDailyPlan);
+    return;
+  }
+  root.innerHTML = `<div class="daily-plan-detail-heading"><div><p class="eyebrow">${plan ? "Sửa plan" : "Tạo plan mới"}</p><h3>${escapeHtml(dailyPlanDateLabel(date))}</h3></div></div>
+    <form id="dailyPlanForm" class="daily-plan-inline-form">
+      <label>Số tiền Target ($)<input id="dailyPlanExpectedProfit" type="number" min="0" step="any" value="${plan?.expected_profit ?? ""}" required></label>
+      <label>Khối lượng lệnh<input id="dailyPlanPositionSize" type="number" min="0.000001" step="any" value="${plan?.position_size ?? ""}" required></label>
+      <label>Max Drawdown ($)<input id="dailyPlanMaxDrawdown" type="number" min="0" step="any" value="${plan?.max_drawdown ?? ""}" required></label>
+      <div class="daily-plan-form-actions"><button id="cancelDailyPlanBtn" type="button" class="button secondary">Hủy</button><button type="submit" class="button primary">${plan ? "Lưu thay đổi" : "Tạo plan"}</button></div>
+    </form>`;
+  $("#dailyPlanForm").addEventListener("submit", saveSelectedDailyPlan);
+  $("#cancelDailyPlanBtn").addEventListener("click", () => {
+    if (plan) state.editingDailyPlan = false;
+    else state.selectedPlanDate = null;
+    renderDailyPlanCalendar();
+  });
+}
+
+async function saveSelectedDailyPlan(event) {
+  event.preventDefault();
+  const date = state.selectedPlanDate;
+  try {
+    const result = await api("/api/trading/daily-plans", {
+      method: "PUT",
+      body: JSON.stringify({
+        date,
+        expected_profit: readNumber("#dailyPlanExpectedProfit"),
+        position_size: readNumber("#dailyPlanPositionSize"),
+        max_drawdown: readNumber("#dailyPlanMaxDrawdown"),
+      }),
+    });
+    state.dailyPlans[result.date] = {
+      expected_profit: result.expected_profit,
+      position_size: result.position_size,
+      max_drawdown: result.max_drawdown,
+    };
+    state.editingDailyPlan = false;
+    renderDailyPlanCalendar();
+    showToast("Đã lưu plan theo ngày");
+  } catch (error) {
+    showToast(error.message, true);
+  }
+}
+
+async function deleteSelectedDailyPlan() {
+  const date = state.selectedPlanDate;
+  try {
+    await api(`/api/trading/daily-plans/${date}`, { method: "DELETE" });
+    delete state.dailyPlans[date];
+    state.selectedPlanDate = null;
+    state.editingDailyPlan = false;
+    renderDailyPlanCalendar();
+    showToast("Đã xóa plan ngày");
+  } catch (error) {
+    showToast(error.message, true);
+  }
 }
 function renderSymbolRanking(trades) {
   const totals = { XAU: 0, NAS100: 0, SP500: 0 };
@@ -1113,6 +1191,8 @@ $("#previousPlanMonth").addEventListener("click", () => {
     state.planMonth.getMonth() - 1,
     1,
   );
+  state.selectedPlanDate = null;
+  state.editingDailyPlan = false;
   renderDailyPlanCalendar();
 });
 $("#nextPlanMonth").addEventListener("click", () => {
@@ -1121,44 +1201,9 @@ $("#nextPlanMonth").addEventListener("click", () => {
     state.planMonth.getMonth() + 1,
     1,
   );
+  state.selectedPlanDate = null;
+  state.editingDailyPlan = false;
   renderDailyPlanCalendar();
-});
-$("#closeDailyPlanDialogBtn").addEventListener("click", () =>
-  $("#dailyPlanDialog").close(),
-);
-$("#cancelDailyPlanBtn").addEventListener("click", () =>
-  $("#dailyPlanDialog").close(),
-);
-$("#dailyPlanForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const date = $("#dailyPlanDate").value;
-  try {
-    const result = await api("/api/trading/daily-plans", {
-      method: "PUT",
-      body: JSON.stringify({
-        date,
-        expected_profit: readNumber("#dailyPlanExpectedProfit"),
-      }),
-    });
-    state.dailyPlans[result.date] = result.expected_profit;
-    $("#dailyPlanDialog").close();
-    renderDailyPlanCalendar();
-    showToast("Đã lưu lợi nhuận kỳ vọng");
-  } catch (error) {
-    showToast(error.message, true);
-  }
-});
-$("#deleteDailyPlanBtn").addEventListener("click", async () => {
-  const date = $("#dailyPlanDate").value;
-  try {
-    await api(`/api/trading/daily-plans/${date}`, { method: "DELETE" });
-    delete state.dailyPlans[date];
-    $("#dailyPlanDialog").close();
-    renderDailyPlanCalendar();
-    showToast("Đã xóa kế hoạch ngày");
-  } catch (error) {
-    showToast(error.message, true);
-  }
 });
 
 const fallbackMarketNews = [
