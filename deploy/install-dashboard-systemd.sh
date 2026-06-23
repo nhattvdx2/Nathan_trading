@@ -58,7 +58,7 @@ sed \
   printf 'DEEPSEEK_API_KEY=%s\n' "$(systemd_quote "${DEEPSEEK_API_KEY:-}")"
   printf 'DEEPSEEK_TRANSLATION_MODEL=%s\n' "$(systemd_quote "${DEEPSEEK_TRANSLATION_MODEL:-deepseek-v4-pro}")"
   printf 'DEEPSEEK_TIMEOUT_SECONDS=%s\n' "$(systemd_quote "${DEEPSEEK_TIMEOUT_SECONDS:-120}")"
-  printf 'MARKET_NEWS_USER_AGENT=%s\n' "$(systemd_quote "${MARKET_NEWS_USER_AGENT:-get-data-trading/1.0 nhattvdx2@users.noreply.github.com}")"
+  printf 'MARKET_NEWS_USER_AGENT=%s\n' "$(systemd_quote "${MARKET_NEWS_USER_AGENT:-auto-trade-dashboard/1.0 nhattvdx2@users.noreply.github.com}")"
   printf 'MARKET_NEWS_RETENTION_DAYS=%s\n' "$(systemd_quote "${MARKET_NEWS_RETENTION_DAYS:-90}")"
 } >"$temporary_environment"
 

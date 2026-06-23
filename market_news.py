@@ -240,7 +240,7 @@ class MarketNewsService:
         self.api_key = os.environ.get("ALPHA_VANTAGE_API_KEY", "").strip()
         self.user_agent = os.environ.get(
             "MARKET_NEWS_USER_AGENT",
-            "get-data-trading/1.0 nhattvdx2@users.noreply.github.com",
+            "auto-trade-dashboard/1.0 nhattvdx2@users.noreply.github.com",
         )
         self._cache: dict[str, Any] | None = None
         self._cached_at = 0.0

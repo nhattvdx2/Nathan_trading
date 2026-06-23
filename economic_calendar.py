@@ -81,7 +81,7 @@ class TapChiPhoWallCalendarProvider:
         self.timezone_offset = max(-12, min(self.timezone_offset, 14))
         self.user_agent = os.environ.get(
             "MARKET_NEWS_USER_AGENT",
-            "get-data-trading/1.0 nhattvdx2@users.noreply.github.com",
+            "auto-trade-dashboard/1.0 nhattvdx2@users.noreply.github.com",
         )
 
     def fetch(self) -> dict[str, Any]:
