@@ -2539,6 +2539,15 @@ label textarea {
 }
 
 @media (min-width: 901px) {
+  .daily-session-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: visible;
+  }
+  .daily-session-card {
+    min-width: 0;
+    flex: initial;
+  }
   .level-table-wrap {
     overflow: visible;
   }
@@ -2722,9 +2731,18 @@ label textarea {
   .daily-cap-progress {
     grid-template-columns: 1fr;
   }
+  .daily-session-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    overflow: visible;
+    padding-bottom: 0;
+    scroll-snap-type: none;
+  }
   .daily-session-card {
-    min-width: 84vw;
-    flex-basis: 84vw;
+    min-width: 0;
+    width: 100%;
+    flex: initial;
+    scroll-snap-align: none;
   }
   .daily-plan-detail {
     min-height: 280px;
