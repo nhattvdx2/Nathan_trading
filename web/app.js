@@ -1519,6 +1519,30 @@ async function importTradeCsv(file) {
     $("#tradeCsvInput").value = "";
   }
 }
+async function deleteAllTrades() {
+  if (!state.trades.length) {
+    showToast("Không có lịch sử giao dịch để xóa");
+    return;
+  }
+  if (
+    !confirm(
+      `Xóa toàn bộ ${state.trades.length} lệnh? Hành động này không thể hoàn tác.`,
+    )
+  )
+    return;
+  const confirmation = prompt('Nhập "XOA" để xác nhận xóa toàn bộ lịch sử giao dịch:');
+  if (confirmation !== "XOA") {
+    showToast("Đã hủy xóa toàn bộ lịch sử giao dịch");
+    return;
+  }
+  try {
+    const result = await api("/api/trading/trades", { method: "DELETE" });
+    await loadTrades();
+    showToast(`Đã xóa ${result.deleted} lệnh`);
+  } catch (error) {
+    showToast(error.message, true);
+  }
+}
 $("#newTradeBtn").addEventListener("click", () => openTrade());
 $("#exportTradeCsvBtn").addEventListener("click", exportTradeCsv);
 $("#importTradeCsvBtn").addEventListener("click", () =>
@@ -1527,6 +1551,7 @@ $("#importTradeCsvBtn").addEventListener("click", () =>
 $("#tradeCsvInput").addEventListener("change", (event) =>
   importTradeCsv(event.target.files?.[0]),
 );
+$("#deleteAllTradesBtn").addEventListener("click", deleteAllTrades);
 $("#closeTradeDialogBtn").addEventListener("click", () =>
   $("#tradeDialog").close(),
 );

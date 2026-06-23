@@ -234,6 +234,18 @@ class TradingJournalStoreTests(unittest.TestCase):
             store.delete_trade(first["id"])
             self.assertEqual(1009, store.list_trades()["trades"][0]["cap_after"])
 
+    def test_delete_all_trades_clears_history_and_returns_count(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            store.create_trade(trade_payload())
+            store.create_trade(trade_payload(opened_at="2026-06-20T11:00", closed_at="2026-06-20T12:00"))
+
+            self.assertEqual(2, store.delete_all_trades())
+
+            result = store.list_trades()
+            self.assertEqual([], result["trades"])
+            self.assertEqual(0, store.delete_all_trades())
+
     def test_cash_flows_update_cap_and_support_crud(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TradingJournalStore(Path(directory) / "journal.json")

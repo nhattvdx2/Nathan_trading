@@ -526,3 +526,12 @@ class TradingJournalStore:
             data["trades"] = filtered
             self._write(data)
             return True
+
+    def delete_all_trades(self) -> int:
+        with self._lock:
+            data = self._read()
+            count = len(data["trades"])
+            if count:
+                data["trades"] = []
+                self._write(data)
+            return count

@@ -439,6 +439,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._error("Yêu cầu không hợp lệ", HTTPStatus.FORBIDDEN)
             return
         path = urlparse(self.path).path
+        if path == "/api/trading/trades":
+            try:
+                self._json({"deleted": APP.journal.delete_all_trades()})
+            except RuntimeError as error:
+                self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
         if path.startswith("/api/trading/trades/"):
             try:
                 deleted = APP.journal.delete_trade(path.removeprefix("/api/trading/trades/"))
