@@ -120,12 +120,12 @@ class TradingJournalStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             store = TradingJournalStore(Path(directory) / "journal.json")
             store.update_settings({"initial_cap": 1000, "contract_sizes": {"XAU": 100, "NAS100": 10, "SP500": 10}})
-            created = store.create_trade(trade_payload())
+            store.create_trade(trade_payload())
 
             rows = list(csv.DictReader(io.StringIO(store.export_trades_csv())))
 
             self.assertEqual(1, len(rows))
-            self.assertEqual(created["id"], rows[0]["id"])
+            self.assertNotIn("id", rows[0])
             self.assertEqual("XAU", rows[0]["symbol"])
             self.assertEqual(9, float(rows[0]["pnl"]))
             self.assertEqual(1009, float(rows[0]["cap_after"]))
@@ -148,6 +148,22 @@ class TradingJournalStoreTests(unittest.TestCase):
             updated = next(item for item in trades if item["id"] == first["id"])
             self.assertEqual(19, updated["pnl"])
             self.assertEqual("Updated ignored-derived", updated["note"])
+
+    def test_import_trades_csv_does_not_require_id_column(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            csv_content = (
+                "opened_at,symbol,direction,size,open_price,closed_at,close_price,fee,note\n"
+                "2026-06-21T08:00,NAS100,sell,0.1,20000,2026-06-21T09:00,19990,0,Manual CSV\n"
+            )
+
+            result = store.import_trades_csv(csv_content)
+            trades = store.list_trades()["trades"]
+
+            self.assertEqual({"imported": 1, "updated": 0}, result)
+            self.assertEqual(1, len(trades))
+            self.assertEqual("NAS100", trades[0]["symbol"])
+            self.assertEqual("Manual CSV", trades[0]["note"])
 
     def test_max_drawdown_uses_peak_to_following_trough(self):
         raw = []

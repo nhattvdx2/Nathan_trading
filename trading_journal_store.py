@@ -18,7 +18,6 @@ DEFAULT_CONTRACT_SIZES = {"XAU": 100.0, "NAS100": 10.0, "SP500": 10.0}
 VALID_DIRECTIONS = {"buy", "sell"}
 VALID_CASH_FLOW_DIRECTIONS = {"deposit", "withdraw"}
 TRADE_CSV_COLUMNS = (
-    "id",
     "opened_at",
     "symbol",
     "direction",
