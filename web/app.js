@@ -256,8 +256,16 @@ $("#quickCheckBtn").addEventListener("click", async (event) => {
 });
 
 function readNumber(id) {
-  const value = $(id).value;
-  return value === "" ? null : Number(value);
+  return parseNumberValue($(id).value);
+}
+function parseNumberValue(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  const normalized = text.includes(",") && !text.includes(".")
+    ? text.replace(",", ".")
+    : text;
+  const number = Number(normalized);
+  return Number.isFinite(number) ? number : text;
 }
 function newId() {
   return globalThis.crypto?.randomUUID
@@ -785,18 +793,18 @@ function collectPhase(root) {
   $$(".instrument-row", root).forEach(
     (row) =>
       (instruments[row.dataset.symbol] = {
-        size: Number($('[data-field="size"]', row).value),
-        stop_loss_usd: $('[data-field="stop_loss_usd"]', row).value,
-        take_profit_usd: $('[data-field="take_profit_usd"]', row).value,
+        size: parseNumberValue($('[data-field="size"]', row).value),
+        stop_loss_usd: parseNumberValue($('[data-field="stop_loss_usd"]', row).value),
+        take_profit_usd: parseNumberValue($('[data-field="take_profit_usd"]', row).value),
       }),
   );
   return {
     entry_start: $('[data-field="entry_start"]', root).value,
     entry_end: $('[data-field="entry_end"]', root).value,
-    target_expect_from: $('[data-field="target_expect_from"]', root).value,
-    target_expect_to: $('[data-field="target_expect_to"]', root).value,
-    max_drawdown: $('[data-field="max_drawdown"]', root).value,
-    max_position: $('[data-field="max_position"]', root).value,
+    target_expect_from: parseNumberValue($('[data-field="target_expect_from"]', root).value),
+    target_expect_to: parseNumberValue($('[data-field="target_expect_to"]', root).value),
+    max_drawdown: parseNumberValue($('[data-field="max_drawdown"]', root).value),
+    max_position: parseNumberValue($('[data-field="max_position"]', root).value),
     strategy: $('[data-field="strategy"]', root).value,
     instruments,
   };

@@ -210,6 +210,46 @@ class TradingJournalStoreTests(unittest.TestCase):
             self.assertEqual("08:00", levels[0]["p1"]["entry_start"])
             self.assertEqual("12:00", levels[0]["p1"]["entry_end"])
 
+    def test_level_accepts_comma_decimal_inputs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            levels = store.update_levels(
+                [
+                    {
+                        "cap": "0",
+                        "target_expect": "100",
+                        "max_drawdown": "20",
+                        "standard_size": "0,01",
+                        "p1": {
+                            "target_expect_from": "20",
+                            "target_expect_to": "40",
+                            "max_drawdown": "10",
+                            "max_position": "5",
+                            "instruments": {
+                                "XAU": {
+                                    "size": "0,01",
+                                    "stop_loss_usd": "5",
+                                    "take_profit_usd": "20",
+                                },
+                                "NAS100": {
+                                    "size": "0,1",
+                                    "stop_loss_usd": "3",
+                                    "take_profit_usd": "10",
+                                },
+                                "SP500": {
+                                    "size": "0,1",
+                                    "stop_loss_usd": "3",
+                                    "take_profit_usd": "10",
+                                },
+                            },
+                        },
+                    }
+                ]
+            )
+            self.assertEqual(0.01, levels[0]["standard_size"])
+            self.assertEqual(0.01, levels[0]["p1"]["instruments"]["XAU"]["size"])
+            self.assertEqual(0.1, levels[0]["p1"]["instruments"]["NAS100"]["size"])
+
     def test_level_keeps_overall_target_drawdown_and_standard_size(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TradingJournalStore(Path(directory) / "journal.json")

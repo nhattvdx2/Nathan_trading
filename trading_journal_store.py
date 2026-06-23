@@ -63,6 +63,10 @@ def _number(
         if required:
             raise ValueError("Giá trị số là bắt buộc")
         return None
+    if isinstance(value, str):
+        value = value.strip()
+        if "," in value and "." not in value:
+            value = value.replace(",", ".")
     try:
         number = float(value)
     except (TypeError, ValueError) as error:
