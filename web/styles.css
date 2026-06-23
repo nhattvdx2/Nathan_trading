@@ -1243,9 +1243,17 @@ label textarea {
   border-color: #8a3733;
   background: #321719;
 }
+.daily-session-card.phase-session-risk-failed {
+  border-color: #9a4625;
+  background: #351d12;
+}
 .daily-session-card.phase-risk-failed .daily-session-title span {
   color: var(--danger);
   background: #571f21;
+}
+.daily-session-card.phase-session-risk-failed .daily-session-title span {
+  color: #ffb086;
+  background: #5a2815;
 }
 .daily-session-card h3 {
   margin: 10px 0 14px;

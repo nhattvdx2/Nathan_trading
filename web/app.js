@@ -349,7 +349,9 @@ function phaseTradePerformance(
   window,
   now = new Date(),
   passTarget = null,
+  options = {},
 ) {
+  const { stopOnPass = true, stopAt = null } = options;
   if (!window)
     return {
       pnl: 0,
@@ -359,12 +361,16 @@ function phaseTradePerformance(
       entries: 0,
       passAt: null,
       riskFailedAt: null,
+      effectiveEnd: null,
     };
+  const endLimit = new Date(
+    Math.min(window.end, now, stopAt ? new Date(stopAt) : window.end),
+  );
   const trades = state.trades
     .filter((trade) => {
       if (trade.pnl == null || !trade.closed_at) return false;
       const closed = new Date(trade.closed_at);
-      return closed > window.start && closed <= window.end && closed <= now;
+      return closed > window.start && closed <= endLimit;
     })
     .sort((a, b) => a.closed_at.localeCompare(b.closed_at));
   let pnl = 0,
@@ -386,12 +392,12 @@ function phaseTradePerformance(
       riskFailedAt = closed;
       break;
     }
-    if (passTarget != null && peak >= Number(passTarget)) {
+    if (passAt == null && passTarget != null && peak >= Number(passTarget)) {
       passAt = closed;
-      break;
+      if (stopOnPass) break;
     }
   }
-  const effectiveEnd = passAt || riskFailedAt || new Date(Math.min(window.end, now));
+  const effectiveEnd = (stopOnPass && passAt) || riskFailedAt || endLimit;
   const entries = state.trades.filter((trade) => {
     if (!trade.opened_at) return false;
     const opened = new Date(trade.opened_at);
@@ -405,7 +411,57 @@ function phaseTradePerformance(
     entries,
     passAt,
     riskFailedAt,
+    effectiveEnd,
   };
+}
+
+function capitalAt(moment) {
+  const initialCapital = Number(state.settings?.initial_cap || 0),
+    closedPnl = state.trades
+      .filter(
+        (trade) =>
+          trade.pnl != null &&
+          trade.closed_at &&
+          new Date(trade.closed_at) <= moment,
+      )
+      .reduce((sum, trade) => sum + trade.pnl, 0),
+    cashFlow = state.cashFlows
+      .filter((item) => new Date(item.occurred_at) <= moment)
+      .reduce(
+        (sum, item) =>
+          sum + (item.direction === "deposit" ? item.amount : -item.amount),
+        0,
+      );
+  return initialCapital + closedPnl + cashFlow;
+}
+
+function levelForCapital(orderedLevels, capital) {
+  const eligible = orderedLevels.filter(
+    ({ level }) => Number(level.cap || 0) <= capital,
+  );
+  return eligible[eligible.length - 1] || orderedLevels[0];
+}
+
+function cumulativeRiskFailure(anchor, window, maxDrawdown, now = new Date()) {
+  if (!anchor || !window || maxDrawdown == null)
+    return { riskFailedAt: null, trough: 0 };
+  const endLimit = new Date(Math.min(window.end, now)),
+    trades = state.trades
+      .filter((trade) => {
+        if (trade.pnl == null || !trade.closed_at) return false;
+        const closed = new Date(trade.closed_at);
+        return closed > anchor && closed <= endLimit;
+      })
+      .sort((a, b) => a.closed_at.localeCompare(b.closed_at));
+  let pnl = 0,
+    trough = 0;
+  for (const trade of trades) {
+    pnl += trade.pnl;
+    trough = Math.min(trough, pnl);
+    if (trough <= -Number(maxDrawdown))
+      return { riskFailedAt: new Date(trade.closed_at), trough };
+  }
+  return { riskFailedAt: null, trough };
 }
 
 function nextMinute(value) {
@@ -445,31 +501,12 @@ function renderDailyTradingPlan() {
     root.innerHTML = `<div class="empty-state">Hãy tạo Level trong Overview để hệ thống lập kế hoạch giao dịch ngày.</div>`;
     return;
   }
-  const initialCapital = Number(state.settings?.initial_cap || 0),
-    pnlBeforeSession = state.trades
-      .filter(
-        (trade) =>
-          trade.pnl != null &&
-          trade.closed_at &&
-          new Date(trade.closed_at) <= session.start,
-      )
-      .reduce((sum, trade) => sum + trade.pnl, 0),
-    cashBeforeSession = state.cashFlows
-      .filter((item) => new Date(item.occurred_at) <= session.start)
-      .reduce(
-        (sum, item) =>
-          sum + (item.direction === "deposit" ? item.amount : -item.amount),
-        0,
-      ),
-    sessionStartCapital = initialCapital + pnlBeforeSession + cashBeforeSession,
+  const sessionStartCapital = capitalAt(session.start),
     currentCapital = Number(state.currentCapital || 0),
     ordered = state.levels
       .map((level, index) => ({ level, index }))
       .sort((a, b) => Number(a.level.cap || 0) - Number(b.level.cap || 0)),
-    eligible = ordered.filter(
-      ({ level }) => Number(level.cap || 0) <= sessionStartCapital,
-    ),
-    selected = eligible[eligible.length - 1] || ordered[0],
+    selected = levelForCapital(ordered, sessionStartCapital),
     level = selected.level,
     next = ordered.find(
       ({ level: item }) => Number(item.cap || 0) > sessionStartCapital,
@@ -491,50 +528,82 @@ function renderDailyTradingPlan() {
     remainingTarget = Math.max(target - sessionPnl, 0),
     currentTime = now.toTimeString().slice(0, 5),
     sourceLabel = dailyOverride ? "Theo plan ngày" : "Theo mục tiêu Level";
-  $("#dailyTradingPlanLevel").textContent = `L${level.level || selected.index + 1}`;
-
   const metrics = [
-    ["Vốn đầu phiên 08:00", money(sessionStartCapital), "Dùng để chốt Level cả ngày"],
-    ["Vốn hiện tại", money(currentCapital), "Không đổi Level giữa phiên"],
+    ["Vốn đầu phiên 08:00", money(sessionStartCapital), "Dùng để chốt Level gốc"],
+    ["Vốn hiện tại", money(currentCapital), "Chỉ tính lại sau Max Drawdown ngày"],
     ["Target phiên", money(target), sourceLabel],
     ["P&L từ 08:00", signedMoney(sessionPnl), `${sessionClosed.length} lệnh đã đóng`],
     ["Target còn lại", money(remainingTarget), target ? `${Math.min(Math.max((sessionPnl / target) * 100, 0), 100).toFixed(1)}% hoàn thành` : "Chưa đặt Target"],
     ["Max Drawdown", money(maxDrawdown), sourceLabel],
   ];
-  const phases = [level.p1, level.p2, level.p3].map(
+  const basePhases = [level.p1, level.p2, level.p3].map(
     (phase) => phase || emptyPhase(),
   );
-  const slotWindows = phases.map((phase) => phaseWindow(session.start, phase)),
+  const slotWindows = basePhases.map((phase) => phaseWindow(session.start, phase)),
     sequence = [],
     phaseStates = [];
-  let phaseIndex = 0;
+  let phaseIndex = 0,
+    activeSelection = selected,
+    activeLevel = level,
+    phases = basePhases,
+    pauseUntil = null,
+    sessionRiskAlreadyHit = false,
+    dayRiskAnchor = session.start;
   slotWindows.forEach((plannedWindow, slotIndex) => {
+    if (pauseUntil && plannedWindow && plannedWindow.start >= pauseUntil) {
+      const recalculatedCapital = capitalAt(plannedWindow.start);
+      activeSelection = levelForCapital(ordered, recalculatedCapital);
+      activeLevel = activeSelection.level;
+      phases = [activeLevel.p1, activeLevel.p2, activeLevel.p3].map(
+        (phase) => phase || emptyPhase(),
+      );
+      pauseUntil = null;
+      sessionRiskAlreadyHit = false;
+      dayRiskAnchor = plannedWindow.start;
+    }
     const previous = phaseStates[slotIndex - 1],
-      immediateStart = previous?.performance.passAt
-        ? nextMinute(previous.performance.passAt)
-        : null,
+      previousWasRepeated =
+        previous && previous.slotIndex > 0 && sequence[slotIndex - 2] === previous.phaseIndex,
+      immediateStart =
+        previousWasRepeated && previous?.performance.passAt
+          ? nextMinute(previous.performance.passAt)
+          : null,
       hasRemainingWindow =
         immediateStart && previous.window && immediateStart < previous.window.end,
       window = hasRemainingWindow
         ? { start: immediateStart, end: previous.window.end }
         : plannedWindow,
+      isRepeated = slotIndex > 0 && sequence[slotIndex - 1] === phaseIndex,
       phase = phases[phaseIndex],
       passTarget =
         phase.target_expect_from ??
         phase.target_total ??
         phase.target_expect_to ??
         null,
+      activeDailyMaxDrawdown =
+        dailyOverride?.max_drawdown ?? activeLevel.max_drawdown ?? null,
+      dailyRisk = cumulativeRiskFailure(
+        dayRiskAnchor,
+        window,
+        activeDailyMaxDrawdown,
+        now,
+      ),
       performance = phaseTradePerformance(
         phase,
         window,
         now,
         passTarget,
+        { stopOnPass: isRepeated, stopAt: dailyRisk.riskFailedAt },
       ),
+      sessionRiskFailed =
+        !sessionRiskAlreadyHit &&
+        dailyRisk.riskFailedAt != null,
       riskFailed =
         performance.riskFailedAt != null,
       passed = performance.passAt != null;
     let status = "failed";
-    if (riskFailed) status = "risk-failed";
+    if (sessionRiskFailed) status = "session-risk-failed";
+    else if (riskFailed) status = "risk-failed";
     else if (passed) status = "passed";
     else if (!window) status = "unconfigured";
     else if (now < window.start) status = "waiting";
@@ -549,18 +618,40 @@ function renderDailyTradingPlan() {
       passTarget,
       passed,
       riskFailed,
+      sessionRiskFailed,
+      sessionRiskFailedAt: dailyRisk.riskFailedAt,
+      activeLevel,
+      activeLevelIndex: activeSelection.index,
+      activeDailyMaxDrawdown,
       overPosition:
         phase.max_position != null &&
         performance.entries > Number(phase.max_position),
       status,
     });
-    if (passed) phaseIndex = Math.min(phaseIndex + 1, phases.length - 1);
+    if (sessionRiskFailed) {
+      const nextPlannedWindow = slotWindows[slotIndex + 1];
+      pauseUntil = nextPlannedWindow?.start || session.end;
+      sessionRiskAlreadyHit = true;
+      phaseIndex = Math.min(phaseIndex + 1, phases.length - 1);
+    } else if (passed) {
+      phaseIndex = Math.min(phaseIndex + 1, phases.length - 1);
+    }
   });
+  const currentPhaseState =
+    [...phaseStates]
+      .reverse()
+      .find((item) => item.window && now >= item.window.start) ||
+    phaseStates[0],
+    currentLevelLabel = currentPhaseState
+      ? `L${currentPhaseState.activeLevel.level || currentPhaseState.activeLevelIndex + 1}`
+      : `L${level.level || selected.index + 1}`;
+  $("#dailyTradingPlanLevel").textContent = currentLevelLabel;
   const statusLabels = {
     passed: "Đã pass",
     active: "Đang thực hiện",
     waiting: "Chờ khung giờ",
     failed: "Chưa đạt Target",
+    "session-risk-failed": "Dừng ngày",
     "risk-failed": "Fail Max Drawdown",
     unconfigured: "Chưa cấu hình",
   },
@@ -569,13 +660,25 @@ function renderDailyTradingPlan() {
       (item, index) => index > 0 && item === sequence[index - 1],
     ),
     phaseAlerts = phaseStates.flatMap(
-      ({ phase, phaseIndex, slotIndex, riskFailed, overPosition }) => {
+      ({
+        phase,
+        phaseIndex,
+        slotIndex,
+        riskFailed,
+        sessionRiskFailed,
+        activeDailyMaxDrawdown,
+        overPosition,
+      }) => {
         const label = `Lượt ${slotIndex + 1} · P${phaseIndex + 1}`,
           nextStart =
             phaseStates[slotIndex + 1]?.window?.start ||
             slotWindows[slotIndex + 1]?.start ||
             session.end,
           alerts = [];
+        if (sessionRiskFailed)
+          alerts.push(
+            `<div class="daily-phase-alert danger"><strong>${label}: Đã chạm Max Drawdown ngày ${money(activeDailyMaxDrawdown)}.</strong><span>Dừng giao dịch, nghỉ ngơi và chờ P tiếp theo để tính lại vốn áp dụng Level.</span><span>P tiếp theo bắt đầu sau <b data-countdown-to="${nextStart.getTime()}"></b></span></div>`,
+          );
         if (riskFailed)
           alerts.push(
             `<div class="daily-phase-alert danger"><strong>${label}: Đã chạm Max Drawdown ${money(phase.max_drawdown)}.</strong><span>Hãy nghỉ ngơi, xem lại chiến lược và lên plan cho phase tiếp theo.</span><span>Phase tiếp theo bắt đầu sau <b data-countdown-to="${nextStart.getTime()}"></b></span></div>`,
@@ -593,22 +696,37 @@ function renderDailyTradingPlan() {
         `<article><span>${label}</span><strong>${value}</strong><small>${note}</small></article>`,
     )
     .join("")}</div>
-    <div class="daily-cap-progress"><div><span>Level cố định trong phiên</span><strong>L${level.level || selected.index + 1} · ${money(level.cap)}</strong></div><div><span>Level có thể áp dụng từ 08:00 phiên sau</span><strong>${next ? `${money(next.level.cap)} · còn ${money(Math.max(Number(next.level.cap) - currentCapital, 0))}` : "Đang ở Level cao nhất"}</strong></div></div>
+    <div class="daily-cap-progress"><div><span>Level gốc từ 08:00</span><strong>L${level.level || selected.index + 1} · ${money(level.cap)}</strong></div><div><span>Level hiện đang áp dụng</span><strong>${currentLevelLabel}</strong></div><div><span>Level có thể áp dụng từ 08:00 phiên sau</span><strong>${next ? `${money(next.level.cap)} · còn ${money(Math.max(Number(next.level.cap) - currentCapital, 0))}` : "Đang ở Level cao nhất"}</strong></div></div>
     <div class="daily-session-heading"><div><p class="eyebrow">Luồng tuần tự</p><h3>${sequenceLabel}</h3></div><span class="muted">${hasRepeatedPhase ? "P chưa pass được lặp lại; khi pass sẽ chuyển sang P tiếp theo" : "Các P đã pass và chuyển tuần tự"} · ${currentTime}</span></div>
     ${phaseAlerts.length ? `<div class="daily-flow-alerts">${phaseAlerts.join("")}</div>` : ""}
     <div class="daily-session-grid">${phaseStates
-      .map(({ phase, phaseIndex, slotIndex, window, performance, passTarget, status }) => {
+      .map(
+        ({
+          phase,
+          phaseIndex,
+          slotIndex,
+          window,
+          performance,
+          passTarget,
+          status,
+          sessionRiskFailedAt,
+          activeLevel,
+          activeLevelIndex,
+        }) => {
         const active = status === "active",
           repeated = slotIndex > 0 && sequence[slotIndex - 1] === phaseIndex,
           displayEnd =
-            performance.passAt || performance.riskFailedAt || window?.end,
+            (repeated && performance.passAt) ||
+            sessionRiskFailedAt ||
+            performance.riskFailedAt ||
+            window?.end,
           instruments = Object.entries(phase.instruments || {})
             .map(
               ([symbol, item]) =>
                 `<span>${symbol === "SP500" ? "S&P500" : symbol}: ${item.size ?? "—"}</span>`,
             )
             .join("");
-        return `<article class="daily-session-card phase-${status}${active ? " active-session" : ""}"><div class="daily-session-title"><strong>Lượt ${slotIndex + 1} · P${phaseIndex + 1}${repeated ? " (Lặp lại)" : ""}</strong><span>${statusLabels[status]}</span></div><h3>${window ? `${phaseClock(window.start)} – ${phaseClock(displayEnd, true)}` : "Chưa có khung giờ"}</h3><dl><div><dt>Mốc pass</dt><dd>${money(passTarget)}</dd></div><div><dt>P&L phase</dt><dd class="${performance.pnl > 0 ? "positive" : performance.pnl < 0 ? "negative" : ""}">${signedMoney(performance.pnl)}</dd></div><div><dt>Đỉnh P&L</dt><dd>${signedMoney(performance.peak)}</dd></div><div><dt>Đáy P&L</dt><dd>${signedMoney(performance.trough)}</dd></div><div><dt>Số lệnh vào</dt><dd>${performance.entries} / ${phase.max_position ?? "—"}</dd></div><div><dt>Số lệnh đóng</dt><dd>${performance.trades}</dd></div><div><dt>Max Drawdown</dt><dd>${money(phase.max_drawdown)}</dd></div></dl><div class="daily-session-sizes">${instruments || "Chưa cấu hình sản phẩm"}</div><p>${escapeHtml(phase.strategy || "Chưa có ghi chú chiến lược.")}</p></article>`;
+        return `<article class="daily-session-card phase-${status}${active ? " active-session" : ""}"><div class="daily-session-title"><strong>Lượt ${slotIndex + 1} · P${phaseIndex + 1}${repeated ? " (Lặp lại)" : ""}</strong><span>${statusLabels[status]}</span></div><h3>${window ? `${phaseClock(window.start)} – ${phaseClock(displayEnd, true)}` : "Chưa có khung giờ"}</h3><dl><div><dt>Level áp dụng</dt><dd>L${activeLevel.level || activeLevelIndex + 1}</dd></div><div><dt>Mốc pass</dt><dd>${money(passTarget)}</dd></div><div><dt>P&L phase</dt><dd class="${performance.pnl > 0 ? "positive" : performance.pnl < 0 ? "negative" : ""}">${signedMoney(performance.pnl)}</dd></div><div><dt>Đỉnh P&L</dt><dd>${signedMoney(performance.peak)}</dd></div><div><dt>Đáy P&L</dt><dd>${signedMoney(performance.trough)}</dd></div><div><dt>Số lệnh vào</dt><dd>${performance.entries} / ${phase.max_position ?? "—"}</dd></div><div><dt>Số lệnh đóng</dt><dd>${performance.trades}</dd></div><div><dt>Max Drawdown P</dt><dd>${money(phase.max_drawdown)}</dd></div></dl><div class="daily-session-sizes">${instruments || "Chưa cấu hình sản phẩm"}</div><p>${escapeHtml(phase.strategy || "Chưa có ghi chú chiến lược.")}</p></article>`;
       })
       .join("")}</div>`;
   updateDailyPlanCountdowns(now);
