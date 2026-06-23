@@ -1,5 +1,7 @@
 import tempfile
 import unittest
+import csv
+import io
 from pathlib import Path
 
 from trading_journal_store import TradingJournalStore, enrich_trades, max_drawdown
@@ -113,6 +115,39 @@ class TradingJournalStoreTests(unittest.TestCase):
             self.assertIsNone(trade["pnl"])
             self.assertIsNone(trade["cap_after"])
             self.assertIsNone(trade["holding_minutes"])
+
+    def test_export_trades_csv_includes_trade_and_derived_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            store.update_settings({"initial_cap": 1000, "contract_sizes": {"XAU": 100, "NAS100": 10, "SP500": 10}})
+            created = store.create_trade(trade_payload())
+
+            rows = list(csv.DictReader(io.StringIO(store.export_trades_csv())))
+
+            self.assertEqual(1, len(rows))
+            self.assertEqual(created["id"], rows[0]["id"])
+            self.assertEqual("XAU", rows[0]["symbol"])
+            self.assertEqual(9, float(rows[0]["pnl"]))
+            self.assertEqual(1009, float(rows[0]["cap_after"]))
+
+    def test_import_trades_csv_creates_and_updates_by_id(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            first = store.create_trade(trade_payload())
+            csv_content = (
+                "id,opened_at,symbol,direction,size,open_price,closed_at,close_price,fee,note,pnl,cap_after,holding_minutes\n"
+                f"{first['id']},2026-06-20T08:00,XAU,buy,0.01,2300,2026-06-20T10:00,2320,1,Updated ignored-derived,0,0,0\n"
+                ",2026-06-21T08:00,NAS100,sell,0.1,20000,2026-06-21T09:00,19990,0,New short,,,\n"
+            )
+
+            result = store.import_trades_csv(csv_content)
+            trades = store.list_trades()["trades"]
+
+            self.assertEqual({"imported": 1, "updated": 1}, result)
+            self.assertEqual(2, len(trades))
+            updated = next(item for item in trades if item["id"] == first["id"])
+            self.assertEqual(19, updated["pnl"])
+            self.assertEqual("Updated ignored-derived", updated["note"])
 
     def test_max_drawdown_uses_peak_to_following_trough(self):
         raw = []

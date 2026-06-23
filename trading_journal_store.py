@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import os
+import csv
+import io
 import threading
 import uuid
 from copy import deepcopy
@@ -15,6 +17,32 @@ DEFAULT_SIZES = {"XAU": 0.01, "NAS100": 0.1, "SP500": 0.1}
 DEFAULT_CONTRACT_SIZES = {"XAU": 100.0, "NAS100": 10.0, "SP500": 10.0}
 VALID_DIRECTIONS = {"buy", "sell"}
 VALID_CASH_FLOW_DIRECTIONS = {"deposit", "withdraw"}
+TRADE_CSV_COLUMNS = (
+    "id",
+    "opened_at",
+    "symbol",
+    "direction",
+    "size",
+    "open_price",
+    "closed_at",
+    "close_price",
+    "fee",
+    "note",
+    "pnl",
+    "cap_after",
+    "holding_minutes",
+)
+TRADE_IMPORT_COLUMNS = {
+    "opened_at",
+    "symbol",
+    "direction",
+    "size",
+    "open_price",
+    "closed_at",
+    "close_price",
+    "fee",
+    "note",
+}
 
 
 def _now() -> str:
@@ -383,6 +411,58 @@ class TradingJournalStore:
                 "cash_flow_net": round(cash_flow_net, 10),
                 "current_cap": round(data["settings"]["initial_cap"] + cash_flow_net + pnl, 10),
             }
+
+    def export_trades_csv(self) -> str:
+        output = io.StringIO()
+        writer = csv.DictWriter(output, fieldnames=TRADE_CSV_COLUMNS, extrasaction="ignore")
+        writer.writeheader()
+        for trade in self.list_trades()["trades"]:
+            writer.writerow({column: trade.get(column, "") for column in TRADE_CSV_COLUMNS})
+        return output.getvalue()
+
+    def import_trades_csv(self, content: str) -> dict[str, int]:
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("File CSV không có dữ liệu")
+        reader = csv.DictReader(io.StringIO(content.lstrip("\ufeff")))
+        if not reader.fieldnames:
+            raise ValueError("CSV thiếu dòng tiêu đề")
+        normalized_fields = {field.strip() for field in reader.fieldnames if field}
+        missing = sorted(TRADE_IMPORT_COLUMNS - normalized_fields)
+        if missing:
+            raise ValueError(f"CSV thiếu cột: {', '.join(missing)}")
+
+        with self._lock:
+            data = self._read()
+            by_id = {trade.get("id"): trade for trade in data["trades"]}
+            prepared: list[tuple[str | None, dict[str, Any]]] = []
+            for row_number, row in enumerate(reader, start=2):
+                if not any(str(value or "").strip() for value in row.values()):
+                    continue
+                payload = {column: row.get(column, "") for column in TRADE_IMPORT_COLUMNS}
+                try:
+                    existing_id = _text(row.get("id"), 80)
+                    existing = by_id.get(existing_id) if existing_id else None
+                    prepared.append((existing_id if existing else None, normalize_trade(payload, data["settings"], existing)))
+                except ValueError as error:
+                    raise ValueError(f"Dòng {row_number}: {error}") from error
+
+            if not prepared:
+                raise ValueError("CSV không có dòng lệnh hợp lệ")
+
+            updated = 0
+            imported = 0
+            for existing_id, trade in prepared:
+                if existing_id:
+                    for index, existing in enumerate(data["trades"]):
+                        if existing.get("id") == existing_id:
+                            data["trades"][index] = trade
+                            updated += 1
+                            break
+                else:
+                    data["trades"].append(trade)
+                    imported += 1
+            self._write(data)
+            return {"imported": imported, "updated": updated}
 
     def list_cash_flows(self) -> list[dict[str, Any]]:
         with self._lock:

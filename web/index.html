@@ -217,7 +217,18 @@
                 </select></label
               >
             </div>
-            <button id="newTradeBtn" class="button primary">+ Thêm lệnh</button>
+            <div class="history-actions">
+              <input id="tradeCsvInput" type="file" accept=".csv,text/csv" hidden />
+              <button id="importTradeCsvBtn" class="button secondary" type="button">
+                Import CSV
+              </button>
+              <button id="exportTradeCsvBtn" class="button secondary" type="button">
+                Output CSV
+              </button>
+              <button id="newTradeBtn" class="button primary" type="button">
+                + Thêm lệnh
+              </button>
+            </div>
           </div>
           <div class="wide-table trade-table-wrap">
             <table class="trade-table">

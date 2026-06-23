@@ -90,6 +90,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
+    def _download(self, filename: str, content: str, content_type: str) -> None:
+        payload = content.encode("utf-8-sig")
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", f"{content_type}; charset=utf-8")
+        self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+        self.send_header("Content-Length", str(len(payload)))
+        self._security_headers()
+        self.end_headers()
+        self.wfile.write(payload)
+
     def _error(self, message: str, status: int = HTTPStatus.BAD_REQUEST) -> None:
         self._json({"error": message}, status)
 
@@ -185,6 +195,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json({"daily_plans": APP.journal.list_daily_plans()})
             elif path == "/api/trading/trades":
                 self._json(APP.journal.list_trades())
+            elif path == "/api/trading/trades.csv":
+                self._download("trading-history.csv", APP.journal.export_trades_csv(), "text/csv")
             elif path == "/api/trading/cash-flows":
                 self._json({"cash_flows": APP.journal.list_cash_flows()})
             elif path == "/api/market/news":
@@ -331,6 +343,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(APP.plans.create(payload), HTTPStatus.CREATED)
             elif path == "/api/trading/trades":
                 self._json(APP.journal.create_trade(payload), HTTPStatus.CREATED)
+            elif path == "/api/trading/trades/import-csv":
+                self._json(APP.journal.import_trades_csv(str(payload.get("csv", ""))))
             elif path == "/api/trading/cash-flows":
                 self._json(APP.journal.create_cash_flow(payload), HTTPStatus.CREATED)
             elif path.startswith("/api/plans/") and path.endswith("/duplicate"):

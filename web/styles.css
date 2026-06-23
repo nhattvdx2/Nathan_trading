@@ -804,6 +804,13 @@ label textarea {
 .history-filters label {
   min-width: 145px;
 }
+.history-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
 .journal-metrics {
   margin: 18px 0 14px;
 }

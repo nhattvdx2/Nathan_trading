@@ -1481,7 +1481,52 @@ function collectTrade() {
     note: $("#tradeNote").value,
   };
 }
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob),
+    link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+async function exportTradeCsv() {
+  try {
+    const response = await fetch("/api/trading/trades.csv");
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    await downloadBlob(await response.blob(), "trading-history.csv");
+    showToast("Đã output CSV lịch sử vào lệnh");
+  } catch (error) {
+    showToast(`Không thể output CSV: ${error.message}`, true);
+  }
+}
+async function importTradeCsv(file) {
+  if (!file) return;
+  try {
+    const csv = await file.text();
+    const result = await api("/api/trading/trades/import-csv", {
+      method: "POST",
+      body: JSON.stringify({ csv }),
+    });
+    await loadTrades();
+    showToast(
+      `Đã import ${result.imported} lệnh, cập nhật ${result.updated} lệnh`,
+    );
+  } catch (error) {
+    showToast(error.message, true);
+  } finally {
+    $("#tradeCsvInput").value = "";
+  }
+}
 $("#newTradeBtn").addEventListener("click", () => openTrade());
+$("#exportTradeCsvBtn").addEventListener("click", exportTradeCsv);
+$("#importTradeCsvBtn").addEventListener("click", () =>
+  $("#tradeCsvInput").click(),
+);
+$("#tradeCsvInput").addEventListener("change", (event) =>
+  importTradeCsv(event.target.files?.[0]),
+);
 $("#closeTradeDialogBtn").addEventListener("click", () =>
   $("#tradeDialog").close(),
 );
