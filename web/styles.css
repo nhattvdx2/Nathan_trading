@@ -1133,15 +1133,15 @@ label textarea {
 }
 .daily-trading-metrics {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
 }
 .daily-trading-metrics article {
   display: grid;
   gap: 5px;
-  min-height: 120px;
+  min-height: 112px;
   align-content: center;
-  padding: 18px;
+  padding: 14px 12px;
   border: 1px solid var(--border);
   border-radius: 13px;
   background: #11171d;
@@ -1151,7 +1151,7 @@ label textarea {
   color: var(--muted);
 }
 .daily-trading-metrics strong {
-  font-size: 22px;
+  font-size: 19px;
 }
 .daily-cap-progress {
   display: grid;
