@@ -64,19 +64,30 @@ Sau đó truy cập `http://127.0.0.1:8080`. Dashboard có ba tab:
 - **Trading:** gồm Overview theo Level/P1/P2/P3, Lịch sử vào lệnh và Report cho
   XAU, NAS100, S&P500; tự tính P&L, cap, thời gian giữ lệnh, tỷ lệ thắng/thua
   và Max Drawdown.
-- **Tin thị trường:** tổng hợp Alpha Vantage News & Sentiment cùng RSS chính
-  thức từ Federal Reserve, SEC, BLS và ECB. RSS hoạt động không cần API key;
+- **Tin thị trường:** tổng hợp Alpha Vantage News & Sentiment, RSS chính thức
+  từ Federal Reserve, SEC, BLS và ECB, lịch kinh tế, thư viện tin đã lưu và tab
+  tóm tắt video YouTube. RSS và lịch kinh tế có thể chạy không cần API key;
   cấu hình Alpha Vantage bằng biến môi trường:
 
 ```bash
 ALPHA_VANTAGE_API_KEY='your-api-key' python3 dashboard.py
 ```
 
-Để bật nút **Vietnam**, cấu hình DeepSeek API:
+Để bật bản dịch tiếng Việt và tóm tắt video YouTube, cấu hình DeepSeek API:
 
 ```bash
 ALPHA_VANTAGE_API_KEY='your-alpha-vantage-key' \
 DEEPSEEK_API_KEY='your-deepseek-key' \
+python3 dashboard.py
+```
+
+Nếu muốn lấy thêm title, kênh và thời lượng video từ YouTube Data API, thêm
+`YOUTUBE_API_KEY`. Biến này không bắt buộc để thử đọc transcript công khai:
+
+```bash
+ALPHA_VANTAGE_API_KEY='your-alpha-vantage-key' \
+DEEPSEEK_API_KEY='your-deepseek-key' \
+YOUTUBE_API_KEY='your-youtube-data-api-key' \
 python3 dashboard.py
 ```
 
@@ -95,6 +106,35 @@ cache dịch mới để không trộn kết quả giữa các model. Chi phí v
 gói DeepSeek đang sử dụng. Tác vụ dịch tắt thinking để giảm độ trễ và token;
 timeout mặc định là 120 giây, có thể đổi bằng `DEEPSEEK_TIMEOUT_SECONDS` trong
 khoảng 10–300 giây.
+
+Tab **Tóm tắt tin tức** nhận link YouTube dạng `youtube.com/watch`, `youtu.be`,
+`youtube.com/live`, `youtube.com/shorts` hoặc video id 11 ký tự. Backend cố gắng
+đọc transcript công khai qua endpoint timed text của YouTube, sau đó dùng
+`DEEPSEEK_API_KEY` để tạo tóm tắt tiếng Việt, điểm chính, tác động thị trường,
+tài sản liên quan, sentiment và rủi ro cần lưu ý. Nếu video không có transcript
+công khai, hệ thống trả lỗi rõ trong giao diện. Nếu có `YOUTUBE_API_KEY`, backend
+gọi thêm YouTube Data API để lấy metadata; nếu không có key, tóm tắt vẫn chạy
+khi transcript đọc được. Kết quả được cache trong bảng
+`youtube_news_summaries` theo video, hash transcript và model để tránh gọi lại
+API khi nội dung không đổi. Có thể đổi model bằng `DEEPSEEK_SUMMARY_MODEL`; nếu
+không đặt, hệ thống dùng `DEEPSEEK_TRANSLATION_MODEL` hoặc mặc định
+`deepseek-v4-pro`. Timeout tóm tắt mặc định là 120 giây, có thể đổi bằng
+`YOUTUBE_SUMMARY_TIMEOUT_SECONDS` trong khoảng 10–300 giây.
+
+Các biến môi trường liên quan đến dashboard:
+
+| Biến | Bắt buộc | Mục đích |
+| --- | --- | --- |
+| `ALPHA_VANTAGE_API_KEY` | Không | Bật nguồn Alpha Vantage News & Sentiment. |
+| `DEEPSEEK_API_KEY` | Có cho dịch/tóm tắt | Dịch tin sang tiếng Việt và tóm tắt video YouTube. |
+| `YOUTUBE_API_KEY` | Không | Lấy metadata video YouTube qua YouTube Data API. |
+| `DEEPSEEK_TRANSLATION_MODEL` | Không | Model dùng cho bản dịch tin, mặc định `deepseek-v4-pro`. |
+| `DEEPSEEK_SUMMARY_MODEL` | Không | Model dùng cho tóm tắt YouTube; mặc định theo model dịch. |
+| `DEEPSEEK_TIMEOUT_SECONDS` | Không | Timeout dịch tin, mặc định 120 giây. |
+| `YOUTUBE_SUMMARY_TIMEOUT_SECONDS` | Không | Timeout lấy transcript/tóm tắt, mặc định 120 giây. |
+| `MARKET_NEWS_DB` | Không | Đường dẫn SQLite, mặc định `state/market_news.sqlite3`. |
+| `MARKET_NEWS_RETENTION_DAYS` | Không | Số ngày giữ tin chưa lưu, mặc định 90. |
+| `MARKET_NEWS_USER_AGENT` | Không | User-Agent khi gọi nguồn tin/lịch bên ngoài. |
 
 Tab **Lịch kinh tế** đọc dữ liệu cache từ cùng SQLite và chỉ gọi endpoint JSON
 của Tạp Chí Phố Wall khi người dùng bấm **Cập nhật lịch**. Request dùng `tz=7`
@@ -129,7 +169,7 @@ Các thư mục được phép phân tích mặc định là `/`, `/var`, `/home
 mục project. Có thể thu hẹp phạm vi bằng biến môi trường, ví dụ:
 
 ```bash
-DASHBOARD_SCAN_ROOTS="/var,/opt/apps/get_data_trading" python3 dashboard.py
+DASHBOARD_SCAN_ROOTS="/var,/opt/apps/auto_trade" python3 dashboard.py
 ```
 
 Dashboard chỉ đọc trạng thái systemd và Docker. Nó không cung cấp chức năng
@@ -140,13 +180,31 @@ kill process, restart service hoặc Docker prune.
 Trên VPS, cài dashboard bằng user dịch vụ hiện có:
 
 ```bash
-cd /opt/apps/get_data_trading
+cd /opt/apps/auto_trade
 sudo chmod +x deploy/install-dashboard-systemd.sh
 sudo SERVICE_USER=tradingbot \
   DASHBOARD_USERNAME=admin \
   DASHBOARD_PASSWORD='mat-khau-dai-va-ngau-nhien' \
   ALPHA_VANTAGE_API_KEY='your-api-key' \
+  DEEPSEEK_API_KEY='your-deepseek-key' \
   ./deploy/install-dashboard-systemd.sh
+```
+
+Script cài đặt tạo file `/etc/get-data-dashboard.env` và lưu các biến dashboard
+cơ bản như `ALPHA_VANTAGE_API_KEY`, `DEEPSEEK_API_KEY`,
+`DEEPSEEK_TRANSLATION_MODEL`, `DEEPSEEK_TIMEOUT_SECONDS`,
+`MARKET_NEWS_USER_AGENT` và `MARKET_NEWS_RETENTION_DAYS`. Nếu muốn bật metadata
+YouTube hoặc dùng model riêng cho tóm tắt video, thêm các dòng sau vào file này
+rồi restart service:
+
+```bash
+sudo tee -a /etc/get-data-dashboard.env >/dev/null <<'EOF'
+YOUTUBE_API_KEY="your-youtube-data-api-key"
+DEEPSEEK_SUMMARY_MODEL="deepseek-v4-pro"
+YOUTUBE_SUMMARY_TIMEOUT_SECONDS="120"
+EOF
+
+sudo systemctl restart get-data-dashboard.service
 ```
 
 Kiểm tra dịch vụ:
@@ -197,7 +255,7 @@ Quy tắc cập nhật:
 
 ## Cài đặt trên VPS Ubuntu/Debian
 
-Hướng dẫn dưới đây cài hệ thống tại `/opt/apps/get_data_trading` và chạy bằng
+Hướng dẫn dưới đây cài hệ thống tại `/opt/apps/auto_trade` và chạy bằng
 user riêng `tradingbot`. Không nên chạy tác vụ cập nhật dữ liệu bằng `root`.
 
 ### 1. Cài công cụ cần thiết
@@ -225,10 +283,10 @@ Repository công khai có thể được clone qua HTTPS:
 
 ```bash
 sudo -u tradingbot -H git clone \
-  https://github.com/nhattvdx2/get_data_trading.git \
-  /opt/apps/get_data_trading
+  https://github.com/nhattvdx2/auto_trade.git \
+  /opt/apps/auto_trade
 
-cd /opt/apps/get_data_trading
+cd /opt/apps/auto_trade
 ```
 
 Không đặt project trong đường dẫn có dấu cách vì systemd service không hỗ trợ
@@ -261,8 +319,8 @@ Settings > Deploy keys > Add deploy key
 chuyển remote sang SSH và kiểm tra kết nối:
 
 ```bash
-sudo -u tradingbot -H git -C /opt/apps/get_data_trading remote set-url \
-  origin git@github.com:nhattvdx2/get_data_trading.git
+sudo -u tradingbot -H git -C /opt/apps/auto_trade remote set-url \
+  origin git@github.com:nhattvdx2/auto_trade.git
 
 sudo -u tradingbot -H ssh -T git@github.com
 ```
@@ -273,9 +331,9 @@ GitHub không hỗ trợ shell là bình thường nếu xác thực thành côn
 Cấu hình danh tính dùng khi tạo commit tự động:
 
 ```bash
-sudo -u tradingbot -H git -C /opt/apps/get_data_trading config \
+sudo -u tradingbot -H git -C /opt/apps/auto_trade config \
   user.name "Trading Data Bot"
-sudo -u tradingbot -H git -C /opt/apps/get_data_trading config \
+sudo -u tradingbot -H git -C /opt/apps/auto_trade config \
   user.email "trading-bot@localhost"
 ```
 
@@ -283,7 +341,7 @@ sudo -u tradingbot -H git -C /opt/apps/get_data_trading config \
 
 ```bash
 sudo -u tradingbot -H bash -lc \
-  'cd /opt/apps/get_data_trading && python3 market_history_export.py --timeframe 1H'
+  'cd /opt/apps/auto_trade && python3 market_history_export.py --timeframe 1H'
 ```
 
 Nếu chạy thành công, file `data/OANDA_XAUUSD_1H.csv` sẽ được cập nhật.
@@ -291,7 +349,7 @@ Nếu chạy thành công, file `data/OANDA_XAUUSD_1H.csv` sẽ được cập n
 ### 6. Cài systemd timer
 
 ```bash
-cd /opt/apps/get_data_trading
+cd /opt/apps/auto_trade
 sudo chmod +x scripts/update_and_push.sh deploy/install-systemd.sh
 sudo SERVICE_USER=tradingbot ./deploy/install-systemd.sh
 ```
@@ -371,7 +429,7 @@ sudo -u tradingbot -H ssh -T git@github.com
 ### Service không thể ghi vào repository
 
 ```bash
-sudo chown -R tradingbot:tradingbot /opt/apps/get_data_trading
+sudo chown -R tradingbot:tradingbot /opt/apps/auto_trade
 ```
 
 Sau đó chạy lại service và xem log:

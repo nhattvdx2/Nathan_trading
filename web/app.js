@@ -25,6 +25,7 @@ const state = {
   savedNews: [],
   marketNews: [],
   marketSources: {},
+  youtubeSummary: null,
   economicEvents: [],
   economicCalendarStatus: {},
   calendarPeriod: "today",
@@ -1995,6 +1996,83 @@ function openNewsDetail(id) {
   });
   $("#newsDetailDialog").showModal();
 }
+function renderYoutubeSummary() {
+  const result = state.youtubeSummary;
+  $("#youtubeSummaryResult").classList.toggle("hidden", !result);
+  $("#youtubeSummaryEmpty").classList.toggle("hidden", !!result);
+  if (!result) return;
+  const metadata = result.metadata || {};
+  const summary = result.summary || {};
+  const assets = Array.isArray(summary.assets) ? summary.assets : [];
+  const points = Array.isArray(summary.key_points) ? summary.key_points : [];
+  const risks = Array.isArray(summary.risk_notes) ? summary.risk_notes : [];
+  $("#youtubeSummaryResult").innerHTML = `
+    <div class="youtube-summary-header">
+      <div>
+        <span class="source-logo">YT</span>
+        <p class="eyebrow">${escapeHtml(metadata.channel_title || "YouTube")}</p>
+        <h3>${escapeHtml(metadata.title || "Video YouTube")}</h3>
+        <small>${escapeHtml(result.cached ? "Đọc từ SQLite cache" : "Vừa tóm tắt")} · ${escapeHtml(result.caption?.language || "transcript")}</small>
+      </div>
+      <a class="button secondary small" href="${escapeHtml(result.url || "#")}" target="_blank" rel="noopener noreferrer">Mở video ↗</a>
+    </div>
+    <div class="youtube-summary-grid">
+      <section class="youtube-summary-main">
+        <span class="summary-label">Tóm tắt</span>
+        <p>${escapeHtml(summary.summary || "Chưa có nội dung tóm tắt.")}</p>
+      </section>
+      <section>
+        <span class="summary-label">Tác động thị trường</span>
+        <p>${escapeHtml(summary.market_impact || "Chưa nhận diện tác động rõ ràng.")}</p>
+      </section>
+    </div>
+    <div class="youtube-summary-lists">
+      <section>
+        <span class="summary-label">Điểm chính</span>
+        <ul>${points.length ? points.map((item) => `<li>${escapeHtml(item)}</li>`).join("") : "<li>Chưa có điểm chính.</li>"}</ul>
+      </section>
+      <section>
+        <span class="summary-label">Rủi ro cần lưu ý</span>
+        <ul>${risks.length ? risks.map((item) => `<li>${escapeHtml(item)}</li>`).join("") : "<li>Không có cảnh báo riêng trong transcript.</li>"}</ul>
+      </section>
+    </div>
+    <div class="news-tags youtube-summary-tags">
+      <span class="sentiment-pill ${escapeHtml(summary.sentiment || "neutral")}">${sentimentLabel(summary.sentiment || "neutral")}</span>
+      ${assets.map((asset) => `<span class="news-tag">${escapeHtml(asset)}</span>`).join("")}
+    </div>
+    <details class="youtube-transcript-box">
+      <summary>Transcript excerpt</summary>
+      <p>${escapeHtml(result.transcript_excerpt || "")}</p>
+    </details>`;
+}
+async function summarizeYoutubeNews(event) {
+  event.preventDefault();
+  const button = $("#youtubeSummaryBtn");
+  const status = $("#youtubeSummaryStatus");
+  const url = $("#youtubeSummaryUrl").value.trim();
+  if (!url) return;
+  button.disabled = true;
+  button.textContent = "Đang lấy nội dung";
+  status.textContent = "Đang đọc transcript YouTube…";
+  try {
+    const data = await api("/api/market/news/youtube/summary", {
+      method: "POST",
+      body: JSON.stringify({ url }),
+    });
+    state.youtubeSummary = data;
+    status.textContent = data.cached
+      ? "Đã dùng bản tóm tắt trong SQLite"
+      : "Đã tóm tắt và lưu vào SQLite";
+    renderYoutubeSummary();
+    showToast("Đã tóm tắt video YouTube");
+  } catch (error) {
+    status.textContent = "Không tạo được tóm tắt";
+    showToast(error.message, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Lấy nội dung";
+  }
+}
 function renderEconomicEvents() {
   const now = new Date();
   const dateKey = (date) =>
@@ -2375,6 +2453,7 @@ function setMarketView(view) {
     panel.classList.toggle("active", panel.id === `${view}MarketView`),
   );
   if (view === "saved") renderSavedNews();
+  if (view === "summary") renderYoutubeSummary();
 }
 $$(".market-mode").forEach((button) =>
   button.addEventListener("click", () =>
@@ -2421,6 +2500,7 @@ $$("#newsSortFilters button").forEach((button) =>
   }),
 );
 $("#newsSearch").addEventListener("input", renderMarketNews);
+$("#youtubeSummaryForm").addEventListener("submit", summarizeYoutubeNews);
 $("#impactFilter").addEventListener("input", (event) => {
   $("#impactFilterValue").textContent = `${event.target.value}+`;
   renderMarketNews();

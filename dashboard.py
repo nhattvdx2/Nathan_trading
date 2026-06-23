@@ -23,6 +23,7 @@ from news_translation import NewsTranslationService
 from trading_plan_store import TradingPlanStore
 from trading_journal_store import TradingJournalStore
 from vps_monitor import allowed_scan_roots, quick_check, scan_directory
+from youtube_summary import YouTubeSummaryService
 
 
 PROJECT_DIR = Path(__file__).resolve().parent
@@ -32,6 +33,7 @@ SCAN_LOCK = threading.Lock()
 NEWS_REFRESH_LOCK = threading.Lock()
 NEWS_TRANSLATION_LOCK = threading.Lock()
 ECONOMIC_CALENDAR_LOCK = threading.Lock()
+YOUTUBE_SUMMARY_LOCK = threading.Lock()
 
 
 class DashboardApp:
@@ -46,6 +48,7 @@ class DashboardApp:
         self.csrf_token = secrets.token_urlsafe(24)
         self.market_news = MarketNewsService()
         self.news_translation = NewsTranslationService()
+        self.youtube_summary = YouTubeSummaryService()
         news_path = Path(os.environ.get("MARKET_NEWS_DB", PROJECT_DIR / "state" / "market_news.sqlite3"))
         self.market_news_store = MarketNewsStore(
             news_path,
@@ -314,6 +317,50 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         "model": APP.news_translation.model,
                     }
                 )
+            elif path == "/api/market/news/youtube/transcript":
+                url = str(payload.get("url") or "")
+                if not url:
+                    raise ValueError("Vui lòng nhập link YouTube")
+                transcript = APP.youtube_summary.get_transcript(url)
+                self._json(
+                    {
+                        **transcript,
+                        "transcript_excerpt": transcript["transcript"][:5000],
+                        "transcript": transcript["transcript"],
+                    }
+                )
+            elif path == "/api/market/news/youtube/summary":
+                url = str(payload.get("url") or "")
+                if not url:
+                    raise ValueError("Vui lòng nhập link YouTube")
+                if not YOUTUBE_SUMMARY_LOCK.acquire(blocking=False):
+                    self._error("Một lượt tóm tắt YouTube đang chạy", HTTPStatus.CONFLICT)
+                    return
+                try:
+                    transcript = APP.youtube_summary.get_transcript(url)
+                    cached = APP.market_news_store.get_youtube_summary(
+                        transcript["video_id"],
+                        transcript["transcript_hash"],
+                        APP.youtube_summary.cache_key,
+                    )
+                    if cached:
+                        cached["cached"] = True
+                        cached["configured"] = APP.youtube_summary.configured
+                        cached["provider"] = "deepseek"
+                        cached["model"] = APP.youtube_summary.model
+                        self._json(cached)
+                        return
+                    summary = APP.youtube_summary.summarize_transcript(transcript)
+                    stored = APP.market_news_store.save_youtube_summary(
+                        transcript, summary, APP.youtube_summary.cache_key
+                    )
+                    stored["cached"] = False
+                    stored["configured"] = APP.youtube_summary.configured
+                    stored["provider"] = "deepseek"
+                    stored["model"] = APP.youtube_summary.model
+                    self._json(stored)
+                finally:
+                    YOUTUBE_SUMMARY_LOCK.release()
             elif path == "/api/market/news/refresh":
                 if not NEWS_REFRESH_LOCK.acquire(blocking=False):
                     self._error("Một lượt lấy tin đang chạy", HTTPStatus.CONFLICT)

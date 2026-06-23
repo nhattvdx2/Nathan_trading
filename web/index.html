@@ -493,6 +493,9 @@
           <button class="market-mode" data-market-view="calendar" type="button">
             <span>▦</span> Lịch kinh tế <b>5</b>
           </button>
+          <button class="market-mode" data-market-view="summary" type="button">
+            <span>▶</span> Tóm tắt tin tức
+          </button>
           <button class="market-mode" data-market-view="saved" type="button">
             <span>♡</span> Đã lưu <b id="savedCountBadge">0</b>
           </button>
@@ -687,6 +690,37 @@
             <div id="economicCalendarEmpty" class="market-empty hidden">
               <span>▦</span><h3>Chưa có sự kiện</h3>
               <p>Bấm “Cập nhật lịch” hoặc thay đổi bộ lọc.</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="summaryMarketView" class="market-view">
+          <div class="youtube-summary-shell">
+            <form id="youtubeSummaryForm" class="youtube-summary-form">
+              <div>
+                <p class="eyebrow">YouTube Brief</p>
+                <h3>Tóm tắt tin tức từ video</h3>
+              </div>
+              <label class="youtube-url-field">
+                <span>Link YouTube</span>
+                <input
+                  id="youtubeSummaryUrl"
+                  type="url"
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  autocomplete="off"
+                  required
+                />
+              </label>
+              <button id="youtubeSummaryBtn" class="button primary" type="submit">
+                Lấy nội dung
+              </button>
+              <small id="youtubeSummaryStatus">Sẵn sàng đọc transcript công khai</small>
+            </form>
+            <div id="youtubeSummaryResult" class="youtube-summary-result hidden"></div>
+            <div id="youtubeSummaryEmpty" class="market-empty">
+              <span>▶</span>
+              <h3>Chưa có bản tóm tắt</h3>
+              <p>Dán link YouTube để lấy transcript và tóm tắt bằng DeepSeek.</p>
             </div>
           </div>
         </section>
