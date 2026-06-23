@@ -190,6 +190,15 @@ class TradingJournalStoreTests(unittest.TestCase):
             self.assertIsNone(levels[0]["p1"]["max_drawdown"])
             self.assertIsNone(levels[0]["p1"]["max_position"])
 
+    def test_level_ids_from_client_are_preserved_and_deduplicated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            levels = store.update_levels(
+                [{"id": "level-a", "cap": 1000}, {"id": "level-a", "cap": 2000}]
+            )
+            self.assertEqual("level-a", levels[0]["id"])
+            self.assertNotEqual("level-a", levels[1]["id"])
+
     def test_level_phase_keeps_target_and_max_drawdown(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TradingJournalStore(Path(directory) / "journal.json")

@@ -259,6 +259,11 @@ function readNumber(id) {
   const value = $(id).value;
   return value === "" ? null : Number(value);
 }
+function newId() {
+  return globalThis.crypto?.randomUUID
+    ? globalThis.crypto.randomUUID()
+    : `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
 function money(value) {
   return value == null
     ? "—"
@@ -438,7 +443,7 @@ function capitalAt(moment) {
 
 function levelForCapital(orderedLevels, capital) {
   const eligible = orderedLevels.filter(
-    ({ level }) => Number(level.cap || 0) <= capital,
+    (item) => Number(item.level.cap || 0) <= capital,
   );
   return eligible[eligible.length - 1] || orderedLevels[0];
 }
@@ -839,7 +844,7 @@ async function moveLevel(index, offset) {
 async function cloneLevel(index) {
   const previous = [...state.levels],
     cloned = JSON.parse(JSON.stringify(state.levels[index]));
-  cloned.id = crypto.randomUUID();
+  cloned.id = newId();
   state.levels.splice(index + 1, 0, cloned);
   try {
     await persistLevels(`Đã clone Level L${index + 1}`);
@@ -935,7 +940,7 @@ $("#levelForm").addEventListener("submit", async (event) => {
   const id = $("#levelId").value,
     existingIndex = state.levels.findIndex((level) => level.id === id);
   const level = {
-    id: id || crypto.randomUUID(),
+    id: id || newId(),
     cap: readNumber("#levelCap"),
     target_expect: readNumber("#levelTargetExpect"),
     max_drawdown: readNumber("#levelMaxDrawdown"),

@@ -161,13 +161,14 @@ def _normalize_phase(payload: Any) -> dict[str, Any]:
 def normalize_levels(payload: Any, existing: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     if not isinstance(payload, list):
         raise ValueError("Danh sách Level phải là một array")
-    existing_ids = {item.get("id") for item in (existing or [])}
+    seen_ids: set[str] = set()
     levels = []
     for raw in payload[:100]:
         if not isinstance(raw, dict):
             continue
         raw_id = _text(raw.get("id"), 80)
-        level_id = raw_id if raw_id in existing_ids else str(uuid.uuid4())
+        level_id = raw_id if raw_id and raw_id not in seen_ids else str(uuid.uuid4())
+        seen_ids.add(level_id)
         levels.append(
             {
                 "id": level_id,
