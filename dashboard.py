@@ -2,15 +2,11 @@ from __future__ import annotations
 
 import argparse
 import base64
-import cgi
-import hashlib
 import hmac
 import json
 import mimetypes
 import os
 import secrets
-import shutil
-import tempfile
 import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,18 +22,15 @@ from news_translation import NewsTranslationService
 from trading_plan_store import TradingPlanStore
 from trading_journal_store import TradingJournalStore
 from vps_monitor import allowed_scan_roots, quick_check, scan_directory
-from youtube_summary import YouTubeSummaryService
 
 
 PROJECT_DIR = Path(__file__).resolve().parent
 WEB_DIR = PROJECT_DIR / "web"
 MAX_BODY_SIZE = 1_000_000
-MAX_UPLOAD_SIZE = int(os.environ.get("DASHBOARD_MAX_UPLOAD_SIZE", str(250 * 1024 * 1024)))
 SCAN_LOCK = threading.Lock()
 NEWS_REFRESH_LOCK = threading.Lock()
 NEWS_TRANSLATION_LOCK = threading.Lock()
 ECONOMIC_CALENDAR_LOCK = threading.Lock()
-YOUTUBE_SUMMARY_LOCK = threading.Lock()
 
 
 class DashboardApp:
@@ -52,7 +45,6 @@ class DashboardApp:
         self.csrf_token = secrets.token_urlsafe(24)
         self.market_news = MarketNewsService()
         self.news_translation = NewsTranslationService()
-        self.youtube_summary = YouTubeSummaryService()
         news_path = Path(os.environ.get("MARKET_NEWS_DB", PROJECT_DIR / "state" / "market_news.sqlite3"))
         self.market_news_store = MarketNewsStore(
             news_path,
@@ -162,43 +154,6 @@ class DashboardHandler(BaseHTTPRequestHandler):
             raise ValueError("Nội dung request phải là object")
         return value
 
-    def _read_audio_upload(self) -> tuple[Path, str, str]:
-        try:
-            length = int(self.headers.get("Content-Length", "0"))
-        except ValueError as error:
-            raise ValueError("Content-Length không hợp lệ") from error
-        if length <= 0 or length > MAX_UPLOAD_SIZE:
-            raise ValueError("Kích thước file upload không hợp lệ")
-        content_type = self.headers.get("Content-Type", "")
-        if not content_type.startswith("multipart/form-data"):
-            raise ValueError("Content-Type phải là multipart/form-data")
-        form = cgi.FieldStorage(
-            fp=self.rfile,
-            headers=self.headers,
-            environ={
-                "REQUEST_METHOD": "POST",
-                "CONTENT_TYPE": content_type,
-                "CONTENT_LENGTH": str(length),
-            },
-        )
-        file_item = form["audio"] if "audio" in form else None
-        if isinstance(file_item, list):
-            file_item = file_item[0] if file_item else None
-        if file_item is None or not getattr(file_item, "file", None):
-            raise ValueError("Vui lòng chọn file audio")
-        filename = Path(str(getattr(file_item, "filename", "") or "audio")).name
-        suffix = Path(filename).suffix[:16]
-        language = str(form.getfirst("language", "auto") or "auto")
-        temporary = tempfile.NamedTemporaryFile(prefix="audio-upload-", suffix=suffix, delete=False)
-        temporary_path = Path(temporary.name)
-        try:
-            with temporary:
-                shutil.copyfileobj(file_item.file, temporary)
-        except OSError as error:
-            temporary_path.unlink(missing_ok=True)
-            raise RuntimeError(f"Không lưu được file upload: {error}") from error
-        return temporary_path, filename, language
-
     def _serve_static(self, request_path: str) -> None:
         relative = "index.html" if request_path in ("", "/") else unquote(request_path.lstrip("/"))
         target = (WEB_DIR / relative).resolve()
@@ -299,21 +254,6 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         try:
-            if path == "/api/market/news/audio/transcript":
-                if not self._require_csrf_token():
-                    return
-                if not YOUTUBE_SUMMARY_LOCK.acquire(blocking=False):
-                    self._error("Một lượt nhận dạng audio đang chạy", HTTPStatus.CONFLICT)
-                    return
-                temporary_path: Path | None = None
-                try:
-                    temporary_path, filename, language = self._read_audio_upload()
-                    self._json(APP.youtube_summary.transcribe_audio_file(temporary_path, language, filename))
-                finally:
-                    if temporary_path:
-                        temporary_path.unlink(missing_ok=True)
-                    YOUTUBE_SUMMARY_LOCK.release()
-                return
             if not self._require_write_guard():
                 return
             payload = self._read_json()
@@ -380,62 +320,6 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         "model": APP.news_translation.model,
                     }
                 )
-            elif path == "/api/market/news/youtube/transcript":
-                url = str(payload.get("url") or "")
-                if not url:
-                    raise ValueError("Vui lòng nhập link YouTube")
-                transcript = APP.youtube_summary.get_transcript(url)
-                self._json(
-                    {
-                        **transcript,
-                        "transcript_excerpt": transcript["transcript"][:5000],
-                        "transcript": transcript["transcript"],
-                    }
-                )
-            elif path == "/api/market/news/youtube/summary":
-                url = str(payload.get("url") or "")
-                if not url:
-                    raise ValueError("Vui lòng nhập link YouTube")
-                if not YOUTUBE_SUMMARY_LOCK.acquire(blocking=False):
-                    self._error("Một lượt tóm tắt YouTube đang chạy", HTTPStatus.CONFLICT)
-                    return
-                try:
-                    transcript = APP.youtube_summary.get_transcript(url)
-                    cached = APP.market_news_store.get_youtube_summary(
-                        transcript["video_id"],
-                        transcript["transcript_hash"],
-                        APP.youtube_summary.cache_key,
-                    )
-                    if cached:
-                        cached["cached"] = True
-                        cached["configured"] = APP.youtube_summary.configured
-                        cached["provider"] = "deepseek"
-                        cached["model"] = APP.youtube_summary.model
-                        self._json(cached)
-                        return
-                    summary = APP.youtube_summary.summarize_transcript(transcript)
-                    stored = APP.market_news_store.save_youtube_summary(
-                        transcript, summary, APP.youtube_summary.cache_key
-                    )
-                    stored["cached"] = False
-                    stored["configured"] = APP.youtube_summary.configured
-                    stored["provider"] = "deepseek"
-                    stored["model"] = APP.youtube_summary.model
-                    self._json(stored)
-                finally:
-                    YOUTUBE_SUMMARY_LOCK.release()
-            elif path == "/api/market/news/youtube/content":
-                url = str(payload.get("url") or "")
-                language = str(payload.get("language") or "auto")
-                if not url:
-                    raise ValueError("Vui lòng nhập link YouTube")
-                if not YOUTUBE_SUMMARY_LOCK.acquire(blocking=False):
-                    self._error("Một lượt lấy nội dung YouTube đang chạy", HTTPStatus.CONFLICT)
-                    return
-                try:
-                    self._json(APP.youtube_summary.get_video_content(url, language))
-                finally:
-                    YOUTUBE_SUMMARY_LOCK.release()
             elif path == "/api/market/news/refresh":
                 if not NEWS_REFRESH_LOCK.acquire(blocking=False):
                     self._error("Một lượt lấy tin đang chạy", HTTPStatus.CONFLICT)

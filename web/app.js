@@ -25,7 +25,6 @@ const state = {
   savedNews: [],
   marketNews: [],
   marketSources: {},
-  youtubeSummary: null,
   economicEvents: [],
   economicCalendarStatus: {},
   calendarPeriod: "today",
@@ -2009,139 +2008,6 @@ function openNewsDetail(id) {
   });
   $("#newsDetailDialog").showModal();
 }
-function renderYoutubeSummary() {
-  const result = state.youtubeSummary;
-  $("#youtubeSummaryResult").classList.toggle("hidden", !result);
-  $("#youtubeSummaryEmpty").classList.toggle("hidden", !!result);
-  if (!result) return;
-  const metadata = result.metadata || {};
-  const summary = typeof result.summary === "string" ? result.summary : result.summary || {};
-  const summaryText = typeof summary === "string" ? summary : summary.summary || "";
-  const assets = Array.isArray(summary.assets) ? summary.assets : [];
-  const points = Array.isArray(summary.key_points) ? summary.key_points : [];
-  const risks = Array.isArray(summary.risk_notes) ? summary.risk_notes : [];
-  const keywords = Array.isArray(result.keywords) ? result.keywords : assets;
-  const segments = Array.isArray(result.transcript_segments) ? result.transcript_segments : [];
-  const sourceLabel = {
-    subtitle: "Subtitle",
-    youtube_asr: "YouTube ASR",
-    audio_asr: "FunASR audio",
-    audio_upload: "Local audio",
-  }[result.source] || "Transcript";
-  const timestamp = (value) => {
-    if (value == null || Number.isNaN(Number(value))) return "--:--";
-    const total = Math.max(0, Math.floor(Number(value)));
-    const minutes = Math.floor(total / 60);
-    const seconds = total % 60;
-    return `${minutes}:${String(seconds).padStart(2, "0")}`;
-  };
-  $("#youtubeSummaryResult").innerHTML = `
-    <div class="youtube-summary-header">
-      <div>
-        <span class="source-logo">YT</span>
-        <p class="eyebrow">${escapeHtml(metadata.channel_title || "YouTube")}</p>
-        <h3>${escapeHtml(metadata.title || "Video YouTube")}</h3>
-        <small>${escapeHtml(sourceLabel)} · ${escapeHtml(result.language || result.caption?.language || "auto")} · ${escapeHtml(result.summary_provider || result.provider || "")}</small>
-      </div>
-      ${result.url ? `<a class="button secondary small" href="${escapeHtml(result.url)}" target="_blank" rel="noopener noreferrer">Mở video ↗</a>` : ""}
-    </div>
-    <div class="youtube-summary-grid">
-      <section class="youtube-summary-main">
-        <span class="summary-label">Tóm tắt</span>
-        <p>${escapeHtml(summaryText || "Chưa có nội dung tóm tắt.")}</p>
-      </section>
-      <section>
-        <span class="summary-label">Keywords</span>
-        <div class="news-tags youtube-summary-tags">
-          ${keywords.length ? keywords.map((item) => `<span class="news-tag">${escapeHtml(item)}</span>`).join("") : "<span class=\"news-tag\">Chưa có keywords</span>"}
-        </div>
-      </section>
-    </div>
-    ${points.length || risks.length ? `<div class="youtube-summary-lists">
-      <section>
-        <span class="summary-label">Điểm chính</span>
-        <ul>${points.length ? points.map((item) => `<li>${escapeHtml(item)}</li>`).join("") : "<li>Chưa có điểm chính.</li>"}</ul>
-      </section>
-      <section>
-        <span class="summary-label">Rủi ro cần lưu ý</span>
-        <ul>${risks.length ? risks.map((item) => `<li>${escapeHtml(item)}</li>`).join("") : "<li>Không có cảnh báo riêng trong transcript.</li>"}</ul>
-      </section>
-    </div>` : ""}
-    ${summary.sentiment ? `<div class="news-tags youtube-summary-tags"><span class="sentiment-pill ${escapeHtml(summary.sentiment || "neutral")}">${sentimentLabel(summary.sentiment || "neutral")}</span>${assets.map((asset) => `<span class="news-tag">${escapeHtml(asset)}</span>`).join("")}</div>` : ""}
-    <details class="youtube-transcript-box">
-      <summary>Transcript theo timestamp</summary>
-      <div class="youtube-segments">
-        ${segments.length ? segments.slice(0, 200).map((segment) => `<div><time>${timestamp(segment.start)}${segment.end != null ? `-${timestamp(segment.end)}` : ""}</time><p>${escapeHtml(segment.text || "")}</p></div>`).join("") : `<p>${escapeHtml(result.transcript || result.transcript_excerpt || "")}</p>`}
-      </div>
-    </details>
-    <details class="youtube-transcript-box">
-      <summary>Full transcript</summary>
-      <p>${escapeHtml(result.transcript || result.transcript_excerpt || "")}</p>
-    </details>`;
-}
-async function summarizeYoutubeNews(event) {
-  event.preventDefault();
-  const button = $("#youtubeSummaryBtn");
-  const status = $("#youtubeSummaryStatus");
-  const url = $("#youtubeSummaryUrl").value.trim();
-  const language = $("#youtubeSummaryLanguage").value;
-  if (!url) return;
-  button.disabled = true;
-  button.textContent = "Đang xử lý";
-  status.textContent = "Đang kiểm tra subtitle, sau đó fallback audio nếu cần…";
-  try {
-    const data = await api("/api/market/news/youtube/content", {
-      method: "POST",
-      body: JSON.stringify({ url, language }),
-    });
-    state.youtubeSummary = data;
-    status.textContent = `Đã lấy nội dung bằng ${data.source || "transcript"}`;
-    renderYoutubeSummary();
-    showToast("Đã lấy nội dung video YouTube");
-  } catch (error) {
-    status.textContent = "Không lấy được nội dung video";
-    showToast(error.message, true);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Lấy nội dung video";
-  }
-}
-async function uploadAudioTranscript(event) {
-  event.preventDefault();
-  const button = $("#audioTranscriptBtn");
-  const status = $("#audioTranscriptStatus");
-  const fileInput = $("#audioTranscriptFile");
-  const file = fileInput.files?.[0];
-  if (!file) return;
-  const formData = new FormData();
-  formData.append("audio", file);
-  formData.append("language", $("#audioTranscriptLanguage").value);
-  button.disabled = true;
-  button.textContent = "Đang nhận dạng";
-  status.textContent = "Đang upload audio và chạy FunASR…";
-  try {
-    const response = await fetch("/api/market/news/audio/transcript", {
-      method: "POST",
-      headers: { "X-Dashboard-Token": state.csrf },
-      body: formData,
-    });
-    let data = {};
-    try {
-      data = await response.json();
-    } catch (_) {}
-    if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-    state.youtubeSummary = data;
-    status.textContent = "Đã nhận dạng audio local";
-    renderYoutubeSummary();
-    showToast("Đã xuất transcript từ audio");
-  } catch (error) {
-    status.textContent = "Không nhận dạng được audio";
-    showToast(error.message, true);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Import audio";
-  }
-}
 function renderEconomicEvents() {
   const now = new Date();
   const dateKey = (date) =>
@@ -2522,7 +2388,6 @@ function setMarketView(view) {
     panel.classList.toggle("active", panel.id === `${view}MarketView`),
   );
   if (view === "saved") renderSavedNews();
-  if (view === "summary") renderYoutubeSummary();
 }
 $$(".market-mode").forEach((button) =>
   button.addEventListener("click", () =>
@@ -2569,8 +2434,6 @@ $$("#newsSortFilters button").forEach((button) =>
   }),
 );
 $("#newsSearch").addEventListener("input", renderMarketNews);
-$("#youtubeSummaryForm").addEventListener("submit", summarizeYoutubeNews);
-$("#audioTranscriptForm").addEventListener("submit", uploadAudioTranscript);
 $("#impactFilter").addEventListener("input", (event) => {
   $("#impactFilterValue").textContent = `${event.target.value}+`;
   renderMarketNews();

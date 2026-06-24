@@ -24,7 +24,7 @@ ENV/
 # Private dashboard state
 state/*.json
 state/*.tmp
+state/*.txt
 state/*.sqlite3
 state/*.sqlite3-shm
 state/*.sqlite3-wal
-state/*cookies*.txt
