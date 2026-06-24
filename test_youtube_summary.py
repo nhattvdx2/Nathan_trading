@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from market_news_store import MarketNewsStore
@@ -97,6 +98,13 @@ class YouTubeSummaryTests(unittest.TestCase):
         self.assertEqual("vi", track["language"])
         self.assertEqual("manual", track["kind"])
         self.assertEqual("json3", track["ext"])
+
+    def test_ytdlp_cookiefile_option_uses_environment(self):
+        with patch.dict("os.environ", {"YTDLP_COOKIES_FILE": "/tmp/youtube-cookies.txt"}):
+            service = YouTubeSummaryService()
+        options = {}
+        service._apply_ytdlp_cookies(options)
+        self.assertEqual("/tmp/youtube-cookies.txt", options["cookiefile"])
 
     def test_parse_vtt_segments(self):
         content = """WEBVTT

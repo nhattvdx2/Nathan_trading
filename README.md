@@ -102,6 +102,17 @@ chưa cấu hình DeepSeek, hệ thống vẫn trả transcript và tạo tóm t
 bộ ở mức đơn giản. Nếu có `YOUTUBE_API_KEY`, backend gọi thêm YouTube Data API
 để lấy metadata; nếu không có key, vẫn chạy khi transcript đọc được.
 
+Một số video có thể bị YouTube chặn trên VPS với lỗi `Sign in to confirm you're
+not a bot`. Khi đó export cookie YouTube từ trình duyệt đang đăng nhập, upload
+file cookie dạng Netscape lên VPS và cấu hình:
+
+```bash
+YTDLP_COOKIES_FILE="/opt/apps/auto_trade/state/youtube-cookies.txt"
+```
+
+File cookie chứa phiên đăng nhập nên cần giữ riêng tư, phân quyền chỉ cho user
+dịch vụ đọc và không commit lên Git.
+
 ## Biến môi trường
 
 | Biến | Bắt buộc | Mục đích |
@@ -116,6 +127,7 @@ bộ ở mức đơn giản. Nếu có `YOUTUBE_API_KEY`, backend gọi thêm Yo
 | `ALPHA_VANTAGE_API_KEY` | Không | Bật nguồn Alpha Vantage News & Sentiment. |
 | `DEEPSEEK_API_KEY` | Có cho dịch/tóm tắt | Dịch tin sang tiếng Việt và tóm tắt video YouTube. |
 | `YOUTUBE_API_KEY` | Không | Lấy metadata video YouTube qua YouTube Data API. |
+| `YTDLP_COOKIES_FILE` | Không | Đường dẫn cookie Netscape cho `yt-dlp` khi YouTube yêu cầu đăng nhập/xác minh bot. |
 | `DEEPSEEK_TRANSLATION_MODEL` | Không | Model dùng cho bản dịch tin, mặc định `deepseek-v4-pro`. |
 | `DEEPSEEK_SUMMARY_MODEL` | Không | Model dùng cho tóm tắt YouTube; mặc định theo model dịch. |
 | `DEEPSEEK_TIMEOUT_SECONDS` | Không | Timeout dịch tin, mặc định 120 giây. |

@@ -120,6 +120,7 @@ class YouTubeSummaryService:
     def __init__(self, timeout: float | None = None) -> None:
         self.youtube_api_key = os.environ.get("YOUTUBE_API_KEY", "").strip()
         self.deepseek_api_key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
+        self.ytdlp_cookies_file = os.environ.get("YTDLP_COOKIES_FILE", "").strip()
         self.model = os.environ.get(
             "DEEPSEEK_SUMMARY_MODEL",
             os.environ.get("DEEPSEEK_TRANSLATION_MODEL", "deepseek-v4-pro"),
@@ -363,6 +364,7 @@ class YouTubeSummaryService:
             "no_warnings": True,
             "skip_download": True,
         }
+        self._apply_ytdlp_cookies(options)
         try:
             with ytdlp.YoutubeDL(options) as ydl:
                 info = ydl.extract_info(url, download=False)
@@ -448,6 +450,7 @@ class YouTubeSummaryService:
                 "no_warnings": True,
                 "noplaylist": True,
             }
+            self._apply_ytdlp_cookies(options)
             try:
                 with ytdlp.YoutubeDL(options) as ydl:
                     info = ydl.extract_info(url, download=True)
@@ -496,6 +499,10 @@ class YouTubeSummaryService:
             return None
         module = importlib.import_module("funasr")
         return getattr(module, "AutoModel", None)
+
+    def _apply_ytdlp_cookies(self, options: dict[str, Any]) -> None:
+        if self.ytdlp_cookies_file:
+            options["cookiefile"] = self.ytdlp_cookies_file
 
     @staticmethod
     def _metadata_from_ytdlp(info: dict[str, Any]) -> dict[str, str]:
