@@ -2379,7 +2379,7 @@ label textarea {
 }
 .youtube-summary-form {
   display: grid;
-  grid-template-columns: minmax(170px, 240px) minmax(240px, 1fr) auto;
+  grid-template-columns: minmax(170px, 240px) minmax(240px, 1fr) minmax(110px, 150px) auto;
   gap: 13px;
   align-items: end;
   padding: 16px;
@@ -2395,8 +2395,18 @@ label textarea {
   font-size: 10px;
   font-weight: 750;
 }
-.youtube-url-field input {
+.youtube-url-field input,
+.youtube-url-field select {
   margin: 0;
+}
+.youtube-url-field select {
+  min-height: 40px;
+  border: 1px solid #2b3642;
+  border-radius: 8px;
+  background: #0d1217;
+  color: var(--text);
+  padding: 0 10px;
+  font: inherit;
 }
 #youtubeSummaryStatus {
   grid-column: 1 / -1;
@@ -2488,6 +2498,27 @@ label textarea {
   margin-top: 10px;
   max-height: 180px;
   overflow: auto;
+}
+.youtube-segments {
+  display: grid;
+  gap: 8px;
+  max-height: 280px;
+  overflow: auto;
+}
+.youtube-segments > div {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.youtube-segments time {
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 850;
+}
+.youtube-segments p {
+  margin: 0;
+  max-height: none;
 }
 .economic-calendar-shell {
   overflow: hidden;

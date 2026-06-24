@@ -711,16 +711,24 @@
                   required
                 />
               </label>
+              <label class="youtube-url-field">
+                <span>Ngôn ngữ</span>
+                <select id="youtubeSummaryLanguage">
+                  <option value="auto">Auto</option>
+                  <option value="vi">Tiếng Việt</option>
+                  <option value="en">English</option>
+                </select>
+              </label>
               <button id="youtubeSummaryBtn" class="button primary" type="submit">
-                Lấy nội dung
+                Lấy nội dung video
               </button>
-              <small id="youtubeSummaryStatus">Sẵn sàng đọc transcript công khai</small>
+              <small id="youtubeSummaryStatus">Ưu tiên subtitle; nếu không có sẽ dùng audio + FunASR</small>
             </form>
             <div id="youtubeSummaryResult" class="youtube-summary-result hidden"></div>
             <div id="youtubeSummaryEmpty" class="market-empty">
               <span>▶</span>
               <h3>Chưa có bản tóm tắt</h3>
-              <p>Dán link YouTube để lấy transcript và tóm tắt bằng DeepSeek.</p>
+              <p>Dán link YouTube để lấy transcript, timestamp, tóm tắt và keywords.</p>
             </div>
           </div>
         </section>

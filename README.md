@@ -9,7 +9,9 @@ Python, không cần cài thêm web framework.
 - Python 3.9 trở lên.
 - Có kết nối Internet cho các nguồn tin/lịch/YouTube khi người dùng bấm cập
   nhật hoặc tóm tắt.
-- Không cần tạo môi trường ảo hoặc chạy `pip install`.
+- Không cần tạo môi trường ảo hoặc chạy `pip install` cho các tính năng cơ bản.
+  Riêng fallback tải audio và nhận dạng giọng nói bằng FunASR cần cài thêm
+  dependency ở phần **Tóm tắt YouTube**.
 
 Kiểm tra phiên bản Python:
 
@@ -75,16 +77,29 @@ tóm tắt được lưu trong bảng `market_news_translations`. Kết quả t�
 ### Tóm tắt YouTube
 
 Tab **Tóm tắt tin tức** nhận link YouTube dạng `youtube.com/watch`, `youtu.be`,
-`youtube.com/live`, `youtube.com/shorts` hoặc video id 11 ký tự. Backend cố gắng
-đọc transcript công khai qua endpoint timed text của YouTube, sau đó dùng
-`DEEPSEEK_API_KEY` để tạo tóm tắt tiếng Việt, điểm chính, tác động thị trường,
-tài sản liên quan, sentiment và rủi ro cần lưu ý.
+`youtube.com/live`, `youtube.com/shorts` hoặc video id 11 ký tự. Giao diện cho
+chọn ngôn ngữ `auto`, `vi` hoặc `en`, sau đó backend lấy nội dung theo thứ tự:
 
-Nếu video không có transcript công khai, hệ thống trả lỗi rõ trong giao diện.
-Nếu có `YOUTUBE_API_KEY`, backend gọi thêm YouTube Data API để lấy metadata; nếu
-không có key, tóm tắt vẫn chạy khi transcript đọc được. Cache tóm tắt được phân
-biệt theo video, hash transcript và model để tránh gọi lại API khi nội dung
-không đổi.
+1. Dùng `yt-dlp` để kiểm tra subtitle/manual caption và auto caption.
+2. Nếu có subtitle, tải subtitle và trả full transcript kèm timestamp.
+3. Nếu không có subtitle, thử transcript công khai từ YouTube player/timed text.
+4. Nếu vẫn không có nội dung, tải audio bằng `yt-dlp` và gửi vào FunASR để nhận
+   dạng giọng nói.
+5. Trả về full transcript, transcript theo timestamp, tóm tắt và keywords.
+
+Để fallback audio hoạt động, cài thêm các package theo môi trường triển khai:
+
+```bash
+pip install yt-dlp torch torchaudio funasr
+```
+
+Có thể cấu hình model FunASR bằng biến `FUNASR_MODEL`, `FUNASR_VAD_MODEL` và
+`FUNASR_DEVICE`. Mặc định app dùng `iic/SenseVoiceSmall`, `fsmn-vad` và `cpu`.
+
+Nếu có `DEEPSEEK_API_KEY`, backend dùng DeepSeek để tạo tóm tắt/keywords. Nếu
+chưa cấu hình DeepSeek, hệ thống vẫn trả transcript và tạo tóm tắt/keywords cục
+bộ ở mức đơn giản. Nếu có `YOUTUBE_API_KEY`, backend gọi thêm YouTube Data API
+để lấy metadata; nếu không có key, vẫn chạy khi transcript đọc được.
 
 ## Biến môi trường
 

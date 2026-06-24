@@ -75,9 +75,56 @@ class YouTubeSummaryTests(unittest.TestCase):
 
     def test_parse_srv3_transcript_payload(self):
         payload = b"""<?xml version="1.0" encoding="utf-8" ?>
-        <timedtext><body><p><s>So,</s><s> you</s><s> want</s></p></body></timedtext>
+        <timedtext><body><p t="1000" d="2500"><s>So,</s><s> you</s><s> want</s></p></body></timedtext>
         """
         self.assertEqual("So, you want", YouTubeSummaryService._parse_transcript_payload(payload))
+        self.assertEqual(
+            [{"start": 1.0, "end": 3.5, "text": "So, you want"}],
+            YouTubeSummaryService._parse_srv3_segments(payload),
+        )
+
+    def test_select_ytdlp_subtitle_prefers_requested_manual_language(self):
+        info = {
+            "subtitles": {
+                "en": [{"ext": "vtt", "url": "https://example.com/en.vtt"}],
+                "vi": [{"ext": "json3", "url": "https://example.com/vi.json3"}],
+            },
+            "automatic_captions": {
+                "vi": [{"ext": "vtt", "url": "https://example.com/vi-auto.vtt"}],
+            },
+        }
+        track = YouTubeSummaryService._select_ytdlp_subtitle(info, "vi")
+        self.assertEqual("vi", track["language"])
+        self.assertEqual("manual", track["kind"])
+        self.assertEqual("json3", track["ext"])
+
+    def test_parse_vtt_segments(self):
+        content = """WEBVTT
+
+00:00:01.000 --> 00:00:03.500
+Hello <b>market</b>
+
+00:00:04.000 --> 00:00:06.000
+Gold moved higher
+"""
+        segments = YouTubeSummaryService._parse_vtt_segments(content)
+        self.assertEqual(
+            [{"start": 1.0, "end": 3.5, "text": "Hello market"}, {"start": 4.0, "end": 6.0, "text": "Gold moved higher"}],
+            segments,
+        )
+
+    def test_parse_json3_subtitle_segments(self):
+        payload = b"""{"events":[{"tStartMs":1000,"dDurationMs":2200,"segs":[{"utf8":"Gold "},{"utf8":"rallied"}]}]}"""
+        parsed = YouTubeSummaryService._parse_subtitle_payload(payload, "json3")
+        self.assertEqual("Gold rallied", parsed["transcript"])
+        self.assertEqual([{"start": 1.0, "end": 3.2, "text": "Gold rallied"}], parsed["segments"])
+
+    def test_parse_funasr_sentence_info(self):
+        parsed = YouTubeSummaryService._parse_funasr_result(
+            [{"sentence_info": [{"start": 500, "end": 1200, "sentence": "Xin chào", "spk": 0}]}]
+        )
+        self.assertEqual("Xin chào", parsed["transcript"])
+        self.assertEqual([{"start": 0.5, "end": 1.2, "text": "Xin chào", "speaker": 0}], parsed["segments"])
 
     def test_store_youtube_summary_cache_by_hash_and_engine(self):
         with tempfile.TemporaryDirectory() as directory:

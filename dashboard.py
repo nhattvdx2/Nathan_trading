@@ -361,6 +361,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     self._json(stored)
                 finally:
                     YOUTUBE_SUMMARY_LOCK.release()
+            elif path == "/api/market/news/youtube/content":
+                url = str(payload.get("url") or "")
+                language = str(payload.get("language") or "auto")
+                if not url:
+                    raise ValueError("Vui lòng nhập link YouTube")
+                if not YOUTUBE_SUMMARY_LOCK.acquire(blocking=False):
+                    self._error("Một lượt lấy nội dung YouTube đang chạy", HTTPStatus.CONFLICT)
+                    return
+                try:
+                    self._json(APP.youtube_summary.get_video_content(url, language))
+                finally:
+                    YOUTUBE_SUMMARY_LOCK.release()
             elif path == "/api/market/news/refresh":
                 if not NEWS_REFRESH_LOCK.acquire(blocking=False):
                     self._error("Một lượt lấy tin đang chạy", HTTPStatus.CONFLICT)

@@ -2015,31 +2015,48 @@ function renderYoutubeSummary() {
   $("#youtubeSummaryEmpty").classList.toggle("hidden", !!result);
   if (!result) return;
   const metadata = result.metadata || {};
-  const summary = result.summary || {};
+  const summary = typeof result.summary === "string" ? result.summary : result.summary || {};
+  const summaryText = typeof summary === "string" ? summary : summary.summary || "";
   const assets = Array.isArray(summary.assets) ? summary.assets : [];
   const points = Array.isArray(summary.key_points) ? summary.key_points : [];
   const risks = Array.isArray(summary.risk_notes) ? summary.risk_notes : [];
+  const keywords = Array.isArray(result.keywords) ? result.keywords : assets;
+  const segments = Array.isArray(result.transcript_segments) ? result.transcript_segments : [];
+  const sourceLabel = {
+    subtitle: "Subtitle",
+    youtube_asr: "YouTube ASR",
+    audio_asr: "FunASR audio",
+  }[result.source] || "Transcript";
+  const timestamp = (value) => {
+    if (value == null || Number.isNaN(Number(value))) return "--:--";
+    const total = Math.max(0, Math.floor(Number(value)));
+    const minutes = Math.floor(total / 60);
+    const seconds = total % 60;
+    return `${minutes}:${String(seconds).padStart(2, "0")}`;
+  };
   $("#youtubeSummaryResult").innerHTML = `
     <div class="youtube-summary-header">
       <div>
         <span class="source-logo">YT</span>
         <p class="eyebrow">${escapeHtml(metadata.channel_title || "YouTube")}</p>
         <h3>${escapeHtml(metadata.title || "Video YouTube")}</h3>
-        <small>${escapeHtml(result.cached ? "Đọc từ SQLite cache" : "Vừa tóm tắt")} · ${escapeHtml(result.caption?.language || "transcript")}</small>
+        <small>${escapeHtml(sourceLabel)} · ${escapeHtml(result.language || result.caption?.language || "auto")} · ${escapeHtml(result.summary_provider || result.provider || "")}</small>
       </div>
       <a class="button secondary small" href="${escapeHtml(result.url || "#")}" target="_blank" rel="noopener noreferrer">Mở video ↗</a>
     </div>
     <div class="youtube-summary-grid">
       <section class="youtube-summary-main">
         <span class="summary-label">Tóm tắt</span>
-        <p>${escapeHtml(summary.summary || "Chưa có nội dung tóm tắt.")}</p>
+        <p>${escapeHtml(summaryText || "Chưa có nội dung tóm tắt.")}</p>
       </section>
       <section>
-        <span class="summary-label">Tác động thị trường</span>
-        <p>${escapeHtml(summary.market_impact || "Chưa nhận diện tác động rõ ràng.")}</p>
+        <span class="summary-label">Keywords</span>
+        <div class="news-tags youtube-summary-tags">
+          ${keywords.length ? keywords.map((item) => `<span class="news-tag">${escapeHtml(item)}</span>`).join("") : "<span class=\"news-tag\">Chưa có keywords</span>"}
+        </div>
       </section>
     </div>
-    <div class="youtube-summary-lists">
+    ${points.length || risks.length ? `<div class="youtube-summary-lists">
       <section>
         <span class="summary-label">Điểm chính</span>
         <ul>${points.length ? points.map((item) => `<li>${escapeHtml(item)}</li>`).join("") : "<li>Chưa có điểm chính.</li>"}</ul>
@@ -2048,14 +2065,17 @@ function renderYoutubeSummary() {
         <span class="summary-label">Rủi ro cần lưu ý</span>
         <ul>${risks.length ? risks.map((item) => `<li>${escapeHtml(item)}</li>`).join("") : "<li>Không có cảnh báo riêng trong transcript.</li>"}</ul>
       </section>
-    </div>
-    <div class="news-tags youtube-summary-tags">
-      <span class="sentiment-pill ${escapeHtml(summary.sentiment || "neutral")}">${sentimentLabel(summary.sentiment || "neutral")}</span>
-      ${assets.map((asset) => `<span class="news-tag">${escapeHtml(asset)}</span>`).join("")}
-    </div>
+    </div>` : ""}
+    ${summary.sentiment ? `<div class="news-tags youtube-summary-tags"><span class="sentiment-pill ${escapeHtml(summary.sentiment || "neutral")}">${sentimentLabel(summary.sentiment || "neutral")}</span>${assets.map((asset) => `<span class="news-tag">${escapeHtml(asset)}</span>`).join("")}</div>` : ""}
     <details class="youtube-transcript-box">
-      <summary>Transcript excerpt</summary>
-      <p>${escapeHtml(result.transcript_excerpt || "")}</p>
+      <summary>Transcript theo timestamp</summary>
+      <div class="youtube-segments">
+        ${segments.length ? segments.slice(0, 200).map((segment) => `<div><time>${timestamp(segment.start)}${segment.end != null ? `-${timestamp(segment.end)}` : ""}</time><p>${escapeHtml(segment.text || "")}</p></div>`).join("") : `<p>${escapeHtml(result.transcript || result.transcript_excerpt || "")}</p>`}
+      </div>
+    </details>
+    <details class="youtube-transcript-box">
+      <summary>Full transcript</summary>
+      <p>${escapeHtml(result.transcript || result.transcript_excerpt || "")}</p>
     </details>`;
 }
 async function summarizeYoutubeNews(event) {
@@ -2063,27 +2083,26 @@ async function summarizeYoutubeNews(event) {
   const button = $("#youtubeSummaryBtn");
   const status = $("#youtubeSummaryStatus");
   const url = $("#youtubeSummaryUrl").value.trim();
+  const language = $("#youtubeSummaryLanguage").value;
   if (!url) return;
   button.disabled = true;
-  button.textContent = "Đang lấy nội dung";
-  status.textContent = "Đang đọc transcript YouTube…";
+  button.textContent = "Đang xử lý";
+  status.textContent = "Đang kiểm tra subtitle, sau đó fallback audio nếu cần…";
   try {
-    const data = await api("/api/market/news/youtube/summary", {
+    const data = await api("/api/market/news/youtube/content", {
       method: "POST",
-      body: JSON.stringify({ url }),
+      body: JSON.stringify({ url, language }),
     });
     state.youtubeSummary = data;
-    status.textContent = data.cached
-      ? "Đã dùng bản tóm tắt trong SQLite"
-      : "Đã tóm tắt và lưu vào SQLite";
+    status.textContent = `Đã lấy nội dung bằng ${data.source || "transcript"}`;
     renderYoutubeSummary();
-    showToast("Đã tóm tắt video YouTube");
+    showToast("Đã lấy nội dung video YouTube");
   } catch (error) {
-    status.textContent = "Không tạo được tóm tắt";
+    status.textContent = "Không lấy được nội dung video";
     showToast(error.message, true);
   } finally {
     button.disabled = false;
-    button.textContent = "Lấy nội dung";
+    button.textContent = "Lấy nội dung video";
   }
 }
 function renderEconomicEvents() {
