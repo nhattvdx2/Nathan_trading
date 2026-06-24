@@ -39,6 +39,46 @@ class YouTubeSummaryTests(unittest.TestCase):
         self.assertEqual("neutral", result["sentiment"])
         self.assertEqual(["USD", "XAUUSD"], result["assets"])
 
+    def test_parse_watch_caption_tracks(self):
+        html = """
+        <script>
+        var ytInitialPlayerResponse = {
+          "captions": {
+            "playerCaptionsTracklistRenderer": {
+              "captionTracks": [{
+                "baseUrl": "https://www.youtube.com/api/timedtext?v=IrCjZt-BaJM\\u0026lang=en",
+                "languageCode": "en",
+                "kind": "asr",
+                "name": {"simpleText": "Tiếng Anh"}
+              }]
+            }
+          }
+        };
+        </script>
+        """
+        tracks = YouTubeSummaryService._caption_tracks_from_watch_html(html)
+        self.assertEqual(1, len(tracks))
+        self.assertEqual("en", tracks[0]["lang_code"])
+        self.assertEqual("asr", tracks[0]["kind"])
+        self.assertIn("&lang=en", tracks[0]["base_url"])
+
+    def test_transcript_url_uses_caption_base_url(self):
+        url = YouTubeSummaryService._transcript_url(
+            "IrCjZt-BaJM",
+            {"base_url": "https://www.youtube.com/api/timedtext?v=IrCjZt-BaJM&lang=en"},
+            "json3",
+        )
+        self.assertEqual(
+            "https://www.youtube.com/api/timedtext?v=IrCjZt-BaJM&lang=en&fmt=json3",
+            url,
+        )
+
+    def test_parse_srv3_transcript_payload(self):
+        payload = b"""<?xml version="1.0" encoding="utf-8" ?>
+        <timedtext><body><p><s>So,</s><s> you</s><s> want</s></p></body></timedtext>
+        """
+        self.assertEqual("So, you want", YouTubeSummaryService._parse_transcript_payload(payload))
+
     def test_store_youtube_summary_cache_by_hash_and_engine(self):
         with tempfile.TemporaryDirectory() as directory:
             store = MarketNewsStore(Path(directory) / "market_news.sqlite3")

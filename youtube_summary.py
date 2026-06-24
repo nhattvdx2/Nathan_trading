@@ -9,7 +9,7 @@ import time
 import xml.etree.ElementTree as ET
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, parse_qsl, urlencode, urlparse, urlunparse
 from urllib.request import Request, urlopen
 
 
@@ -17,9 +17,11 @@ DEEPSEEK_CHAT_URL = "https://api.deepseek.com/chat/completions"
 YOUTUBE_SUMMARY_PROMPT_VERSION = "v1"
 YOUTUBE_TIMED_TEXT_URL = "https://www.youtube.com/api/timedtext"
 YOUTUBE_VIDEOS_URL = "https://www.googleapis.com/youtube/v3/videos"
+YOUTUBE_WATCH_URL = "https://www.youtube.com/watch"
 _JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
 _VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _SPACE_RE = re.compile(r"\s+")
+_PLAYER_RESPONSE_RE = re.compile(r"ytInitialPlayerResponse\s*=\s*")
 
 
 def parse_youtube_video_id(value: str) -> str:
@@ -205,6 +207,12 @@ class YouTubeSummaryService:
         }
 
     def _list_caption_tracks(self, video_id: str) -> list[dict[str, str]]:
+        tracks = self._list_player_caption_tracks(video_id)
+        if tracks:
+            return tracks
+        tracks = self._list_watch_caption_tracks(video_id)
+        if tracks:
+            return tracks
         query = urlencode({"type": "list", "v": video_id})
         request = Request(f"{YOUTUBE_TIMED_TEXT_URL}?{query}", headers={"Accept": "application/xml"})
         try:
@@ -212,6 +220,8 @@ class YouTubeSummaryService:
                 payload = response.read()
         except (HTTPError, URLError, TimeoutError, OSError) as error:
             raise RuntimeError(f"Không thể đọc danh sách transcript YouTube: {error}") from error
+        if not payload.strip():
+            return []
         try:
             root = ET.fromstring(payload)
         except ET.ParseError as error:
@@ -223,6 +233,101 @@ class YouTubeSummaryService:
                     "lang_code": str(node.attrib.get("lang_code") or ""),
                     "name": str(node.attrib.get("name") or ""),
                     "kind": str(node.attrib.get("kind") or ""),
+                }
+            )
+        return tracks
+
+    def _list_player_caption_tracks(self, video_id: str) -> list[dict[str, str]]:
+        payload = json.dumps(
+            {
+                "context": {
+                    "client": {
+                        "clientName": "ANDROID",
+                        "clientVersion": "20.10.38",
+                        "hl": "en",
+                        "gl": "US",
+                    }
+                },
+                "videoId": video_id,
+            }
+        ).encode("utf-8")
+        request = Request(
+            "https://www.youtube.com/youtubei/v1/player",
+            data=payload,
+            headers={
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+                "User-Agent": "Mozilla/5.0",
+            },
+            method="POST",
+        )
+        try:
+            with urlopen(request, timeout=min(self.timeout, 30.0)) as response:
+                data = json.loads(response.read())
+        except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError):
+            return []
+        renderer = (
+            data.get("captions", {}).get("playerCaptionsTracklistRenderer", {})
+            if isinstance(data, dict)
+            else {}
+        )
+        caption_tracks = renderer.get("captionTracks", []) if isinstance(renderer, dict) else []
+        return self._caption_tracks_from_nodes(caption_tracks)
+
+    def _list_watch_caption_tracks(self, video_id: str) -> list[dict[str, str]]:
+        query = urlencode({"v": video_id})
+        request = Request(
+            f"{YOUTUBE_WATCH_URL}?{query}",
+            headers={
+                "Accept": "text/html",
+                "Accept-Language": "vi,en-US;q=0.9,en;q=0.8",
+                "User-Agent": "Mozilla/5.0",
+            },
+        )
+        try:
+            with urlopen(request, timeout=min(self.timeout, 30.0)) as response:
+                html_text = response.read().decode("utf-8", errors="replace")
+        except (HTTPError, URLError, TimeoutError, OSError):
+            return []
+        return self._caption_tracks_from_watch_html(html_text)
+
+    @staticmethod
+    def _caption_tracks_from_watch_html(html_text: str) -> list[dict[str, str]]:
+        match = _PLAYER_RESPONSE_RE.search(html_text or "")
+        if not match:
+            return []
+        decoder = json.JSONDecoder()
+        try:
+            payload, _ = decoder.raw_decode(html_text[match.end() :])
+        except json.JSONDecodeError:
+            return []
+        renderer = (
+            payload.get("captions", {})
+            .get("playerCaptionsTracklistRenderer", {})
+            if isinstance(payload, dict)
+            else {}
+        )
+        caption_tracks = renderer.get("captionTracks", []) if isinstance(renderer, dict) else []
+        return YouTubeSummaryService._caption_tracks_from_nodes(caption_tracks)
+
+    @staticmethod
+    def _caption_tracks_from_nodes(caption_tracks: Any) -> list[dict[str, str]]:
+        tracks: list[dict[str, str]] = []
+        for node in caption_tracks:
+            if not isinstance(node, dict):
+                continue
+            name = node.get("name") if isinstance(node.get("name"), dict) else {}
+            simple_name = str(name.get("simpleText") or "")
+            if not simple_name and isinstance(name.get("runs"), list):
+                simple_name = "".join(
+                    str(item.get("text") or "") for item in name["runs"] if isinstance(item, dict)
+                )
+            tracks.append(
+                {
+                    "lang_code": str(node.get("languageCode") or ""),
+                    "name": simple_name,
+                    "kind": str(node.get("kind") or ""),
+                    "base_url": str(node.get("baseUrl") or ""),
                 }
             )
         return tracks
@@ -240,24 +345,29 @@ class YouTubeSummaryService:
         return tracks[0]
 
     def _download_transcript(self, video_id: str, track: dict[str, str]) -> str:
-        query = {
-            "v": video_id,
-            "lang": track.get("lang_code", ""),
-            "fmt": "json3",
-        }
-        if track.get("name"):
-            query["name"] = track["name"]
-        if track.get("kind"):
-            query["kind"] = track["kind"]
-        request = Request(
-            f"{YOUTUBE_TIMED_TEXT_URL}?{urlencode(query)}",
-            headers={"Accept": "application/json"},
-        )
-        try:
-            with urlopen(request, timeout=min(self.timeout, 45.0)) as response:
-                payload = response.read()
-        except (HTTPError, URLError, TimeoutError, OSError) as error:
-            raise RuntimeError(f"Không thể tải transcript YouTube: {error}") from error
+        last_error: Exception | None = None
+        for transcript_url in self._transcript_urls(video_id, track):
+            request = Request(
+                transcript_url,
+                headers={"Accept": "application/json, application/xml", "User-Agent": "Mozilla/5.0"},
+            )
+            try:
+                with urlopen(request, timeout=min(self.timeout, 45.0)) as response:
+                    payload = response.read()
+            except (HTTPError, URLError, TimeoutError, OSError) as error:
+                last_error = error
+                continue
+            text = self._parse_transcript_payload(payload)
+            if text:
+                return text
+        if last_error:
+            raise RuntimeError(f"Không thể tải transcript YouTube: {last_error}") from last_error
+        raise RuntimeError("Không đọc được nội dung transcript của video")
+
+    @staticmethod
+    def _parse_transcript_payload(payload: bytes) -> str:
+        if not payload.strip():
+            return ""
         try:
             data = json.loads(payload)
             chunks = []
@@ -271,9 +381,43 @@ class YouTubeSummaryService:
             pass
         try:
             root = ET.fromstring(payload)
-        except ET.ParseError as error:
-            raise RuntimeError("YouTube trả về transcript không hợp lệ") from error
-        return _clean_text(" ".join(node.text or "" for node in root.findall(".//text")))
+        except ET.ParseError:
+            return ""
+        chunks = [node.text or "" for node in root.findall(".//text")]
+        if not chunks:
+            chunks = [node.text or "" for node in root.findall(".//s")]
+        return _clean_text(" ".join(chunks))
+
+    @staticmethod
+    def _transcript_urls(video_id: str, track: dict[str, str]) -> list[str]:
+        urls = []
+        base_url = track.get("base_url")
+        if base_url and "fmt=" in urlparse(base_url).query:
+            urls.append(base_url)
+        urls.append(YouTubeSummaryService._transcript_url(video_id, track, "json3"))
+        urls.append(YouTubeSummaryService._transcript_url(video_id, track, "srv3"))
+        return list(dict.fromkeys(urls))
+
+    @staticmethod
+    def _transcript_url(video_id: str, track: dict[str, str], fmt: str) -> str:
+        base_url = track.get("base_url")
+        if base_url:
+            parsed = urlparse(base_url)
+            query = dict(parse_qsl(parsed.query))
+            query["fmt"] = fmt
+            return urlunparse(
+                (parsed.scheme, parsed.netloc, parsed.path, "", urlencode(query), "")
+            )
+        query = {
+            "v": video_id,
+            "lang": track.get("lang_code", ""),
+            "fmt": fmt,
+        }
+        if track.get("name"):
+            query["name"] = track["name"]
+        if track.get("kind"):
+            query["kind"] = track["kind"]
+        return f"{YOUTUBE_TIMED_TEXT_URL}?{urlencode(query)}"
 
     @staticmethod
     def _parse_summary(content: str) -> dict[str, Any]:
