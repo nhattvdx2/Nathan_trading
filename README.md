@@ -87,7 +87,8 @@ chọn ngôn ngữ `auto`, `vi` hoặc `en`, sau đó backend lấy nội dung t
    dạng giọng nói.
 5. Trả về full transcript, transcript theo timestamp, tóm tắt và keywords.
 
-Để fallback audio hoạt động, cài thêm các package theo môi trường triển khai:
+Để fallback audio hoạt động khi chạy local, cài thêm các package theo môi
+trường triển khai:
 
 ```bash
 pip install yt-dlp torch torchaudio funasr
@@ -192,6 +193,24 @@ EOF
 
 sudo systemctl restart get-data-dashboard.service
 ```
+
+Nếu chạy bằng systemd trên VPS, nên cài các dependency YouTube ASR vào `.venv`
+của project và reinstall service để unit dùng đúng Python:
+
+```bash
+cd /opt/apps/auto_trade
+sudo apt update
+sudo apt install -y python3-venv python3-pip ffmpeg
+sudo INSTALL_YOUTUBE_ASR=1 \
+  SERVICE_USER=tradingbot \
+  DASHBOARD_PASSWORD='mat-khau-dashboard' \
+  ./deploy/install-dashboard-systemd.sh
+```
+
+Thay `tradingbot` và `DASHBOARD_PASSWORD` theo user/mật khẩu thực tế. Script sẽ
+tạo `.venv`, cài `yt-dlp`, `torch`, `torchaudio`, `funasr`, trỏ systemd sang
+`.venv/bin/python` và đặt cache model vào `state/model_cache` để không bị chặn
+bởi `ProtectHome=read-only`.
 
 Kiểm tra dịch vụ:
 

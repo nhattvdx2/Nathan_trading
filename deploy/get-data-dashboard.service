@@ -7,7 +7,7 @@ Type=simple
 User=__SERVICE_USER__
 WorkingDirectory=__PROJECT_DIR__
 EnvironmentFile=/etc/get-data-dashboard.env
-ExecStart=/usr/bin/python3 __PROJECT_DIR__/dashboard.py
+ExecStart=__PYTHON_BIN__ __PROJECT_DIR__/dashboard.py
 Restart=on-failure
 RestartSec=5s
 
