@@ -73,6 +73,7 @@ sed \
   printf 'DASHBOARD_USERNAME=%s\n' "$(systemd_quote "${DASHBOARD_USERNAME:-admin}")"
   printf 'DASHBOARD_PASSWORD=%s\n' "$(systemd_quote "$DASHBOARD_PASSWORD")"
   printf 'DASHBOARD_SCAN_ROOTS=%s\n' "$(systemd_quote "${DASHBOARD_SCAN_ROOTS:-/,/var,/home,/opt}")"
+  printf 'DASHBOARD_MAX_UPLOAD_SIZE=%s\n' "$(systemd_quote "${DASHBOARD_MAX_UPLOAD_SIZE:-262144000}")"
   printf 'ALPHA_VANTAGE_API_KEY=%s\n' "$(systemd_quote "${ALPHA_VANTAGE_API_KEY:-}")"
   printf 'DEEPSEEK_API_KEY=%s\n' "$(systemd_quote "${DEEPSEEK_API_KEY:-}")"
   printf 'DEEPSEEK_TRANSLATION_MODEL=%s\n' "$(systemd_quote "${DEEPSEEK_TRANSLATION_MODEL:-deepseek-v4-pro}")"

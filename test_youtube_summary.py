@@ -134,6 +134,19 @@ Gold moved higher
         self.assertEqual("Xin chào", parsed["transcript"])
         self.assertEqual([{"start": 0.5, "end": 1.2, "text": "Xin chào", "speaker": 0}], parsed["segments"])
 
+    def test_transcribe_audio_file_normalizes_response(self):
+        with tempfile.TemporaryDirectory() as directory:
+            audio = Path(directory) / "sample.wav"
+            audio.write_bytes(b"fake")
+            service = YouTubeSummaryService()
+            service._run_funasr = lambda path, language: [  # type: ignore[method-assign]
+                {"sentence_info": [{"start": 0, "end": 900, "sentence": "Gold moved higher"}]}
+            ]
+            result = service.transcribe_audio_file(audio, "en", "sample.wav")
+            self.assertEqual("audio_upload", result["source"])
+            self.assertEqual("Gold moved higher", result["transcript"])
+            self.assertEqual([{"start": 0.0, "end": 0.9, "text": "Gold moved higher", "speaker": None}], result["transcript_segments"])
+
     def test_store_youtube_summary_cache_by_hash_and_engine(self):
         with tempfile.TemporaryDirectory() as directory:
             store = MarketNewsStore(Path(directory) / "market_news.sqlite3")

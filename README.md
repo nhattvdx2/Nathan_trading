@@ -87,6 +87,11 @@ chọn ngôn ngữ `auto`, `vi` hoặc `en`, sau đó backend lấy nội dung t
    dạng giọng nói.
 5. Trả về full transcript, transcript theo timestamp, tóm tắt và keywords.
 
+Ngoài link YouTube, tab này cũng có form **Local Audio** để import file audio từ
+máy người dùng. File được upload lên backend, lưu tạm trong `/tmp`, nhận dạng
+bằng FunASR, sau đó file tạm được xóa. Kết quả trả về cùng định dạng: full
+transcript, transcript theo timestamp, tóm tắt và keywords.
+
 Để fallback audio hoạt động khi chạy local, cài thêm các package theo môi
 trường triển khai:
 
@@ -122,6 +127,7 @@ dịch vụ đọc và không commit lên Git.
 | `DASHBOARD_USERNAME` | Có khi mở public | Username Basic Auth. |
 | `DASHBOARD_PASSWORD` | Có khi mở public | Password Basic Auth. |
 | `DASHBOARD_SCAN_ROOTS` | Không | Danh sách thư mục được phép phân tích, mặc định `/,/var,/home,/opt`. |
+| `DASHBOARD_MAX_UPLOAD_SIZE` | Không | Kích thước upload audio tối đa, mặc định 250 MB. |
 | `TRADING_PLAN_FILE` | Không | Đường dẫn file plan, mặc định `state/trading_plans.json`. |
 | `TRADING_JOURNAL_FILE` | Không | Đường dẫn journal, mặc định `state/trading_journal.json`. |
 | `ALPHA_VANTAGE_API_KEY` | Không | Bật nguồn Alpha Vantage News & Sentiment. |

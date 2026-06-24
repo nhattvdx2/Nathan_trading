@@ -724,6 +724,28 @@
               </button>
               <small id="youtubeSummaryStatus">Ưu tiên subtitle; nếu không có sẽ dùng audio + FunASR</small>
             </form>
+            <form id="audioTranscriptForm" class="youtube-summary-form audio-upload-form">
+              <div>
+                <p class="eyebrow">Local Audio</p>
+                <h3>Nhận dạng file audio</h3>
+              </div>
+              <label class="youtube-url-field">
+                <span>File audio</span>
+                <input id="audioTranscriptFile" type="file" accept="audio/*,video/*" required />
+              </label>
+              <label class="youtube-url-field">
+                <span>Ngôn ngữ</span>
+                <select id="audioTranscriptLanguage">
+                  <option value="auto">Auto</option>
+                  <option value="vi">Tiếng Việt</option>
+                  <option value="en">English</option>
+                </select>
+              </label>
+              <button id="audioTranscriptBtn" class="button secondary" type="submit">
+                Import audio
+              </button>
+              <small id="audioTranscriptStatus">Chọn file audio local để xuất transcript bằng FunASR</small>
+            </form>
             <div id="youtubeSummaryResult" class="youtube-summary-result hidden"></div>
             <div id="youtubeSummaryEmpty" class="market-empty">
               <span>▶</span>

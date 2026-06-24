@@ -2399,6 +2399,13 @@ label textarea {
 .youtube-url-field select {
   margin: 0;
 }
+.youtube-url-field input[type="file"] {
+  padding: 9px;
+  border: 1px dashed #334252;
+  border-radius: 8px;
+  background: #0d1217;
+  color: var(--muted);
+}
 .youtube-url-field select {
   min-height: 40px;
   border: 1px solid #2b3642;

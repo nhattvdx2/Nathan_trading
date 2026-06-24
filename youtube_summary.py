@@ -199,6 +199,45 @@ class YouTubeSummaryService:
             "fetched_at": int(time.time()),
         }
 
+    def transcribe_audio_file(
+        self, audio_path: str | Path, language: str = "auto", title: str = ""
+    ) -> dict[str, Any]:
+        requested_language = self._normalize_language(language)
+        path = Path(audio_path)
+        if not path.is_file():
+            raise RuntimeError("Không tìm thấy file audio")
+        result = self._run_funasr(path, requested_language)
+        parsed = self._parse_funasr_result(result)
+        text = parsed["transcript"]
+        if not text:
+            raise RuntimeError("FunASR không trả về transcript")
+        summary = self.summarize_video_content(
+            {
+                "metadata": {"title": title or path.name, "channel_title": "Local audio"},
+                "source": "audio_upload",
+                "transcript": text,
+            },
+            target_language=self._summary_language(requested_language),
+        )
+        return {
+            "video_id": "",
+            "url": "",
+            "metadata": {"title": title or path.name, "channel_title": "Local audio"},
+            "language": requested_language,
+            "source": "audio_upload",
+            "caption": {"language": requested_language, "name": "FunASR", "kind": "audio_upload"},
+            "transcript": text,
+            "transcript_excerpt": text[:5000],
+            "transcript_segments": parsed["segments"],
+            "summary": summary.get("summary", ""),
+            "keywords": summary.get("keywords", []),
+            "summary_provider": summary.get("provider", "local"),
+            "configured": self.configured,
+            "provider": "funasr",
+            "model": os.environ.get("FUNASR_MODEL", "iic/SenseVoiceSmall").strip(),
+            "fetched_at": int(time.time()),
+        }
+
     def summarize_transcript(self, transcript: dict[str, Any], target_language: str = "vi") -> dict[str, Any]:
         if target_language != "vi":
             raise ValueError("Hiện chỉ hỗ trợ tóm tắt tiếng Việt")
@@ -460,23 +499,11 @@ class YouTubeSummaryService:
             if not audio_path.exists():
                 matches = list(Path(directory).glob("*"))
                 audio_path = matches[0] if matches else audio_path
-            model_name = os.environ.get("FUNASR_MODEL", "iic/SenseVoiceSmall").strip()
-            device = os.environ.get("FUNASR_DEVICE", "cpu").strip()
-            try:
-                model = automodel(
-                    model=model_name,
-                    vad_model=os.environ.get("FUNASR_VAD_MODEL", "fsmn-vad").strip() or None,
-                    device=device,
-                )
-                kwargs: dict[str, Any] = {"input": str(audio_path), "batch_size_s": 300}
-                if language in {"vi", "en"}:
-                    kwargs["language"] = language
-                result = model.generate(**kwargs)
-            except Exception as error:
-                raise RuntimeError(f"FunASR không nhận dạng được audio: {error}") from error
+            result = self._run_funasr(audio_path, language)
         parsed = self._parse_funasr_result(result)
         if not parsed["transcript"]:
             raise RuntimeError("FunASR không trả về transcript")
+        model_name = os.environ.get("FUNASR_MODEL", "iic/SenseVoiceSmall").strip()
         return {
             "metadata": self._metadata_from_ytdlp(info),
             "language": language,
@@ -486,6 +513,25 @@ class YouTubeSummaryService:
             "transcript_segments": parsed["segments"],
             "model": model_name,
         }
+
+    def _run_funasr(self, audio_path: Path, language: str) -> Any:
+        automodel = self._load_funasr_automodel()
+        if not automodel:
+            raise RuntimeError("Cần cài FunASR để nhận dạng audio: pip install torch torchaudio funasr")
+        model_name = os.environ.get("FUNASR_MODEL", "iic/SenseVoiceSmall").strip()
+        device = os.environ.get("FUNASR_DEVICE", "cpu").strip()
+        try:
+            model = automodel(
+                model=model_name,
+                vad_model=os.environ.get("FUNASR_VAD_MODEL", "fsmn-vad").strip() or None,
+                device=device,
+            )
+            kwargs: dict[str, Any] = {"input": str(audio_path), "batch_size_s": 300}
+            if language in {"vi", "en"}:
+                kwargs["language"] = language
+            return model.generate(**kwargs)
+        except Exception as error:
+            raise RuntimeError(f"FunASR không nhận dạng được audio: {error}") from error
 
     @staticmethod
     def _load_ytdlp() -> Any | None:

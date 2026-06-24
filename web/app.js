@@ -2026,6 +2026,7 @@ function renderYoutubeSummary() {
     subtitle: "Subtitle",
     youtube_asr: "YouTube ASR",
     audio_asr: "FunASR audio",
+    audio_upload: "Local audio",
   }[result.source] || "Transcript";
   const timestamp = (value) => {
     if (value == null || Number.isNaN(Number(value))) return "--:--";
@@ -2042,7 +2043,7 @@ function renderYoutubeSummary() {
         <h3>${escapeHtml(metadata.title || "Video YouTube")}</h3>
         <small>${escapeHtml(sourceLabel)} · ${escapeHtml(result.language || result.caption?.language || "auto")} · ${escapeHtml(result.summary_provider || result.provider || "")}</small>
       </div>
-      <a class="button secondary small" href="${escapeHtml(result.url || "#")}" target="_blank" rel="noopener noreferrer">Mở video ↗</a>
+      ${result.url ? `<a class="button secondary small" href="${escapeHtml(result.url)}" target="_blank" rel="noopener noreferrer">Mở video ↗</a>` : ""}
     </div>
     <div class="youtube-summary-grid">
       <section class="youtube-summary-main">
@@ -2103,6 +2104,42 @@ async function summarizeYoutubeNews(event) {
   } finally {
     button.disabled = false;
     button.textContent = "Lấy nội dung video";
+  }
+}
+async function uploadAudioTranscript(event) {
+  event.preventDefault();
+  const button = $("#audioTranscriptBtn");
+  const status = $("#audioTranscriptStatus");
+  const fileInput = $("#audioTranscriptFile");
+  const file = fileInput.files?.[0];
+  if (!file) return;
+  const formData = new FormData();
+  formData.append("audio", file);
+  formData.append("language", $("#audioTranscriptLanguage").value);
+  button.disabled = true;
+  button.textContent = "Đang nhận dạng";
+  status.textContent = "Đang upload audio và chạy FunASR…";
+  try {
+    const response = await fetch("/api/market/news/audio/transcript", {
+      method: "POST",
+      headers: { "X-Dashboard-Token": state.csrf },
+      body: formData,
+    });
+    let data = {};
+    try {
+      data = await response.json();
+    } catch (_) {}
+    if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+    state.youtubeSummary = data;
+    status.textContent = "Đã nhận dạng audio local";
+    renderYoutubeSummary();
+    showToast("Đã xuất transcript từ audio");
+  } catch (error) {
+    status.textContent = "Không nhận dạng được audio";
+    showToast(error.message, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Import audio";
   }
 }
 function renderEconomicEvents() {
@@ -2533,6 +2570,7 @@ $$("#newsSortFilters button").forEach((button) =>
 );
 $("#newsSearch").addEventListener("input", renderMarketNews);
 $("#youtubeSummaryForm").addEventListener("submit", summarizeYoutubeNews);
+$("#audioTranscriptForm").addEventListener("submit", uploadAudioTranscript);
 $("#impactFilter").addEventListener("input", (event) => {
   $("#impactFilterValue").textContent = `${event.target.value}+`;
   renderMarketNews();
