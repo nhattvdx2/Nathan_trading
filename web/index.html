@@ -773,6 +773,76 @@
       </form>
     </dialog>
 
+    <dialog id="hourlyPlanDialog" class="compact-dialog">
+      <form id="hourlyPlanForm" method="dialog">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">Plan giao dịch theo giờ</p>
+            <h2>Tạo plan giờ</h2>
+          </div>
+          <button
+            type="button"
+            id="closeHourlyPlanDialogBtn"
+            class="icon-button"
+            aria-label="Đóng"
+          >
+            ×
+          </button>
+        </div>
+        <div class="form-section form-grid">
+          <label class="span-2"
+            >Mốc thời gian<input
+              id="hourlyPlanTimeRange"
+              type="text"
+              placeholder="00:00 - 08:00"
+              required
+          /></label>
+          <label class="span-2"
+            >Target ($)<input
+              id="hourlyPlanTarget"
+              type="number"
+              min="0"
+              step="any"
+              required
+          /></label>
+          <label
+            >XAU<input
+              id="hourlyPlanXau"
+              type="number"
+              min="0.000001"
+              step="any"
+              required
+          /></label>
+          <label
+            >NAS100<input
+              id="hourlyPlanNas"
+              type="number"
+              min="0.000001"
+              step="any"
+              required
+          /></label>
+          <label
+            >S&amp;P 500<input
+              id="hourlyPlanSp"
+              type="number"
+              min="0.000001"
+              step="any"
+              required
+          /></label>
+        </div>
+        <div class="dialog-actions">
+          <button
+            type="button"
+            id="cancelHourlyPlanBtn"
+            class="button secondary"
+          >
+            Hủy
+          </button>
+          <button type="submit" class="button primary">Tạo plan giờ</button>
+        </div>
+      </form>
+    </dialog>
+
     <dialog id="tradeDialog">
       <form id="tradeForm" method="dialog">
         <div class="dialog-heading">

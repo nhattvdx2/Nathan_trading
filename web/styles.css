@@ -406,6 +406,7 @@ dialog::backdrop {
 }
 #planForm,
 #levelForm,
+#hourlyPlanForm,
 #tradeForm,
 #cashFlowForm {
   padding: 24px;
@@ -1275,7 +1276,7 @@ label textarea {
 }
 .daily-session-card h3 {
   margin: 6px 0 14px;
-  font-size: 24px;
+  font-size: 21px;
   letter-spacing: 0;
 }
 .daily-plan-card-grid {
@@ -1300,17 +1301,17 @@ label textarea {
 }
 .daily-plan-card-item dd {
   margin: 0;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 800;
 }
 .daily-plan-card-item input {
   width: 100%;
-  height: 36px;
+  height: 30px;
   padding: 0;
   border: 0;
   color: var(--text);
   background: transparent;
-  font-size: 19px;
+  font-size: 15px;
   font-weight: 800;
 }
 .daily-session-card dl {
@@ -1332,18 +1333,18 @@ label textarea {
   text-align: right;
 }
 .daily-session-sizes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
   margin: 16px 0 12px;
 }
 .daily-session-sizes label,
 .daily-session-sizes span {
   min-width: 0;
-  padding: 8px;
-  border: 1px solid #27313b;
-  border-radius: 8px;
-  background: #0a1015;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   font-size: 11px;
 }
 .daily-session-size-field {
@@ -1359,17 +1360,17 @@ label textarea {
   color: var(--text);
   border: 0;
   background: transparent;
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 800;
 }
 .daily-session-sizes input {
-  width: 100%;
+  width: 42px;
   min-width: 0;
   padding: 0;
   border: 0;
   color: var(--text);
   background: transparent;
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 800;
 }
 .delete-hourly-plan {

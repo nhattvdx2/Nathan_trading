@@ -586,6 +586,14 @@ function editablePlanSize(planId, symbol, value) {
   return `<label class="daily-session-size-field"><span>${label}:</span><input class="hourly-plan-size-input" data-plan-id="${escapeHtml(planId)}" data-symbol="${symbol}" type="number" min="0.000001" step="any" value="${value ?? ""}"></label>`;
 }
 
+function parseHourlyTimeRange(value) {
+  const match = String(value || "").match(
+    /^\s*(\d{2}:\d{2})\s*[-–]\s*(\d{2}:\d{2})\s*$/,
+  );
+  if (!match) return null;
+  return { start_time: match[1], end_time: match[2] };
+}
+
 function defaultHourlyPlan(plans) {
   const previous = plans[plans.length - 1],
     start = previous?.end_time || "00:00",
@@ -598,6 +606,19 @@ function defaultHourlyPlan(plans) {
     target: null,
     instruments: { XAU: 0.01, NAS100: 0.1, SP500: 0.1 },
   };
+}
+
+function openHourlyPlanDialog(date) {
+  const plans = normalizeDailyPlanState(state.dailyPlans[date]).hourly_plans,
+    draft = defaultHourlyPlan(plans);
+  $("#hourlyPlanTimeRange").value = `${draft.start_time} - ${draft.end_time}`;
+  $("#hourlyPlanTarget").value = "";
+  $("#hourlyPlanXau").value = draft.instruments.XAU;
+  $("#hourlyPlanNas").value = draft.instruments.NAS100;
+  $("#hourlyPlanSp").value = draft.instruments.SP500;
+  $("#hourlyPlanForm").dataset.date = date;
+  $("#hourlyPlanDialog").showModal();
+  $("#hourlyPlanTimeRange").focus();
 }
 
 async function persistDailyTradingPlan(date, plan, message = "Đã lưu kế hoạch giao dịch") {
@@ -635,31 +656,23 @@ function bindDailyTradingPlanActions(date) {
       showToast(error.message, true);
     }
   });
-  $("#addHourlyPlanBtn")?.addEventListener("click", async () => {
-    const plan = normalizeDailyPlanState(state.dailyPlans[date]);
-    plan.hourly_plans.push(defaultHourlyPlan(plan.hourly_plans));
-    try {
-      await persistDailyTradingPlan(date, plan, "Đã tạo plan giờ");
-    } catch (error) {
-      showToast(error.message, true);
-    }
-  });
+  $("#addHourlyPlanBtn")?.addEventListener("click", () =>
+    openHourlyPlanDialog(date),
+  );
   $$(".hourly-plan-input").forEach((input) =>
     input.addEventListener("change", async (event) => {
       const plan = normalizeDailyPlanState(state.dailyPlans[date]),
         item = plan.hourly_plans.find((entry) => entry.id === event.target.dataset.planId);
       if (!item) return;
       if (event.target.dataset.field === "time_range") {
-        const match = event.target.value.match(
-          /^\s*(\d{2}:\d{2})\s*[-–]\s*(\d{2}:\d{2})\s*$/,
-        );
-        if (!match) {
+        const range = parseHourlyTimeRange(event.target.value);
+        if (!range) {
           showToast("Mốc thời gian cần có dạng 00:00 - 08:00", true);
           renderDailyTradingPlan();
           return;
         }
-        item.start_time = match[1];
-        item.end_time = match[2];
+        item.start_time = range.start_time;
+        item.end_time = range.end_time;
       } else {
         item[event.target.dataset.field] =
           event.target.dataset.field === "target"
@@ -991,6 +1004,39 @@ $("#levelForm").addEventListener("submit", async (event) => {
   } catch (error) {
     state.levels = previous;
     renderLevels();
+    showToast(error.message, true);
+  }
+});
+
+$("#closeHourlyPlanDialogBtn").addEventListener("click", () =>
+  $("#hourlyPlanDialog").close(),
+);
+$("#cancelHourlyPlanBtn").addEventListener("click", () =>
+  $("#hourlyPlanDialog").close(),
+);
+$("#hourlyPlanForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const date = event.currentTarget.dataset.date,
+    range = parseHourlyTimeRange($("#hourlyPlanTimeRange").value);
+  if (!range) {
+    showToast("Mốc thời gian cần có dạng 00:00 - 08:00", true);
+    return;
+  }
+  const plan = normalizeDailyPlanState(state.dailyPlans[date]);
+  plan.hourly_plans.push({
+    id: newId(),
+    ...range,
+    target: readNumber("#hourlyPlanTarget"),
+    instruments: {
+      XAU: readNumber("#hourlyPlanXau"),
+      NAS100: readNumber("#hourlyPlanNas"),
+      SP500: readNumber("#hourlyPlanSp"),
+    },
+  });
+  try {
+    await persistDailyTradingPlan(date, plan, "Đã tạo plan giờ");
+    $("#hourlyPlanDialog").close();
+  } catch (error) {
     showToast(error.message, true);
   }
 });
