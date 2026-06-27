@@ -195,6 +195,12 @@ def _normalize_hourly_plan(payload: Any) -> dict[str, Any]:
     max_trades = _number(raw.get("max_trades"))
     if max_trades is not None and not max_trades.is_integer():
         raise ValueError("Tổng số lệnh được phép thực hiện phải là số nguyên")
+    max_concurrent_trades = _number(raw.get("max_concurrent_trades"))
+    if max_concurrent_trades is not None and not max_concurrent_trades.is_integer():
+        raise ValueError("Số lệnh tại một thời điểm phải là số nguyên")
+    hourly_trade_limit = _number(raw.get("hourly_trade_limit"))
+    if hourly_trade_limit is not None and not hourly_trade_limit.is_integer():
+        raise ValueError("Số lệnh được thực hiện trong 1h phải là số nguyên")
     instruments_raw = raw.get("instruments")
     instruments_raw = instruments_raw if isinstance(instruments_raw, dict) else {}
     instruments = {}
@@ -213,6 +219,13 @@ def _normalize_hourly_plan(payload: Any) -> dict[str, Any]:
         "end_time": _time(raw.get("end_time", raw.get("entry_end"))),
         "target": _number(raw.get("target", raw.get("expected_profit"))),
         "max_trades": int(max_trades) if max_trades is not None else None,
+        "max_concurrent_trades": int(max_concurrent_trades)
+        if max_concurrent_trades is not None
+        else None,
+        "hourly_trade_limit": int(hourly_trade_limit)
+        if hourly_trade_limit is not None
+        else None,
+        "allow_pyramiding": bool(raw.get("allow_pyramiding")),
         "strategy": _text(raw.get("strategy"), 1000),
         "instruments": instruments,
     }
@@ -412,6 +425,9 @@ class TradingJournalStore:
                                     "end_time": "",
                                     "target": plan.get("expected_profit"),
                                     "max_trades": None,
+                                    "max_concurrent_trades": None,
+                                    "hourly_trade_limit": None,
+                                    "allow_pyramiding": False,
                                     "strategy": "",
                                     "instruments": deepcopy(DEFAULT_SIZES),
                                 }
@@ -431,6 +447,9 @@ class TradingJournalStore:
                                 "end_time": "",
                                 "target": plan,
                                 "max_trades": None,
+                                "max_concurrent_trades": None,
+                                "hourly_trade_limit": None,
+                                "allow_pyramiding": False,
                                 "strategy": "",
                                 "instruments": deepcopy(DEFAULT_SIZES),
                             }

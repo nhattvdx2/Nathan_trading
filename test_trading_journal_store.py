@@ -36,6 +36,9 @@ class TradingJournalStoreTests(unittest.TestCase):
                     "end_time": "08:00",
                     "target": 25.5,
                     "max_trades": 5,
+                    "max_concurrent_trades": 2,
+                    "hourly_trade_limit": 3,
+                    "allow_pyramiding": True,
                     "strategy": "Follow London breakout",
                     "instruments": {"XAU": 0.02, "NAS100": 0.1, "SP500": 0.1},
                 }],
@@ -44,6 +47,9 @@ class TradingJournalStoreTests(unittest.TestCase):
             self.assertEqual(10, created["max_drawdown"])
             self.assertEqual(25.5, created["hourly_plans"][0]["target"])
             self.assertEqual(5, created["hourly_plans"][0]["max_trades"])
+            self.assertEqual(2, created["hourly_plans"][0]["max_concurrent_trades"])
+            self.assertEqual(3, created["hourly_plans"][0]["hourly_trade_limit"])
+            self.assertTrue(created["hourly_plans"][0]["allow_pyramiding"])
             self.assertEqual("Follow London breakout", created["hourly_plans"][0]["strategy"])
             self.assertEqual(0.02, created["hourly_plans"][0]["instruments"]["XAU"])
             self.assertIn("id", created["hourly_plans"][0])
@@ -85,6 +91,18 @@ class TradingJournalStoreTests(unittest.TestCase):
                     "max_drawdown": 5,
                     "hourly_plans": [{"target": 10, "max_trades": 1.5}],
                 })
+            with self.assertRaisesRegex(ValueError, "một thời điểm"):
+                store.set_daily_plan({
+                    "date": "2026-06-22",
+                    "max_drawdown": 5,
+                    "hourly_plans": [{"target": 10, "max_concurrent_trades": 1.5}],
+                })
+            with self.assertRaisesRegex(ValueError, "trong 1h"):
+                store.set_daily_plan({
+                    "date": "2026-06-22",
+                    "max_drawdown": 5,
+                    "hourly_plans": [{"target": 10, "hourly_trade_limit": 1.5}],
+                })
 
     def test_daily_profit_plan_reads_legacy_numeric_value(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -93,6 +111,9 @@ class TradingJournalStoreTests(unittest.TestCase):
             plan = TradingJournalStore(path).list_daily_plans()["2026-06-22"]
             self.assertEqual(25, plan["hourly_plans"][0]["target"])
             self.assertIsNone(plan["hourly_plans"][0]["max_trades"])
+            self.assertIsNone(plan["hourly_plans"][0]["max_concurrent_trades"])
+            self.assertIsNone(plan["hourly_plans"][0]["hourly_trade_limit"])
+            self.assertFalse(plan["hourly_plans"][0]["allow_pyramiding"])
             self.assertEqual("XAU", next(iter(plan["hourly_plans"][0]["instruments"].keys())))
             self.assertIsNone(plan["max_drawdown"])
 

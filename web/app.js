@@ -16,7 +16,6 @@ const state = {
   planMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   selectedPlanDate: null,
   editingDailyPlan: false,
-  editingDailyMaxDrawdown: false,
   dailyTradingPlanDate: null,
   marketView: "news",
   newsMarket: "all",
@@ -85,8 +84,10 @@ function showToast(message, error = false) {
   showToast.timer = setTimeout(() => toast.classList.add("hidden"), 3500);
 }
 async function api(path, options = {}) {
-  const config = { ...options, headers: { ...(options.headers || {}) } };
-  if (config.method && config.method !== "GET")
+  const { retryCsrf = true, ...fetchOptions } = options,
+    config = { ...fetchOptions, headers: { ...(fetchOptions.headers || {}) } },
+    isWrite = config.method && config.method !== "GET";
+  if (isWrite)
     config.headers["X-Dashboard-Token"] = state.csrf;
   if (config.body) config.headers["Content-Type"] = "application/json";
   const response = await fetch(path, config);
@@ -94,6 +95,11 @@ async function api(path, options = {}) {
   try {
     body = await response.json();
   } catch (_) {}
+  if (response.status === 403 && isWrite && retryCsrf) {
+    const freshConfig = await api("/api/config", { retryCsrf: false });
+    state.csrf = freshConfig.csrf_token;
+    return api(path, { ...options, retryCsrf: false });
+  }
   if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
   return body;
 }
@@ -528,6 +534,9 @@ function normalizeDailyPlanState(plan = {}) {
           end_time: item.end_time || "",
           target: item.target ?? null,
           max_trades: item.max_trades ?? null,
+          max_concurrent_trades: item.max_concurrent_trades ?? null,
+          hourly_trade_limit: item.hourly_trade_limit ?? null,
+          allow_pyramiding: Boolean(item.allow_pyramiding),
           strategy: item.strategy || "",
           instruments: {
             XAU: item.instruments?.XAU ?? 0.01,
@@ -554,7 +563,17 @@ function hourlyPlanWindow(sessionStart, plan) {
 }
 
 function hourlyPlanPerformance(window, now = new Date()) {
-  if (!window) return { pnl: 0, peak: 0, trough: 0, entries: 0, trades: 0 };
+  if (!window) {
+    return {
+      pnl: 0,
+      peak: 0,
+      trough: 0,
+      entries: 0,
+      trades: 0,
+      openTrades: 0,
+      closedOpenedTrades: 0,
+    };
+  }
   const endLimit = new Date(Math.min(window.end, now)),
     closed = state.trades
       .filter((trade) => {
@@ -575,28 +594,40 @@ function hourlyPlanPerformance(window, now = new Date()) {
     peak = Math.max(peak, pnl);
     trough = Math.min(trough, pnl);
   });
-  const entries = state.trades.filter((trade) => {
+  const openedTrades = state.trades.filter((trade) => {
     if (!trade.opened_at) return false;
     const opened = new Date(trade.opened_at);
     return opened > window.start && opened <= endLimit;
-  }).length;
-  return { pnl, peak, trough, entries, trades: closed.length, wins, losses };
+  });
+  const openTrades = openedTrades.filter((trade) => !trade.closed_at).length,
+    closedOpenedTrades = openedTrades.filter((trade) => Boolean(trade.closed_at)).length;
+  return {
+    pnl,
+    peak,
+    trough,
+    entries: openedTrades.length,
+    trades: closed.length,
+    openTrades,
+    closedOpenedTrades,
+    wins,
+    losses,
+  };
 }
 
 function planMetric(label, value, tone = null) {
   return `<div class="daily-plan-card-item"><dt>${label}</dt><dd class="${tone > 0 ? "positive" : tone < 0 ? "negative" : ""}">${value}</dd></div>`;
 }
 
-function editablePlanField(planId, field, label, value, type = "text") {
-  return `<label class="daily-plan-card-item editable"><span>${label}</span><input class="hourly-plan-input" data-plan-id="${escapeHtml(planId)}" data-field="${field}" type="${type}" ${type === "number" ? 'min="0" step="any"' : ""} value="${escapeHtml(value)}"></label>`;
+function readonlyPlanField(label, value) {
+  return `<div class="daily-plan-card-item"><dt>${label}</dt><dd>${escapeHtml(value ?? "—")}</dd></div>`;
 }
 
-function editablePlanTimeRange(plan) {
+function planTimeRangeValue(plan) {
   const value =
     plan.start_time || plan.end_time
       ? `${plan.start_time || "00:00"} - ${plan.end_time || "00:00"}`
       : "";
-  return editablePlanField(plan.id, "time_range", "Mốc thời gian", value);
+  return value || "—";
 }
 
 function editablePlanSize(planId, symbol, value) {
@@ -612,33 +643,72 @@ function parseHourlyTimeRange(value) {
   return { start_time: match[1], end_time: match[2] };
 }
 
+function hourlyRangeToMinutes(range) {
+  const toMinutes = (value) => {
+    const [hours, minutes] = value.split(":").map(Number);
+    return hours * 60 + minutes;
+  };
+  const start = toMinutes(range.start_time);
+  let end = toMinutes(range.end_time);
+  if (end <= start) end += 24 * 60;
+  return { start, end };
+}
+
+function hourlyRangesOverlap(first, second) {
+  const a = hourlyRangeToMinutes(first),
+    b = hourlyRangeToMinutes(second);
+  return a.start < b.end && b.start < a.end;
+}
+
+function hasOverlappingHourlyPlan(plans, range, excludeId = null) {
+  return plans.some((plan) => {
+    if (excludeId && plan.id === excludeId) return false;
+    if (!plan.start_time || !plan.end_time) return false;
+    return hourlyRangesOverlap(plan, range);
+  });
+}
+
 function defaultHourlyPlan(plans) {
   const previous = plans[plans.length - 1],
     start = previous?.end_time || "00:00",
     [hours] = start.split(":").map(Number),
-    end = `${String((Number.isFinite(hours) ? hours + 8 : 8) % 24).padStart(2, "0")}:00`;
+    end = `${String((Number.isFinite(hours) ? hours + 4 : 4) % 24).padStart(2, "0")}:00`;
   return {
     id: newId(),
     start_time: start,
     end_time: end,
-    target: null,
-    max_trades: null,
-    strategy: "",
-    instruments: { XAU: 0.01, NAS100: 0.1, SP500: 0.1 },
+    target: previous?.target ?? null,
+    max_trades: previous?.max_trades ?? null,
+    max_concurrent_trades: previous?.max_concurrent_trades ?? null,
+    hourly_trade_limit: previous?.hourly_trade_limit ?? null,
+    allow_pyramiding: Boolean(previous?.allow_pyramiding),
+    strategy: previous?.strategy || "",
+    instruments: {
+      XAU: previous?.instruments?.XAU ?? 0.01,
+      NAS100: previous?.instruments?.NAS100 ?? 0.1,
+      SP500: previous?.instruments?.SP500 ?? 0.1,
+    },
   };
 }
 
-function openHourlyPlanDialog(date) {
+function openHourlyPlanDialog(date, planId = null) {
   const plans = normalizeDailyPlanState(state.dailyPlans[date]).hourly_plans,
-    draft = defaultHourlyPlan(plans);
+    existing = planId ? plans.find((plan) => plan.id === planId) : null,
+    draft = existing || defaultHourlyPlan(plans);
+  $("#hourlyPlanDialogTitle").textContent = existing ? "Sửa plan giờ" : "Tạo plan giờ";
+  $("#saveHourlyPlanBtn").textContent = existing ? "Lưu plan giờ" : "Tạo plan giờ";
   $("#hourlyPlanTimeRange").value = `${draft.start_time} - ${draft.end_time}`;
-  $("#hourlyPlanTarget").value = "";
-  $("#hourlyPlanMaxTrades").value = "";
-  $("#hourlyPlanStrategy").value = "";
+  $("#hourlyPlanTarget").value = draft.target ?? "";
+  $("#hourlyPlanMaxTrades").value = draft.max_trades ?? "";
+  $("#hourlyPlanMaxConcurrentTrades").value = draft.max_concurrent_trades ?? "";
+  $("#hourlyPlanHourlyTradeLimit").value = draft.hourly_trade_limit ?? "";
+  $("#hourlyPlanAllowPyramiding").checked = Boolean(draft.allow_pyramiding);
+  $("#hourlyPlanStrategy").value = draft.strategy;
   $("#hourlyPlanXau").value = draft.instruments.XAU;
   $("#hourlyPlanNas").value = draft.instruments.NAS100;
   $("#hourlyPlanSp").value = draft.instruments.SP500;
   $("#hourlyPlanForm").dataset.date = date;
+  $("#hourlyPlanForm").dataset.planId = existing?.id || "";
   $("#hourlyPlanDialog").showModal();
   $("#hourlyPlanTimeRange").focus();
 }
@@ -658,20 +728,9 @@ async function persistDailyTradingPlan(date, plan, message = "Đã lưu kế ho�
 }
 
 function bindDailyTradingPlanActions(date) {
-  $("#editDailyMaxDrawdownBtn")?.addEventListener("click", () => {
-    state.editingDailyMaxDrawdown = true;
-    renderDailyTradingPlan();
-    $("#dailyMaxDrawdownInput")?.focus();
-  });
-  $("#cancelDailyMaxDrawdownBtn")?.addEventListener("click", () => {
-    state.editingDailyMaxDrawdown = false;
-    renderDailyTradingPlan();
-  });
-  $("#dailyMaxDrawdownForm")?.addEventListener("submit", async (event) => {
-    event.preventDefault();
+  $("#dailyMaxDrawdownInput")?.addEventListener("change", async () => {
     const plan = normalizeDailyPlanState(state.dailyPlans[date]);
     plan.max_drawdown = readNumber("#dailyMaxDrawdownInput");
-    state.editingDailyMaxDrawdown = false;
     try {
       await persistDailyTradingPlan(date, plan, "Đã lưu Max Drawdown");
     } catch (error) {
@@ -681,45 +740,10 @@ function bindDailyTradingPlanActions(date) {
   $("#addHourlyPlanBtn")?.addEventListener("click", () =>
     openHourlyPlanDialog(date),
   );
-  $$(".hourly-plan-input").forEach((input) =>
-    input.addEventListener("change", async (event) => {
-      const plan = normalizeDailyPlanState(state.dailyPlans[date]),
-        item = plan.hourly_plans.find((entry) => entry.id === event.target.dataset.planId);
-      if (!item) return;
-      if (event.target.dataset.field === "time_range") {
-        const range = parseHourlyTimeRange(event.target.value);
-        if (!range) {
-          showToast("Mốc thời gian cần có dạng 00:00 - 08:00", true);
-          renderDailyTradingPlan();
-          return;
-        }
-        item.start_time = range.start_time;
-        item.end_time = range.end_time;
-      } else {
-        item[event.target.dataset.field] =
-          event.target.dataset.field === "target"
-            ? parseNumberValue(event.target.value)
-            : event.target.value;
-      }
-      try {
-        await persistDailyTradingPlan(date, plan);
-      } catch (error) {
-        showToast(error.message, true);
-      }
-    }),
-  );
-  $$(".hourly-plan-size-input").forEach((input) =>
-    input.addEventListener("change", async (event) => {
-      const plan = normalizeDailyPlanState(state.dailyPlans[date]),
-        item = plan.hourly_plans.find((entry) => entry.id === event.target.dataset.planId);
-      if (!item) return;
-      item.instruments[event.target.dataset.symbol] = parseNumberValue(event.target.value);
-      try {
-        await persistDailyTradingPlan(date, plan);
-      } catch (error) {
-        showToast(error.message, true);
-      }
-    }),
+  $$(".edit-hourly-plan").forEach((button) =>
+    button.addEventListener("click", () =>
+      openHourlyPlanDialog(date, button.dataset.planId),
+    ),
   );
   $$(".delete-hourly-plan").forEach((button) =>
     button.addEventListener("click", async () => {
@@ -796,7 +820,7 @@ function renderDailyTradingPlan() {
   root.innerHTML = `<div class="daily-trading-metrics">${metrics
     .map(([label, value, note, tone]) => `<article><span>${label}</span><strong class="${tone > 0 ? "positive" : tone < 0 ? "negative" : ""}">${value}</strong><small>${note}</small></article>`)
     .join("")}
-    <article class="daily-max-drawdown-card"><span>Max Drawdown</span>${state.editingDailyMaxDrawdown ? `<form id="dailyMaxDrawdownForm" class="daily-max-drawdown-form"><input id="dailyMaxDrawdownInput" type="number" min="0" step="any" value="${dailyPlan.max_drawdown ?? ""}" autofocus><button type="submit" class="icon-button" aria-label="Lưu Max Drawdown" title="Lưu">✓</button><button type="button" id="cancelDailyMaxDrawdownBtn" class="icon-button" aria-label="Hủy" title="Hủy">×</button></form>` : `<strong>${money(dailyPlan.max_drawdown)}</strong><button type="button" id="editDailyMaxDrawdownBtn" class="icon-button daily-metric-edit" aria-label="Sửa Max Drawdown" title="Sửa Max Drawdown">✎</button>`}<small>Nhập tay</small></article></div>
+    <article class="daily-max-drawdown-card editable"><span>Max Drawdown</span><input id="dailyMaxDrawdownInput" class="daily-max-drawdown-input" type="number" min="0" step="any" value="${dailyPlan.max_drawdown ?? ""}"><small>Nhập tay</small></article></div>
     <div class="daily-session-heading"><div><p class="eyebrow">Plan giao dịch theo giờ</p><h3>Các mốc trong ngày</h3></div><button id="addHourlyPlanBtn" type="button" class="button primary small">+ Tạo plan giờ</button></div>
     ${plans.length ? `<div class="daily-session-grid">${plans
       .map(
@@ -808,13 +832,13 @@ function renderDailyTradingPlan() {
           status = !window || targetValue == null ? "unconfigured" : isFuturePlan ? "future" : active ? "active" : effectiveNow < window.start ? "waiting" : performance.pnl >= targetValue ? "passed" : "failed",
           title = window ? `${phaseClock(window.start)} – ${phaseClock(window.end, true)}` : "Chưa có khung giờ";
         return `<article class="daily-session-card phase-${status}${active ? " active-session" : ""}" data-plan-id="${escapeHtml(plan.id)}"><div class="daily-session-title"><h3>${title}</h3><span>${statusLabels[status]}</span></div><div class="daily-plan-card-grid">
-          ${editablePlanTimeRange(plan)}
-          ${editablePlanField(plan.id, "target", "Target", plan.target ?? "", "number")}
+          ${readonlyPlanField("Mốc thời gian", planTimeRangeValue(plan))}
+          ${readonlyPlanField("Target", plan.target ?? "—")}
           ${planMetric("P&L phase", signedMoney(performance.pnl), performance.pnl)}
           ${planMetric("Đỉnh/Đáy P&L", `${signedMoney(performance.peak)} / ${signedMoney(performance.trough)}`, performance.peak || performance.trough)}
-          ${planMetric("Tổng lệnh", `${performance.entries} vào / ${performance.trades} đóng / ${plan.max_trades ?? "—"} tối đa`)}
+          ${planMetric("Lệnh đang thực hiện/đóng/max", `${performance.openTrades} / ${performance.closedOpenedTrades} / ${plan.max_trades ?? "—"}`)}
           ${planMetric("Win / Loss", `${performance.wins} / ${performance.losses}`)}
-        </div><div class="daily-session-sizes">${["XAU", "NAS100", "SP500"].map((symbol) => editablePlanSize(plan.id, symbol, plan.instruments?.[symbol])).join("")}</div><div class="daily-session-strategy"><span>Chiến lược giao dịch</span><p>${escapeHtml(plan.strategy || "—")}</p></div><button type="button" class="icon-button delete-hourly-plan" data-plan-id="${escapeHtml(plan.id)}" aria-label="Xóa plan giờ" title="Xóa plan giờ">×</button></article>`;
+        </div><div class="daily-session-sizes">${["XAU", "NAS100", "SP500"].map((symbol) => editablePlanSize(plan.id, symbol, plan.instruments?.[symbol])).join("")}</div><div class="daily-session-strategy"><span>Chiến lược giao dịch</span><p>${escapeHtml(plan.strategy || "—")}</p></div><button type="button" class="icon-button edit-hourly-plan" data-plan-id="${escapeHtml(plan.id)}" aria-label="Sửa plan giờ" title="Sửa plan giờ">✎</button><button type="button" class="icon-button delete-hourly-plan" data-plan-id="${escapeHtml(plan.id)}" aria-label="Xóa plan giờ" title="Xóa plan giờ">×</button></article>`;
       })
       .join("")}</div>` : `<div class="empty-state">Chưa có plan giờ. Bấm “Tạo plan giờ” để tạo card đầu tiên.</div>`}`;
   bindDailyTradingPlanActions(session.key);
@@ -1055,26 +1079,45 @@ $("#cancelHourlyPlanBtn").addEventListener("click", () =>
 $("#hourlyPlanForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const date = event.currentTarget.dataset.date,
+    editingPlanId = event.currentTarget.dataset.planId || "",
     range = parseHourlyTimeRange($("#hourlyPlanTimeRange").value);
   if (!range) {
     showToast("Mốc thời gian cần có dạng 00:00 - 08:00", true);
     return;
   }
   const plan = normalizeDailyPlanState(state.dailyPlans[date]);
-  plan.hourly_plans.push({
-    id: newId(),
+  if (hasOverlappingHourlyPlan(plan.hourly_plans, range, editingPlanId)) {
+    showToast("Khung giờ này đã trùng với plan giờ đã có", true);
+    return;
+  }
+  const hourlyPlan = {
+    id: editingPlanId || newId(),
     ...range,
     target: readNumber("#hourlyPlanTarget"),
     max_trades: readNumber("#hourlyPlanMaxTrades"),
+    max_concurrent_trades: readNumber("#hourlyPlanMaxConcurrentTrades"),
+    hourly_trade_limit: readNumber("#hourlyPlanHourlyTradeLimit"),
+    allow_pyramiding: $("#hourlyPlanAllowPyramiding").checked,
     strategy: $("#hourlyPlanStrategy").value.trim(),
     instruments: {
       XAU: readNumber("#hourlyPlanXau"),
       NAS100: readNumber("#hourlyPlanNas"),
       SP500: readNumber("#hourlyPlanSp"),
     },
-  });
+  };
+  if (editingPlanId) {
+    plan.hourly_plans = plan.hourly_plans.map((item) =>
+      item.id === editingPlanId ? hourlyPlan : item,
+    );
+  } else {
+    plan.hourly_plans.push(hourlyPlan);
+  }
   try {
-    await persistDailyTradingPlan(date, plan, "Đã tạo plan giờ");
+    await persistDailyTradingPlan(
+      date,
+      plan,
+      editingPlanId ? "Đã lưu plan giờ" : "Đã tạo plan giờ",
+    );
     $("#hourlyPlanDialog").close();
   } catch (error) {
     showToast(error.message, true);

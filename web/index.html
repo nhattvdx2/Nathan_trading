@@ -782,7 +782,7 @@
         <div class="dialog-heading">
           <div>
             <p class="eyebrow">Plan giao dịch theo giờ</p>
-            <h2>Tạo plan giờ</h2>
+            <h2 id="hourlyPlanDialogTitle">Tạo plan giờ</h2>
           </div>
           <button
             type="button"
@@ -816,6 +816,24 @@
               min="0"
               step="1"
           /></label>
+          <label class="span-2"
+            >Số lệnh tại một thời điểm<input
+              id="hourlyPlanMaxConcurrentTrades"
+              type="number"
+              min="0"
+              step="1"
+          /></label>
+          <label class="span-2"
+            >Số lệnh được thực hiện trong 1h<input
+              id="hourlyPlanHourlyTradeLimit"
+              type="number"
+              min="0"
+              step="1"
+          /></label>
+          <label class="checkbox-label span-2">
+            <input id="hourlyPlanAllowPyramiding" type="checkbox" />Được phép
+            nhồi lệnh
+          </label>
           <label class="span-2"
             >Chiến lược giao dịch<textarea
               id="hourlyPlanStrategy"
@@ -855,7 +873,9 @@
           >
             Hủy
           </button>
-          <button type="submit" class="button primary">Tạo plan giờ</button>
+          <button id="saveHourlyPlanBtn" type="submit" class="button primary">
+            Tạo plan giờ
+          </button>
         </div>
       </form>
     </dialog>
