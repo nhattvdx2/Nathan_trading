@@ -135,9 +135,6 @@ $("#dailyTradingPlanDateInput").addEventListener("change", (event) => {
   state.dailyTradingPlanDate = event.target.value || localToday();
   renderDailyTradingPlan();
 });
-$("#dailyTradingPlanTodayBtn").addEventListener("click", () =>
-  openDailyTradingPlanDate(localToday()),
-);
 
 function metricCard(label, value, note, severity = "normal") {
   return `<div class="metric-card ${severity}"><div class="metric-label">${label}</div><div class="metric-value">${value}</div><div class="metric-note">${note}</div></div>`;
@@ -753,7 +750,10 @@ function renderDailyTradingPlan() {
     now = new Date(),
     selectedDate = selectedDailyTradingPlanDate(),
     session = tradingSessionForDate(selectedDate),
-    effectiveNow = selectedDate === localToday() ? now : session.end,
+    today = localToday(),
+    isFuturePlan = selectedDate > today,
+    isTodayPlan = selectedDate === today,
+    effectiveNow = isTodayPlan ? now : isFuturePlan ? session.start : session.end,
     nextSessionDate = new Date(session.end);
   state.dailyTradingPlanDate = selectedDate;
   $("#dailyTradingPlanDateInput").value = selectedDate;
@@ -775,11 +775,11 @@ function renderDailyTradingPlan() {
     remainingTarget = target - sessionPnl,
     wins = sessionClosed.filter((trade) => trade.pnl > 0).length,
     losses = sessionClosed.filter((trade) => trade.pnl < 0).length;
-  $("#dailyTradingPlanLevel").textContent = "00:00";
   const statusLabels = {
     passed: "Đạt target",
     active: "Đang thực hiện",
     waiting: "Chờ khung giờ",
+    future: "Chờ ngày plan",
     failed: "Chưa đạt Target",
     unconfigured: "Chưa cấu hình",
   };
@@ -800,9 +800,9 @@ function renderDailyTradingPlan() {
         (plan, index) => {
         const window = hourlyPlanWindow(session.start, plan),
           performance = hourlyPlanPerformance(window, effectiveNow),
-          active = selectedDate === localToday() && window && now >= window.start && now <= window.end,
+          active = isTodayPlan && window && now >= window.start && now <= window.end,
           targetValue = plan.target == null ? null : Number(plan.target),
-          status = !window || targetValue == null ? "unconfigured" : active ? "active" : effectiveNow < window.start ? "waiting" : performance.pnl >= targetValue ? "passed" : "failed",
+          status = !window || targetValue == null ? "unconfigured" : isFuturePlan ? "future" : active ? "active" : effectiveNow < window.start ? "waiting" : performance.pnl >= targetValue ? "passed" : "failed",
           title = window ? `${phaseClock(window.start)} – ${phaseClock(window.end, true)}` : "Chưa có khung giờ";
         return `<article class="daily-session-card phase-${status}${active ? " active-session" : ""}" data-plan-id="${escapeHtml(plan.id)}"><div class="daily-session-title"><strong>Card ${String(index + 1).padStart(2, "0")}</strong><span>${statusLabels[status]}</span></div><h3>${title}</h3><div class="daily-plan-card-grid">
           ${editablePlanTimeRange(plan)}

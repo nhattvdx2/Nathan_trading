@@ -1258,6 +1258,7 @@ label textarea {
   opacity: 0.58;
 }
 .daily-session-card.phase-locked .daily-session-title span,
+.daily-session-card.phase-future .daily-session-title span,
 .daily-session-card.phase-waiting .daily-session-title span,
 .daily-session-card.phase-unconfigured .daily-session-title span {
   color: var(--muted);
