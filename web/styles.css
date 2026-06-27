@@ -1302,7 +1302,7 @@ label textarea {
 .daily-plan-card-item dd {
   margin: 0;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 400;
 }
 .daily-plan-card-item input {
   width: 100%;
@@ -1312,7 +1312,7 @@ label textarea {
   color: var(--text);
   background: transparent;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 400;
 }
 .daily-session-card dl {
   display: grid;
