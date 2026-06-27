@@ -1144,6 +1144,7 @@ label textarea {
   gap: 10px;
 }
 .daily-trading-metrics article {
+  position: relative;
   display: grid;
   gap: 5px;
   min-height: 112px;
@@ -1159,6 +1160,19 @@ label textarea {
 }
 .daily-trading-metrics strong {
   font-size: 19px;
+}
+.daily-max-drawdown-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.daily-max-drawdown-form input {
+  width: min(120px, 100%);
+}
+.daily-metric-edit {
+  position: absolute;
+  top: 10px;
+  right: 10px;
 }
 .daily-cap-progress {
   display: grid;
@@ -1183,20 +1197,17 @@ label textarea {
   margin: 34px 0 14px;
 }
 .daily-session-grid {
-  display: flex;
-  gap: 12px;
-  overflow-x: auto;
-  padding-bottom: 6px;
-  scroll-snap-type: x proximity;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
 }
 .daily-session-card {
-  min-width: 310px;
-  flex: 1 0 310px;
+  position: relative;
+  min-width: 0;
   padding: 18px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 8px;
   background: #10151a;
-  scroll-snap-align: start;
 }
 .daily-session-card.active-session {
   border-color: #667d2c;
@@ -1266,6 +1277,41 @@ label textarea {
   margin: 10px 0 14px;
   font-size: 17px;
 }
+.daily-plan-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.daily-plan-card-item {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #1f2933;
+  border-radius: 8px;
+  background: #0f151b;
+}
+.daily-plan-card-item dt,
+.daily-plan-card-item span {
+  display: block;
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 750;
+}
+.daily-plan-card-item dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+.daily-plan-card-item input {
+  width: 100%;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  color: var(--text);
+  background: transparent;
+  font-size: 16px;
+  font-weight: 800;
+}
 .daily-session-card dl {
   display: grid;
   gap: 8px;
@@ -1285,16 +1331,38 @@ label textarea {
   text-align: right;
 }
 .daily-session-sizes {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 7px;
-  flex-wrap: wrap;
   margin: 16px 0 12px;
 }
+.daily-session-sizes label,
 .daily-session-sizes span {
-  padding: 4px 7px;
-  border-radius: 6px;
-  background: #202832;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #27313b;
+  border-radius: 8px;
+  background: #0a1015;
   font-size: 11px;
+}
+.daily-session-sizes label span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-weight: 750;
+}
+.daily-session-sizes input {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  color: var(--text);
+  background: transparent;
+  font-weight: 800;
+}
+.delete-hourly-plan {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
 }
 .daily-session-card > p {
   margin: 0;

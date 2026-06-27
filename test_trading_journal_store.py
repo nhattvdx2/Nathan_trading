@@ -29,23 +29,34 @@ class TradingJournalStoreTests(unittest.TestCase):
             store = TradingJournalStore(Path(directory) / "journal.json")
 
             created = store.set_daily_plan({
-                "date": "2026-06-22", "expected_profit": 25.5,
-                "position_size": 0.2, "max_drawdown": 10,
-            })
-            self.assertEqual({
-                "date": "2026-06-22", "expected_profit": 25.5,
-                "position_size": 0.2, "max_drawdown": 10,
-            }, created)
-            self.assertEqual({"2026-06-22": {
-                "expected_profit": 25.5, "position_size": 0.2,
+                "date": "2026-06-22",
                 "max_drawdown": 10,
-            }}, store.list_daily_plans())
+                "hourly_plans": [{
+                    "start_time": "00:00",
+                    "end_time": "08:00",
+                    "target": 25.5,
+                    "instruments": {"XAU": 0.02, "NAS100": 0.1, "SP500": 0.1},
+                }],
+            })
+            self.assertEqual("2026-06-22", created["date"])
+            self.assertEqual(10, created["max_drawdown"])
+            self.assertEqual(25.5, created["hourly_plans"][0]["target"])
+            self.assertEqual(0.02, created["hourly_plans"][0]["instruments"]["XAU"])
+            self.assertIn("id", created["hourly_plans"][0])
+            self.assertEqual(created["hourly_plans"], store.list_daily_plans()["2026-06-22"]["hourly_plans"])
 
             store.set_daily_plan({
-                "date": "2026-06-22", "expected_profit": 30,
-                "position_size": 0.3, "max_drawdown": 12,
+                "date": "2026-06-22",
+                "max_drawdown": 12,
+                "hourly_plans": [{
+                    "start_time": "08:00",
+                    "end_time": "16:00",
+                    "target": 30,
+                }],
             })
-            self.assertEqual(30, store.list_daily_plans()["2026-06-22"]["expected_profit"])
+            plan = store.list_daily_plans()["2026-06-22"]
+            self.assertEqual(12, plan["max_drawdown"])
+            self.assertEqual(30, plan["hourly_plans"][0]["target"])
             self.assertTrue(store.delete_daily_plan("2026-06-22"))
             self.assertEqual({}, store.list_daily_plans())
 
@@ -54,13 +65,15 @@ class TradingJournalStoreTests(unittest.TestCase):
             store = TradingJournalStore(Path(directory) / "journal.json")
             with self.assertRaisesRegex(ValueError, "Ngày không hợp lệ"):
                 store.set_daily_plan({
-                    "date": "22-06-2026", "expected_profit": 10,
-                    "position_size": 0.1, "max_drawdown": 5,
+                    "date": "22-06-2026",
+                    "max_drawdown": 5,
+                    "hourly_plans": [{"target": 10}],
                 })
             with self.assertRaisesRegex(ValueError, "khoảng"):
                 store.set_daily_plan({
-                    "date": "2026-06-22", "expected_profit": -1,
-                    "position_size": 0.1, "max_drawdown": 5,
+                    "date": "2026-06-22",
+                    "max_drawdown": 5,
+                    "hourly_plans": [{"target": -1}],
                 })
 
     def test_daily_profit_plan_reads_legacy_numeric_value(self):
@@ -68,8 +81,8 @@ class TradingJournalStoreTests(unittest.TestCase):
             path = Path(directory) / "journal.json"
             path.write_text('{"daily_plans":{"2026-06-22":25}}', encoding="utf-8")
             plan = TradingJournalStore(path).list_daily_plans()["2026-06-22"]
-            self.assertEqual(25, plan["expected_profit"])
-            self.assertIsNone(plan["position_size"])
+            self.assertEqual(25, plan["hourly_plans"][0]["target"])
+            self.assertEqual("XAU", next(iter(plan["hourly_plans"][0]["instruments"].keys())))
             self.assertIsNone(plan["max_drawdown"])
 
     def test_buy_sell_pnl_cap_and_holding_time(self):

@@ -16,6 +16,7 @@ const state = {
   planMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   selectedPlanDate: null,
   editingDailyPlan: false,
+  editingDailyMaxDrawdown: false,
   marketView: "news",
   newsMarket: "all",
   newsSource: "all",
@@ -335,8 +336,7 @@ function phaseInfo(value = {}, name = "P") {
 
 function tradingSession(now = new Date()) {
   const start = new Date(now);
-  start.setHours(8, 0, 0, 0);
-  if (now < start) start.setDate(start.getDate() - 1);
+  start.setHours(0, 0, 0, 0);
   const end = new Date(start);
   end.setDate(end.getDate() + 1);
   return { start, end, key: localDateValue(start) };
@@ -502,34 +502,191 @@ function updateDailyPlanCountdowns(now = new Date()) {
   });
 }
 
+function normalizeDailyPlanState(plan = {}) {
+  return {
+    max_drawdown: plan?.max_drawdown ?? null,
+    hourly_plans: Array.isArray(plan?.hourly_plans)
+      ? plan.hourly_plans.map((item) => ({
+          id: item.id || newId(),
+          start_time: item.start_time || "",
+          end_time: item.end_time || "",
+          target: item.target ?? null,
+          instruments: {
+            XAU: item.instruments?.XAU ?? 0.01,
+            NAS100: item.instruments?.NAS100 ?? 0.1,
+            SP500: item.instruments?.SP500 ?? 0.1,
+          },
+        }))
+      : [],
+  };
+}
+
+function hourlyPlanWindow(sessionStart, plan) {
+  if (!plan.start_time || !plan.end_time) return null;
+  const atTime = (value) => {
+    const [hours, minutes] = value.split(":").map(Number),
+      result = new Date(sessionStart);
+    result.setHours(hours, minutes, 0, 0);
+    return result;
+  };
+  const start = atTime(plan.start_time),
+    end = atTime(plan.end_time);
+  if (end <= start) end.setDate(end.getDate() + 1);
+  return { start, end };
+}
+
+function hourlyPlanPerformance(window, now = new Date()) {
+  if (!window) return { pnl: 0, peak: 0, trough: 0, entries: 0, trades: 0 };
+  const endLimit = new Date(Math.min(window.end, now)),
+    closed = state.trades
+      .filter((trade) => {
+        if (trade.pnl == null || !trade.closed_at) return false;
+        const closedAt = new Date(trade.closed_at);
+        return closedAt > window.start && closedAt <= endLimit;
+      })
+      .sort((a, b) => a.closed_at.localeCompare(b.closed_at));
+  let pnl = 0,
+    peak = 0,
+    trough = 0;
+  closed.forEach((trade) => {
+    pnl += trade.pnl;
+    peak = Math.max(peak, pnl);
+    trough = Math.min(trough, pnl);
+  });
+  const entries = state.trades.filter((trade) => {
+    if (!trade.opened_at) return false;
+    const opened = new Date(trade.opened_at);
+    return opened > window.start && opened <= endLimit;
+  }).length;
+  return { pnl, peak, trough, entries, trades: closed.length };
+}
+
+function planMetric(label, value, tone = null) {
+  return `<div class="daily-plan-card-item"><dt>${label}</dt><dd class="${tone > 0 ? "positive" : tone < 0 ? "negative" : ""}">${value}</dd></div>`;
+}
+
+function editablePlanField(planId, field, label, value, type = "text") {
+  return `<label class="daily-plan-card-item editable"><span>${label}</span><input class="hourly-plan-input" data-plan-id="${escapeHtml(planId)}" data-field="${field}" type="${type}" ${type === "number" ? 'min="0" step="any"' : ""} value="${escapeHtml(value)}"></label>`;
+}
+
+function editablePlanSize(planId, symbol, value) {
+  const label = symbol === "SP500" ? "S&P 500" : symbol;
+  return `<label><span>${label}</span><input class="hourly-plan-size-input" data-plan-id="${escapeHtml(planId)}" data-symbol="${symbol}" type="number" min="0.000001" step="any" value="${value ?? ""}"></label>`;
+}
+
+function defaultHourlyPlan(plans) {
+  const previous = plans[plans.length - 1],
+    start = previous?.end_time || "00:00",
+    [hours] = start.split(":").map(Number),
+    end = `${String((Number.isFinite(hours) ? hours + 8 : 8) % 24).padStart(2, "0")}:00`;
+  return {
+    id: newId(),
+    start_time: start,
+    end_time: end,
+    target: null,
+    instruments: { XAU: 0.01, NAS100: 0.1, SP500: 0.1 },
+  };
+}
+
+async function persistDailyTradingPlan(date, plan, message = "Đã lưu kế hoạch giao dịch") {
+  const result = await api("/api/trading/daily-plans", {
+    method: "PUT",
+    body: JSON.stringify({ date, ...plan }),
+  });
+  state.dailyPlans[result.date] = {
+    max_drawdown: result.max_drawdown,
+    hourly_plans: result.hourly_plans,
+  };
+  renderDailyPlanCalendar();
+  renderDailyTradingPlan();
+  showToast(message);
+}
+
+function bindDailyTradingPlanActions(date) {
+  $("#editDailyMaxDrawdownBtn")?.addEventListener("click", () => {
+    state.editingDailyMaxDrawdown = true;
+    renderDailyTradingPlan();
+    $("#dailyMaxDrawdownInput")?.focus();
+  });
+  $("#cancelDailyMaxDrawdownBtn")?.addEventListener("click", () => {
+    state.editingDailyMaxDrawdown = false;
+    renderDailyTradingPlan();
+  });
+  $("#dailyMaxDrawdownForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const plan = normalizeDailyPlanState(state.dailyPlans[date]);
+    plan.max_drawdown = readNumber("#dailyMaxDrawdownInput");
+    state.editingDailyMaxDrawdown = false;
+    try {
+      await persistDailyTradingPlan(date, plan, "Đã lưu Max Drawdown");
+    } catch (error) {
+      showToast(error.message, true);
+    }
+  });
+  $("#addHourlyPlanBtn")?.addEventListener("click", async () => {
+    const plan = normalizeDailyPlanState(state.dailyPlans[date]);
+    plan.hourly_plans.push(defaultHourlyPlan(plan.hourly_plans));
+    try {
+      await persistDailyTradingPlan(date, plan, "Đã tạo plan giờ");
+    } catch (error) {
+      showToast(error.message, true);
+    }
+  });
+  $$(".hourly-plan-input").forEach((input) =>
+    input.addEventListener("change", async (event) => {
+      const plan = normalizeDailyPlanState(state.dailyPlans[date]),
+        item = plan.hourly_plans.find((entry) => entry.id === event.target.dataset.planId);
+      if (!item) return;
+      item[event.target.dataset.field] =
+        event.target.dataset.field === "target"
+          ? parseNumberValue(event.target.value)
+          : event.target.value;
+      try {
+        await persistDailyTradingPlan(date, plan);
+      } catch (error) {
+        showToast(error.message, true);
+      }
+    }),
+  );
+  $$(".hourly-plan-size-input").forEach((input) =>
+    input.addEventListener("change", async (event) => {
+      const plan = normalizeDailyPlanState(state.dailyPlans[date]),
+        item = plan.hourly_plans.find((entry) => entry.id === event.target.dataset.planId);
+      if (!item) return;
+      item.instruments[event.target.dataset.symbol] = parseNumberValue(event.target.value);
+      try {
+        await persistDailyTradingPlan(date, plan);
+      } catch (error) {
+        showToast(error.message, true);
+      }
+    }),
+  );
+  $$(".delete-hourly-plan").forEach((button) =>
+    button.addEventListener("click", async () => {
+      const plan = normalizeDailyPlanState(state.dailyPlans[date]);
+      plan.hourly_plans = plan.hourly_plans.filter(
+        (item) => item.id !== button.dataset.planId,
+      );
+      try {
+        await persistDailyTradingPlan(date, plan, "Đã xóa plan giờ");
+      } catch (error) {
+        showToast(error.message, true);
+      }
+    }),
+  );
+}
+
 function renderDailyTradingPlan() {
   const root = $("#dailyTradingPlanContent"),
     now = new Date(),
     session = tradingSession(now),
     nextSessionDate = new Date(session.end);
   $("#dailyTradingPlanDate").textContent =
-    `Phiên 08:00 ${session.start.toLocaleDateString("vi-VN")} – 08:00 ${nextSessionDate.toLocaleDateString("vi-VN")}`;
-  if (!state.levels.length) {
-    $("#dailyTradingPlanLevel").textContent = "Chưa có Level";
-    root.innerHTML = `<div class="empty-state">Hãy tạo Level trong Overview để hệ thống lập kế hoạch giao dịch ngày.</div>`;
-    return;
-  }
+    `Phiên giao dịch 00:00 ${session.start.toLocaleDateString("vi-VN")} – 00:00 ${nextSessionDate.toLocaleDateString("vi-VN")}`;
   const sessionStartCapital = capitalAt(session.start),
-    currentCapital = Number(state.currentCapital || 0),
-    ordered = state.levels
-      .map((level, index) => ({ level, index }))
-      .sort((a, b) => Number(a.level.cap || 0) - Number(b.level.cap || 0)),
-    selected = levelForCapital(ordered, sessionStartCapital),
-    level = selected.level,
-    next = ordered.find(
-      ({ level: item }) => Number(item.cap || 0) > sessionStartCapital,
-    ),
-    dailyOverride = state.dailyPlans[session.key],
-    target = Number(
-      dailyOverride?.expected_profit ?? level.target_expect ?? 0,
-    ),
-    maxDrawdown =
-      dailyOverride?.max_drawdown ?? level.max_drawdown ?? null,
+    dailyPlan = normalizeDailyPlanState(state.dailyPlans[session.key]),
+    plans = dailyPlan.hourly_plans,
+    target = plans.reduce((sum, item) => sum + Number(item.target || 0), 0),
     sessionClosed = state.trades.filter(
       (trade) => {
         if (trade.pnl == null || !trade.closed_at) return false;
@@ -538,211 +695,53 @@ function renderDailyTradingPlan() {
       },
     ),
     sessionPnl = sessionClosed.reduce((sum, trade) => sum + trade.pnl, 0),
-    remainingTarget = Math.max(target - sessionPnl, 0),
-    currentTime = now.toTimeString().slice(0, 5),
-    sourceLabel = dailyOverride ? "Theo plan ngày" : "Theo mục tiêu Level";
-  const metrics = [
-    ["Vốn đầu phiên 08:00", money(sessionStartCapital), "Dùng để chốt Level gốc"],
-    ["Vốn hiện tại", money(currentCapital), "Chỉ tính lại sau Max Drawdown ngày"],
-    ["Target phiên", money(target), sourceLabel],
-    ["P&L từ 08:00", signedMoney(sessionPnl), `${sessionClosed.length} lệnh đã đóng`],
-    ["Target còn lại", money(remainingTarget), target ? `${Math.min(Math.max((sessionPnl / target) * 100, 0), 100).toFixed(1)}% hoàn thành` : "Chưa đặt Target"],
-    ["Max Drawdown", money(maxDrawdown), sourceLabel],
-  ];
-  const basePhases = [level.p1, level.p2, level.p3].map(
-    (phase) => phase || emptyPhase(),
-  );
-  const slotWindows = basePhases.map((phase) => phaseWindow(session.start, phase)),
-    sequence = [],
-    phaseStates = [];
-  let phaseIndex = 0,
-    activeSelection = selected,
-    activeLevel = level,
-    phases = basePhases,
-    pauseUntil = null,
-    sessionRiskAlreadyHit = false,
-    dayRiskAnchor = session.start;
-  slotWindows.forEach((plannedWindow, slotIndex) => {
-    if (pauseUntil && plannedWindow && plannedWindow.start >= pauseUntil) {
-      const recalculatedCapital = capitalAt(plannedWindow.start);
-      activeSelection = levelForCapital(ordered, recalculatedCapital);
-      activeLevel = activeSelection.level;
-      phases = [activeLevel.p1, activeLevel.p2, activeLevel.p3].map(
-        (phase) => phase || emptyPhase(),
-      );
-      pauseUntil = null;
-      sessionRiskAlreadyHit = false;
-      dayRiskAnchor = plannedWindow.start;
-    }
-    const previous = phaseStates[slotIndex - 1],
-      previousWasRepeated =
-        previous && previous.slotIndex > 0 && sequence[slotIndex - 2] === previous.phaseIndex,
-      immediateStart =
-        previousWasRepeated && previous?.performance.passAt
-          ? nextMinute(previous.performance.passAt)
-          : null,
-      hasRemainingWindow =
-        immediateStart && previous.window && immediateStart < previous.window.end,
-      window = hasRemainingWindow
-        ? { start: immediateStart, end: previous.window.end }
-        : plannedWindow,
-      isRepeated = slotIndex > 0 && sequence[slotIndex - 1] === phaseIndex,
-      phase = phases[phaseIndex],
-      passTarget =
-        phase.target_expect_from ??
-        phase.target_total ??
-        phase.target_expect_to ??
-        null,
-      activeDailyMaxDrawdown =
-        dailyOverride?.max_drawdown ?? activeLevel.max_drawdown ?? null,
-      dailyRisk = cumulativeRiskFailure(
-        dayRiskAnchor,
-        window,
-        activeDailyMaxDrawdown,
-        now,
-      ),
-      performance = phaseTradePerformance(
-        phase,
-        window,
-        now,
-        passTarget,
-        { stopOnPass: isRepeated, stopAt: dailyRisk.riskFailedAt },
-      ),
-      sessionRiskFailed =
-        !sessionRiskAlreadyHit &&
-        dailyRisk.riskFailedAt != null,
-      riskFailed =
-        performance.riskFailedAt != null,
-      passed = performance.passAt != null;
-    let status = "failed";
-    if (sessionRiskFailed) status = "session-risk-failed";
-    else if (riskFailed) status = "risk-failed";
-    else if (passed) status = "passed";
-    else if (!window) status = "unconfigured";
-    else if (now < window.start) status = "waiting";
-    else if (now <= window.end) status = "active";
-    sequence.push(phaseIndex);
-    phaseStates.push({
-      phase,
-      phaseIndex,
-      slotIndex,
-      window,
-      performance,
-      passTarget,
-      passed,
-      riskFailed,
-      sessionRiskFailed,
-      sessionRiskFailedAt: dailyRisk.riskFailedAt,
-      activeLevel,
-      activeLevelIndex: activeSelection.index,
-      activeDailyMaxDrawdown,
-      overPosition:
-        phase.max_position != null &&
-        performance.entries > Number(phase.max_position),
-      status,
-    });
-    if (sessionRiskFailed) {
-      const nextPlannedWindow = slotWindows[slotIndex + 1];
-      pauseUntil = nextPlannedWindow?.start || session.end;
-      sessionRiskAlreadyHit = true;
-      phaseIndex = Math.min(phaseIndex + 1, phases.length - 1);
-    } else if (passed) {
-      phaseIndex = Math.min(phaseIndex + 1, phases.length - 1);
-    }
-  });
-  const currentPhaseState =
-    [...phaseStates]
-      .reverse()
-      .find((item) => item.window && now >= item.window.start) ||
-    phaseStates[0],
-    currentLevelLabel = currentPhaseState
-      ? `L${currentPhaseState.activeLevel.level || currentPhaseState.activeLevelIndex + 1}`
-      : `L${level.level || selected.index + 1}`;
-  $("#dailyTradingPlanLevel").textContent = currentLevelLabel;
+    currentCapital = sessionStartCapital + sessionPnl,
+    remainingTarget = target - sessionPnl,
+    wins = sessionClosed.filter((trade) => trade.pnl > 0).length,
+    losses = sessionClosed.filter((trade) => trade.pnl < 0).length;
+  $("#dailyTradingPlanLevel").textContent = "00:00";
   const statusLabels = {
-    passed: "Đã pass",
+    passed: "Đạt target",
     active: "Đang thực hiện",
     waiting: "Chờ khung giờ",
     failed: "Chưa đạt Target",
-    "session-risk-failed": "Dừng ngày",
-    "risk-failed": "Fail Max Drawdown",
     unconfigured: "Chưa cấu hình",
-  },
-    sequenceLabel = sequence.map((index) => `P${index + 1}`).join(" → "),
-    hasRepeatedPhase = sequence.some(
-      (item, index) => index > 0 && item === sequence[index - 1],
-    ),
-    phaseAlerts = phaseStates.flatMap(
-      ({
-        phase,
-        phaseIndex,
-        slotIndex,
-        riskFailed,
-        sessionRiskFailed,
-        activeDailyMaxDrawdown,
-        overPosition,
-      }) => {
-        const label = `Lượt ${slotIndex + 1} · P${phaseIndex + 1}`,
-          nextStart =
-            phaseStates[slotIndex + 1]?.window?.start ||
-            slotWindows[slotIndex + 1]?.start ||
-            session.end,
-          alerts = [];
-        if (sessionRiskFailed)
-          alerts.push(
-            `<div class="daily-phase-alert danger"><strong>${label}: Đã chạm Max Drawdown ngày ${money(activeDailyMaxDrawdown)}.</strong><span>Dừng giao dịch, nghỉ ngơi và chờ P tiếp theo để tính lại vốn áp dụng Level.</span><span>P tiếp theo bắt đầu sau <b data-countdown-to="${nextStart.getTime()}"></b></span></div>`,
-          );
-        if (riskFailed)
-          alerts.push(
-            `<div class="daily-phase-alert danger"><strong>${label}: Đã chạm Max Drawdown ${money(phase.max_drawdown)}.</strong><span>Hãy nghỉ ngơi, xem lại chiến lược và lên plan cho phase tiếp theo.</span><span>Phase tiếp theo bắt đầu sau <b data-countdown-to="${nextStart.getTime()}"></b></span></div>`,
-          );
-        if (overPosition)
-          alerts.push(
-            `<div class="daily-phase-alert warning"><strong>${label}: Bạn đã vào quá số lệnh quy định.</strong><span>Hãy dừng mở thêm vị thế trong phase này.</span></div>`,
-          );
-        return alerts;
-      },
-    );
+  };
+  const metrics = [
+    ["Vốn bắt đầu", money(sessionStartCapital), "Lấy từ mốc 00:00"],
+    ["Vốn hiện tại", money(currentCapital), "Vốn bắt đầu + P&L"],
+    ["Target", money(target), "Tổng target các plan giờ"],
+    ["P&L từ 00:00", signedMoney(sessionPnl), `${sessionClosed.length} đóng · ${wins} win · ${losses} loss`, sessionPnl],
+    ["Target còn lại", signedMoney(remainingTarget), "Target - P&L", remainingTarget],
+  ];
   root.innerHTML = `<div class="daily-trading-metrics">${metrics
-    .map(
-      ([label, value, note]) =>
-        `<article><span>${label}</span><strong>${value}</strong><small>${note}</small></article>`,
-    )
-    .join("")}</div>
-    <div class="daily-cap-progress"><div><span>Level gốc từ 08:00</span><strong>L${level.level || selected.index + 1} · ${money(level.cap)}</strong></div><div><span>Level hiện đang áp dụng</span><strong>${currentLevelLabel}</strong></div><div><span>Level có thể áp dụng từ 08:00 phiên sau</span><strong>${next ? `${money(next.level.cap)} · còn ${money(Math.max(Number(next.level.cap) - currentCapital, 0))}` : "Đang ở Level cao nhất"}</strong></div></div>
-    <div class="daily-session-heading"><div><p class="eyebrow">Luồng tuần tự</p><h3>${sequenceLabel}</h3></div><span class="muted">${hasRepeatedPhase ? "P chưa pass được lặp lại; khi pass sẽ chuyển sang P tiếp theo" : "Các P đã pass và chuyển tuần tự"} · ${currentTime}</span></div>
-    ${phaseAlerts.length ? `<div class="daily-flow-alerts">${phaseAlerts.join("")}</div>` : ""}
-    <div class="daily-session-grid">${phaseStates
+    .map(([label, value, note, tone]) => `<article><span>${label}</span><strong class="${tone > 0 ? "positive" : tone < 0 ? "negative" : ""}">${value}</strong><small>${note}</small></article>`)
+    .join("")}
+    <article class="daily-max-drawdown-card"><span>Max Drawdown</span>${state.editingDailyMaxDrawdown ? `<form id="dailyMaxDrawdownForm" class="daily-max-drawdown-form"><input id="dailyMaxDrawdownInput" type="number" min="0" step="any" value="${dailyPlan.max_drawdown ?? ""}" autofocus><button type="submit" class="icon-button" aria-label="Lưu Max Drawdown" title="Lưu">✓</button><button type="button" id="cancelDailyMaxDrawdownBtn" class="icon-button" aria-label="Hủy" title="Hủy">×</button></form>` : `<strong>${money(dailyPlan.max_drawdown)}</strong><button type="button" id="editDailyMaxDrawdownBtn" class="icon-button daily-metric-edit" aria-label="Sửa Max Drawdown" title="Sửa Max Drawdown">✎</button>`}<small>Nhập tay</small></article></div>
+    <div class="daily-cap-progress"><div><span>Quy tắc tính ngày</span><strong>Phiên giao dịch từ 00:00 đến 00:00</strong></div><div><span>Dữ liệu P&L</span><strong>Chỉ tính lệnh đóng trong ngày hiện tại</strong></div></div>
+    <div class="daily-session-heading"><div><p class="eyebrow">Plan giao dịch theo giờ</p><h3>Các mốc trong ngày</h3></div><button id="addHourlyPlanBtn" type="button" class="button primary small">+ Tạo plan giờ</button></div>
+    ${plans.length ? `<div class="daily-session-grid">${plans
       .map(
-        ({
-          phase,
-          phaseIndex,
-          slotIndex,
-          window,
-          performance,
-          passTarget,
-          status,
-          sessionRiskFailedAt,
-          activeLevel,
-          activeLevelIndex,
-        }) => {
-        const active = status === "active",
-          repeated = slotIndex > 0 && sequence[slotIndex - 1] === phaseIndex,
-          displayEnd =
-            (repeated && performance.passAt) ||
-            sessionRiskFailedAt ||
-            performance.riskFailedAt ||
-            window?.end,
-          instruments = Object.entries(phase.instruments || {})
-            .map(
-              ([symbol, item]) =>
-                `<span>${symbol === "SP500" ? "S&P500" : symbol}: ${item.size ?? "—"}</span>`,
-            )
-            .join("");
-        return `<article class="daily-session-card phase-${status}${active ? " active-session" : ""}"><div class="daily-session-title"><strong>Lượt ${slotIndex + 1} · P${phaseIndex + 1}${repeated ? " (Lặp lại)" : ""}</strong><span>${statusLabels[status]}</span></div><h3>${window ? `${phaseClock(window.start)} – ${phaseClock(displayEnd, true)}` : "Chưa có khung giờ"}</h3><dl><div><dt>Level áp dụng</dt><dd>L${activeLevel.level || activeLevelIndex + 1}</dd></div><div><dt>Mốc pass</dt><dd>${money(passTarget)}</dd></div><div><dt>P&L phase</dt><dd class="${performance.pnl > 0 ? "positive" : performance.pnl < 0 ? "negative" : ""}">${signedMoney(performance.pnl)}</dd></div><div><dt>Đỉnh P&L</dt><dd>${signedMoney(performance.peak)}</dd></div><div><dt>Đáy P&L</dt><dd>${signedMoney(performance.trough)}</dd></div><div><dt>Số lệnh vào</dt><dd>${performance.entries} / ${phase.max_position ?? "—"}</dd></div><div><dt>Số lệnh đóng</dt><dd>${performance.trades}</dd></div><div><dt>Max Drawdown P</dt><dd>${money(phase.max_drawdown)}</dd></div></dl><div class="daily-session-sizes">${instruments || "Chưa cấu hình sản phẩm"}</div><p>${escapeHtml(phase.strategy || "Chưa có ghi chú chiến lược.")}</p></article>`;
+        (plan, index) => {
+        const window = hourlyPlanWindow(session.start, plan),
+          performance = hourlyPlanPerformance(window, now),
+          active = window && now >= window.start && now <= window.end,
+          targetValue = plan.target == null ? null : Number(plan.target),
+          status = !window || targetValue == null ? "unconfigured" : active ? "active" : now < window.start ? "waiting" : performance.pnl >= targetValue ? "passed" : "failed",
+          title = window ? `${phaseClock(window.start)} – ${phaseClock(window.end, true)}` : "Chưa có khung giờ";
+        return `<article class="daily-session-card phase-${status}${active ? " active-session" : ""}" data-plan-id="${escapeHtml(plan.id)}"><div class="daily-session-title"><strong>Card ${index + 1}</strong><span>${statusLabels[status]}</span></div><h3>${title}</h3><div class="daily-plan-card-grid">
+          ${editablePlanField(plan.id, "start_time", "Mốc bắt đầu", plan.start_time || "", "time")}
+          ${editablePlanField(plan.id, "end_time", "Mốc kết thúc", plan.end_time || "", "time")}
+          ${editablePlanField(plan.id, "target", "Target", plan.target ?? "", "number")}
+          ${planMetric("P&L phase", signedMoney(performance.pnl), performance.pnl)}
+          ${planMetric("Đỉnh P&L", signedMoney(performance.peak), performance.peak)}
+          ${planMetric("Đáy P&L", signedMoney(performance.trough), performance.trough)}
+          ${planMetric("Số lệnh vào", performance.entries)}
+          ${planMetric("Số lệnh đóng", performance.trades)}
+        </div><div class="daily-session-sizes">${["XAU", "NAS100", "SP500"].map((symbol) => editablePlanSize(plan.id, symbol, plan.instruments?.[symbol])).join("")}</div><button type="button" class="icon-button delete-hourly-plan" data-plan-id="${escapeHtml(plan.id)}" aria-label="Xóa plan giờ" title="Xóa plan giờ">×</button></article>`;
       })
-      .join("")}</div>`;
-  updateDailyPlanCountdowns(now);
+      .join("")}</div>` : `<div class="empty-state">Chưa có plan giờ. Bấm “Tạo plan giờ” để tạo card đầu tiên.</div>`}`;
+  bindDailyTradingPlanActions(session.key);
 }
 function renderLevels() {
   $("#levelTableBody").innerHTML = state.levels
@@ -1183,10 +1182,14 @@ function renderDailyPlanCalendar() {
     const key = `${monthPrefix}-${String(day).padStart(2, "0")}`,
       plan = state.dailyPlans[key],
       hasPlan = plan != null,
+      target = normalizeDailyPlanState(plan).hourly_plans.reduce(
+        (sum, item) => sum + Number(item.target || 0),
+        0,
+      ),
       isToday = key === localToday(),
       isSelected = key === state.selectedPlanDate;
     cells.push(
-      `<button type="button" class="calendar-day daily-plan-day${hasPlan ? " has-plan" : ""}${isToday ? " today" : ""}${isSelected ? " selected" : ""}" data-date="${key}" aria-label="Xem plan ngày ${day}"><strong>${day}</strong><span>${hasPlan ? `+${Number(plan.expected_profit).toFixed(2)} $` : "Chưa đặt"}</span></button>`,
+      `<button type="button" class="calendar-day daily-plan-day${hasPlan ? " has-plan" : ""}${isToday ? " today" : ""}${isSelected ? " selected" : ""}" data-date="${key}" aria-label="Xem plan ngày ${day}"><strong>${day}</strong><span>${hasPlan ? `${target.toFixed(2)} $` : "Chưa đặt"}</span></button>`,
     );
   }
   $("#dailyPlanCalendar").innerHTML = cells.join("");
@@ -1220,12 +1223,17 @@ function renderDailyPlanDetail() {
     return;
   }
   root.classList.remove("is-empty");
-  const plan = state.dailyPlans[date];
-  if (plan && !state.editingDailyPlan) {
+  const hasExistingPlan = state.dailyPlans[date] != null,
+    plan = normalizeDailyPlanState(state.dailyPlans[date]);
+  if (hasExistingPlan && !state.editingDailyPlan) {
+    const target = plan.hourly_plans.reduce(
+      (sum, item) => sum + Number(item.target || 0),
+      0,
+    );
     root.innerHTML = `<div class="daily-plan-detail-heading"><div><p class="eyebrow">Chi tiết ngày</p><h3>${escapeHtml(dailyPlanDateLabel(date))}</h3></div><button id="editDailyPlanBtn" type="button" class="button secondary small">Sửa</button></div>
       <div class="daily-plan-detail-list">
-        <div><span>Số tiền Target</span><strong>${money(plan.expected_profit)}</strong></div>
-        <div><span>Khối lượng lệnh</span><strong>${plan.position_size ?? "—"}</strong></div>
+        <div><span>Tổng Target</span><strong>${money(target)}</strong></div>
+        <div><span>Số plan giờ</span><strong>${plan.hourly_plans.length}</strong></div>
         <div><span>Max Drawdown</span><strong>${money(plan.max_drawdown)}</strong></div>
       </div>
       <button id="deleteDailyPlanBtn" type="button" class="button danger small">Xóa plan ngày</button>`;
@@ -1236,16 +1244,14 @@ function renderDailyPlanDetail() {
     $("#deleteDailyPlanBtn").addEventListener("click", deleteSelectedDailyPlan);
     return;
   }
-  root.innerHTML = `<div class="daily-plan-detail-heading"><div><p class="eyebrow">${plan ? "Sửa plan" : "Tạo plan mới"}</p><h3>${escapeHtml(dailyPlanDateLabel(date))}</h3></div></div>
+  root.innerHTML = `<div class="daily-plan-detail-heading"><div><p class="eyebrow">${hasExistingPlan ? "Sửa plan" : "Tạo plan mới"}</p><h3>${escapeHtml(dailyPlanDateLabel(date))}</h3></div></div>
     <form id="dailyPlanForm" class="daily-plan-inline-form">
-      <label>Số tiền Target ($)<input id="dailyPlanExpectedProfit" type="number" min="0" step="any" value="${plan?.expected_profit ?? ""}" required></label>
-      <label>Khối lượng lệnh<input id="dailyPlanPositionSize" type="number" min="0.000001" step="any" value="${plan?.position_size ?? ""}" required></label>
-      <label>Max Drawdown ($)<input id="dailyPlanMaxDrawdown" type="number" min="0" step="any" value="${plan?.max_drawdown ?? ""}" required></label>
-      <div class="daily-plan-form-actions"><button id="cancelDailyPlanBtn" type="button" class="button secondary">Hủy</button><button type="submit" class="button primary">${plan ? "Lưu thay đổi" : "Tạo plan"}</button></div>
+      <label>Max Drawdown ($)<input id="dailyPlanMaxDrawdown" type="number" min="0" step="any" value="${plan?.max_drawdown ?? ""}"></label>
+      <div class="daily-plan-form-actions"><button id="cancelDailyPlanBtn" type="button" class="button secondary">Hủy</button><button type="submit" class="button primary">${hasExistingPlan ? "Lưu thay đổi" : "Tạo plan"}</button></div>
     </form>`;
   $("#dailyPlanForm").addEventListener("submit", saveSelectedDailyPlan);
   $("#cancelDailyPlanBtn").addEventListener("click", () => {
-    if (plan) state.editingDailyPlan = false;
+    if (hasExistingPlan) state.editingDailyPlan = false;
     else state.selectedPlanDate = null;
     renderDailyPlanCalendar();
   });
@@ -1259,15 +1265,13 @@ async function saveSelectedDailyPlan(event) {
       method: "PUT",
       body: JSON.stringify({
         date,
-        expected_profit: readNumber("#dailyPlanExpectedProfit"),
-        position_size: readNumber("#dailyPlanPositionSize"),
         max_drawdown: readNumber("#dailyPlanMaxDrawdown"),
+        hourly_plans: normalizeDailyPlanState(state.dailyPlans[date]).hourly_plans,
       }),
     });
     state.dailyPlans[result.date] = {
-      expected_profit: result.expected_profit,
-      position_size: result.position_size,
       max_drawdown: result.max_drawdown,
+      hourly_plans: result.hourly_plans,
     };
     state.editingDailyPlan = false;
     renderDailyPlanCalendar();

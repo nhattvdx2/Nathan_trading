@@ -189,6 +189,49 @@ def normalize_levels(payload: Any, existing: list[dict[str, Any]] | None = None)
     return levels
 
 
+def _normalize_hourly_plan(payload: Any) -> dict[str, Any]:
+    raw = payload if isinstance(payload, dict) else {}
+    raw_id = _text(raw.get("id"), 80)
+    instruments_raw = raw.get("instruments")
+    instruments_raw = instruments_raw if isinstance(instruments_raw, dict) else {}
+    instruments = {}
+    for symbol in SYMBOLS:
+        value = instruments_raw.get(symbol)
+        if isinstance(value, dict):
+            value = value.get("size")
+        instruments[symbol] = _number(
+            value if value not in (None, "") else DEFAULT_SIZES[symbol],
+            0.000001,
+            required=True,
+        )
+    return {
+        "id": raw_id or str(uuid.uuid4()),
+        "start_time": _time(raw.get("start_time", raw.get("entry_start"))),
+        "end_time": _time(raw.get("end_time", raw.get("entry_end"))),
+        "target": _number(raw.get("target", raw.get("expected_profit"))),
+        "instruments": instruments,
+    }
+
+
+def normalize_daily_plan(payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValueError("Kế hoạch theo ngày phải là một object")
+    hourly_raw = payload.get("hourly_plans")
+    hourly_raw = hourly_raw if isinstance(hourly_raw, list) else []
+    seen_ids: set[str] = set()
+    hourly_plans = []
+    for item in hourly_raw[:48]:
+        plan = _normalize_hourly_plan(item)
+        if plan["id"] in seen_ids:
+            plan["id"] = str(uuid.uuid4())
+        seen_ids.add(plan["id"])
+        hourly_plans.append(plan)
+    return {
+        "max_drawdown": _number(payload.get("max_drawdown")),
+        "hourly_plans": hourly_plans,
+    }
+
+
 def normalize_trade(
     payload: dict[str, Any],
     settings: dict[str, Any],
@@ -346,24 +389,43 @@ class TradingJournalStore:
         with self._lock:
             return deepcopy(self._read()["levels"])
 
-    def list_daily_plans(self) -> dict[str, dict[str, float | None]]:
+    def list_daily_plans(self) -> dict[str, dict[str, Any]]:
         with self._lock:
             plans = self._read()["daily_plans"]
             normalized = {}
             for plan_date, plan in sorted(plans.items()):
                 if isinstance(plan, dict):
-                    normalized[plan_date] = {
-                        "expected_profit": plan.get("expected_profit"),
-                        "position_size": plan.get("position_size"),
-                        "max_drawdown": plan.get("max_drawdown"),
-                    }
+                    if "hourly_plans" in plan:
+                        normalized[plan_date] = normalize_daily_plan(plan)
+                    else:
+                        normalized[plan_date] = {
+                            "max_drawdown": plan.get("max_drawdown"),
+                            "hourly_plans": [
+                                {
+                                    "id": "legacy-daily-target",
+                                    "start_time": "",
+                                    "end_time": "",
+                                    "target": plan.get("expected_profit"),
+                                    "instruments": deepcopy(DEFAULT_SIZES),
+                                }
+                            ]
+                            if plan.get("expected_profit") not in (None, "")
+                            else [],
+                        }
                 else:
                     # Compatibility with the first daily-plan format, which
                     # stored only the expected profit as a number.
                     normalized[plan_date] = {
-                        "expected_profit": plan,
-                        "position_size": None,
                         "max_drawdown": None,
+                        "hourly_plans": [
+                            {
+                                "id": "legacy-daily-target",
+                                "start_time": "",
+                                "end_time": "",
+                                "target": plan,
+                                "instruments": deepcopy(DEFAULT_SIZES),
+                            }
+                        ],
                     }
             return normalized
 
@@ -371,14 +433,7 @@ class TradingJournalStore:
         if not isinstance(payload, dict):
             raise ValueError("Kế hoạch theo ngày phải là một object")
         plan_date = _date(payload.get("date"))
-        expected_profit = _number(payload.get("expected_profit"), required=True)
-        position_size = _number(payload.get("position_size"), 0.000001, required=True)
-        max_drawdown = _number(payload.get("max_drawdown"), required=True)
-        plan = {
-            "expected_profit": expected_profit,
-            "position_size": position_size,
-            "max_drawdown": max_drawdown,
-        }
+        plan = normalize_daily_plan(payload)
         with self._lock:
             data = self._read()
             data["daily_plans"][plan_date] = plan
