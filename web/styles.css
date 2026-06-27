@@ -1334,9 +1334,10 @@ label textarea {
 }
 .daily-session-sizes {
   display: flex;
-  gap: 10px;
+  align-items: center;
+  gap: 12px;
   flex-wrap: wrap;
-  margin: 16px 0 12px;
+  margin: 16px 42px 0 0;
 }
 .daily-session-sizes label,
 .daily-session-sizes span {
@@ -1350,7 +1351,8 @@ label textarea {
 .daily-session-size-field {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
+  line-height: 1.2;
 }
 .daily-session-sizes .daily-session-size-field span {
   display: inline;
@@ -1361,22 +1363,28 @@ label textarea {
   border: 0;
   background: transparent;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 400;
+  line-height: 1.2;
 }
 .daily-session-sizes input {
-  width: 42px;
+  width: 38px;
+  height: 16px;
   min-width: 0;
   padding: 0;
   border: 0;
   color: var(--text);
   background: transparent;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 400;
+  line-height: 1.2;
 }
 .delete-hourly-plan {
   position: absolute;
-  right: 12px;
-  bottom: 12px;
+  right: 10px;
+  bottom: 6px;
+  width: 32px;
+  height: 32px;
+  font-size: 20px;
 }
 .daily-session-card > p {
   margin: 0;
