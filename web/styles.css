@@ -1233,10 +1233,12 @@ label textarea {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  margin: 0 0 14px;
 }
-.daily-session-title strong {
-  color: var(--accent);
-  font-size: 18px;
+.daily-session-title h3 {
+  margin: 0;
+  font-size: 21px;
+  letter-spacing: 0;
 }
 .daily-session-title span {
   padding: 4px 10px;
@@ -1287,11 +1289,6 @@ label textarea {
 .daily-session-card.phase-session-risk-failed .daily-session-title span {
   color: #ffb086;
   background: #5a2815;
-}
-.daily-session-card h3 {
-  margin: 6px 0 14px;
-  font-size: 21px;
-  letter-spacing: 0;
 }
 .daily-plan-card-grid {
   display: grid;

@@ -527,6 +527,7 @@ function normalizeDailyPlanState(plan = {}) {
           start_time: item.start_time || "",
           end_time: item.end_time || "",
           target: item.target ?? null,
+          max_trades: item.max_trades ?? null,
           strategy: item.strategy || "",
           instruments: {
             XAU: item.instruments?.XAU ?? 0.01,
@@ -621,6 +622,7 @@ function defaultHourlyPlan(plans) {
     start_time: start,
     end_time: end,
     target: null,
+    max_trades: null,
     strategy: "",
     instruments: { XAU: 0.01, NAS100: 0.1, SP500: 0.1 },
   };
@@ -631,6 +633,7 @@ function openHourlyPlanDialog(date) {
     draft = defaultHourlyPlan(plans);
   $("#hourlyPlanTimeRange").value = `${draft.start_time} - ${draft.end_time}`;
   $("#hourlyPlanTarget").value = "";
+  $("#hourlyPlanMaxTrades").value = "";
   $("#hourlyPlanStrategy").value = "";
   $("#hourlyPlanXau").value = draft.instruments.XAU;
   $("#hourlyPlanNas").value = draft.instruments.NAS100;
@@ -804,14 +807,12 @@ function renderDailyTradingPlan() {
           targetValue = plan.target == null ? null : Number(plan.target),
           status = !window || targetValue == null ? "unconfigured" : isFuturePlan ? "future" : active ? "active" : effectiveNow < window.start ? "waiting" : performance.pnl >= targetValue ? "passed" : "failed",
           title = window ? `${phaseClock(window.start)} – ${phaseClock(window.end, true)}` : "Chưa có khung giờ";
-        return `<article class="daily-session-card phase-${status}${active ? " active-session" : ""}" data-plan-id="${escapeHtml(plan.id)}"><div class="daily-session-title"><strong>Card ${String(index + 1).padStart(2, "0")}</strong><span>${statusLabels[status]}</span></div><h3>${title}</h3><div class="daily-plan-card-grid">
+        return `<article class="daily-session-card phase-${status}${active ? " active-session" : ""}" data-plan-id="${escapeHtml(plan.id)}"><div class="daily-session-title"><h3>${title}</h3><span>${statusLabels[status]}</span></div><div class="daily-plan-card-grid">
           ${editablePlanTimeRange(plan)}
           ${editablePlanField(plan.id, "target", "Target", plan.target ?? "", "number")}
           ${planMetric("P&L phase", signedMoney(performance.pnl), performance.pnl)}
-          ${planMetric("Đỉnh P&L", signedMoney(performance.peak), performance.peak)}
-          ${planMetric("Đáy P&L", signedMoney(performance.trough), performance.trough)}
-          ${planMetric("Số lệnh vào", performance.entries)}
-          ${planMetric("Số lệnh đóng", performance.trades)}
+          ${planMetric("Đỉnh/Đáy P&L", `${signedMoney(performance.peak)} / ${signedMoney(performance.trough)}`, performance.peak || performance.trough)}
+          ${planMetric("Tổng lệnh", `${performance.entries} vào / ${performance.trades} đóng / ${plan.max_trades ?? "—"} tối đa`)}
           ${planMetric("Win / Loss", `${performance.wins} / ${performance.losses}`)}
         </div><div class="daily-session-sizes">${["XAU", "NAS100", "SP500"].map((symbol) => editablePlanSize(plan.id, symbol, plan.instruments?.[symbol])).join("")}</div><div class="daily-session-strategy"><span>Chiến lược giao dịch</span><p>${escapeHtml(plan.strategy || "—")}</p></div><button type="button" class="icon-button delete-hourly-plan" data-plan-id="${escapeHtml(plan.id)}" aria-label="Xóa plan giờ" title="Xóa plan giờ">×</button></article>`;
       })
@@ -1064,6 +1065,7 @@ $("#hourlyPlanForm").addEventListener("submit", async (event) => {
     id: newId(),
     ...range,
     target: readNumber("#hourlyPlanTarget"),
+    max_trades: readNumber("#hourlyPlanMaxTrades"),
     strategy: $("#hourlyPlanStrategy").value.trim(),
     instruments: {
       XAU: readNumber("#hourlyPlanXau"),

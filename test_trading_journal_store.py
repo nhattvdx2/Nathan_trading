@@ -35,6 +35,7 @@ class TradingJournalStoreTests(unittest.TestCase):
                     "start_time": "00:00",
                     "end_time": "08:00",
                     "target": 25.5,
+                    "max_trades": 5,
                     "strategy": "Follow London breakout",
                     "instruments": {"XAU": 0.02, "NAS100": 0.1, "SP500": 0.1},
                 }],
@@ -42,6 +43,7 @@ class TradingJournalStoreTests(unittest.TestCase):
             self.assertEqual("2026-06-22", created["date"])
             self.assertEqual(10, created["max_drawdown"])
             self.assertEqual(25.5, created["hourly_plans"][0]["target"])
+            self.assertEqual(5, created["hourly_plans"][0]["max_trades"])
             self.assertEqual("Follow London breakout", created["hourly_plans"][0]["strategy"])
             self.assertEqual(0.02, created["hourly_plans"][0]["instruments"]["XAU"])
             self.assertIn("id", created["hourly_plans"][0])
@@ -77,6 +79,12 @@ class TradingJournalStoreTests(unittest.TestCase):
                     "max_drawdown": 5,
                     "hourly_plans": [{"target": -1}],
                 })
+            with self.assertRaisesRegex(ValueError, "số nguyên"):
+                store.set_daily_plan({
+                    "date": "2026-06-22",
+                    "max_drawdown": 5,
+                    "hourly_plans": [{"target": 10, "max_trades": 1.5}],
+                })
 
     def test_daily_profit_plan_reads_legacy_numeric_value(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -84,6 +92,7 @@ class TradingJournalStoreTests(unittest.TestCase):
             path.write_text('{"daily_plans":{"2026-06-22":25}}', encoding="utf-8")
             plan = TradingJournalStore(path).list_daily_plans()["2026-06-22"]
             self.assertEqual(25, plan["hourly_plans"][0]["target"])
+            self.assertIsNone(plan["hourly_plans"][0]["max_trades"])
             self.assertEqual("XAU", next(iter(plan["hourly_plans"][0]["instruments"].keys())))
             self.assertIsNone(plan["max_drawdown"])
 
