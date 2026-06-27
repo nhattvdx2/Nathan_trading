@@ -146,7 +146,19 @@
                 <h2>Kế hoạch giao dịch</h2>
                 <p id="dailyTradingPlanDate" class="muted"></p>
               </div>
-              <span id="dailyTradingPlanLevel" class="daily-plan-level-badge"></span>
+              <div class="daily-trading-plan-actions">
+                <label
+                  >Ngày plan<input id="dailyTradingPlanDateInput" type="date"
+                /></label>
+                <button
+                  id="dailyTradingPlanTodayBtn"
+                  type="button"
+                  class="button secondary small"
+                >
+                  Hôm nay
+                </button>
+                <span id="dailyTradingPlanLevel" class="daily-plan-level-badge"></span>
+              </div>
             </div>
             <div id="dailyTradingPlanContent"></div>
           </div>

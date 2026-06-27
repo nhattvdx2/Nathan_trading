@@ -17,6 +17,7 @@ const state = {
   selectedPlanDate: null,
   editingDailyPlan: false,
   editingDailyMaxDrawdown: false,
+  dailyTradingPlanDate: null,
   marketView: "news",
   newsMarket: "all",
   newsSource: "all",
@@ -129,6 +130,13 @@ $$("[data-trading-panel]").forEach((button) =>
     );
     if (state.tradingPanel === "daily-plan") renderDailyTradingPlan();
   }),
+);
+$("#dailyTradingPlanDateInput").addEventListener("change", (event) => {
+  state.dailyTradingPlanDate = event.target.value || localToday();
+  renderDailyTradingPlan();
+});
+$("#dailyTradingPlanTodayBtn").addEventListener("click", () =>
+  openDailyTradingPlanDate(localToday()),
 );
 
 function metricCard(label, value, note, severity = "normal") {
@@ -340,6 +348,17 @@ function tradingSession(now = new Date()) {
   const end = new Date(start);
   end.setDate(end.getDate() + 1);
   return { start, end, key: localDateValue(start) };
+}
+
+function tradingSessionForDate(dateValue) {
+  const start = new Date(`${dateValue}T00:00`);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  return { start, end, key: dateValue };
+}
+
+function selectedDailyTradingPlanDate() {
+  return state.dailyTradingPlanDate || localToday();
 }
 
 function phaseWindow(sessionStart, phase) {
@@ -717,11 +736,27 @@ function bindDailyTradingPlanActions(date) {
   );
 }
 
+function openDailyTradingPlanDate(date) {
+  state.dailyTradingPlanDate = date || localToday();
+  state.tradingPanel = "daily-plan";
+  $$("[data-trading-panel]").forEach((item) =>
+    item.classList.toggle("active", item.dataset.tradingPanel === "daily-plan"),
+  );
+  $$(".trading-panel").forEach((item) =>
+    item.classList.toggle("active", item.id === "daily-planTradingPanel"),
+  );
+  renderDailyTradingPlan();
+}
+
 function renderDailyTradingPlan() {
   const root = $("#dailyTradingPlanContent"),
     now = new Date(),
-    session = tradingSession(now),
+    selectedDate = selectedDailyTradingPlanDate(),
+    session = tradingSessionForDate(selectedDate),
+    effectiveNow = selectedDate === localToday() ? now : session.end,
     nextSessionDate = new Date(session.end);
+  state.dailyTradingPlanDate = selectedDate;
+  $("#dailyTradingPlanDateInput").value = selectedDate;
   $("#dailyTradingPlanDate").textContent =
     `Phiên giao dịch 00:00 ${session.start.toLocaleDateString("vi-VN")} – 00:00 ${nextSessionDate.toLocaleDateString("vi-VN")}`;
   const sessionStartCapital = capitalAt(session.start),
@@ -732,7 +767,7 @@ function renderDailyTradingPlan() {
       (trade) => {
         if (trade.pnl == null || !trade.closed_at) return false;
         const closed = new Date(trade.closed_at);
-        return closed > session.start && closed <= session.end && closed <= now;
+        return closed > session.start && closed <= session.end && closed <= effectiveNow;
       },
     ),
     sessionPnl = sessionClosed.reduce((sum, trade) => sum + trade.pnl, 0),
@@ -764,10 +799,10 @@ function renderDailyTradingPlan() {
       .map(
         (plan, index) => {
         const window = hourlyPlanWindow(session.start, plan),
-          performance = hourlyPlanPerformance(window, now),
-          active = window && now >= window.start && now <= window.end,
+          performance = hourlyPlanPerformance(window, effectiveNow),
+          active = selectedDate === localToday() && window && now >= window.start && now <= window.end,
           targetValue = plan.target == null ? null : Number(plan.target),
-          status = !window || targetValue == null ? "unconfigured" : active ? "active" : now < window.start ? "waiting" : performance.pnl >= targetValue ? "passed" : "failed",
+          status = !window || targetValue == null ? "unconfigured" : active ? "active" : effectiveNow < window.start ? "waiting" : performance.pnl >= targetValue ? "passed" : "failed",
           title = window ? `${phaseClock(window.start)} – ${phaseClock(window.end, true)}` : "Chưa có khung giờ";
         return `<article class="daily-session-card phase-${status}${active ? " active-session" : ""}" data-plan-id="${escapeHtml(plan.id)}"><div class="daily-session-title"><strong>Card ${String(index + 1).padStart(2, "0")}</strong><span>${statusLabels[status]}</span></div><h3>${title}</h3><div class="daily-plan-card-grid">
           ${editablePlanTimeRange(plan)}
@@ -1310,11 +1345,15 @@ function renderDailyPlanDetail() {
         <div><span>Số plan giờ</span><strong>${plan.hourly_plans.length}</strong></div>
         <div><span>Max Drawdown</span><strong>${money(plan.max_drawdown)}</strong></div>
       </div>
+      <button id="viewDailyTradingPlanBtn" type="button" class="button primary small">Xem kế hoạch ngày</button>
       <button id="deleteDailyPlanBtn" type="button" class="button danger small">Xóa plan ngày</button>`;
     $("#editDailyPlanBtn").addEventListener("click", () => {
       state.editingDailyPlan = true;
       renderDailyPlanDetail();
     });
+    $("#viewDailyTradingPlanBtn").addEventListener("click", () =>
+      openDailyTradingPlanDate(date),
+    );
     $("#deleteDailyPlanBtn").addEventListener("click", deleteSelectedDailyPlan);
     return;
   }
