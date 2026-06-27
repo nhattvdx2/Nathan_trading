@@ -583,7 +583,7 @@ function editablePlanTimeRange(plan) {
 
 function editablePlanSize(planId, symbol, value) {
   const label = symbol === "SP500" ? "S&P 500" : symbol;
-  return `<label class="daily-session-size-field"><span>${label}:</span><input class="hourly-plan-size-input" data-plan-id="${escapeHtml(planId)}" data-symbol="${symbol}" type="number" min="0.000001" step="any" value="${value ?? ""}"></label>`;
+  return `<span class="daily-session-size-field">${label}: ${escapeHtml(value ?? "—")}</span>`;
 }
 
 function parseHourlyTimeRange(value) {

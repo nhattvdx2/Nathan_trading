@@ -1339,7 +1339,6 @@ label textarea {
   flex-wrap: wrap;
   margin: 16px 42px 0 0;
 }
-.daily-session-sizes label,
 .daily-session-sizes span {
   min-width: 0;
   padding: 0;
@@ -1349,32 +1348,9 @@ label textarea {
   font-size: 11px;
 }
 .daily-session-size-field {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  line-height: 1.2;
-}
-.daily-session-sizes .daily-session-size-field span {
-  display: inline;
-  flex: 0 0 auto;
-  margin: 0;
-  padding: 0;
+  display: inline-flex;
+  align-items: baseline;
   color: var(--text);
-  border: 0;
-  background: transparent;
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 1.2;
-}
-.daily-session-sizes input {
-  width: 38px;
-  height: 16px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  color: var(--text);
-  background: transparent;
-  font-size: 11px;
   font-weight: 400;
   line-height: 1.2;
 }
