@@ -35,12 +35,14 @@ class TradingJournalStoreTests(unittest.TestCase):
                     "start_time": "00:00",
                     "end_time": "08:00",
                     "target": 25.5,
+                    "strategy": "Follow London breakout",
                     "instruments": {"XAU": 0.02, "NAS100": 0.1, "SP500": 0.1},
                 }],
             })
             self.assertEqual("2026-06-22", created["date"])
             self.assertEqual(10, created["max_drawdown"])
             self.assertEqual(25.5, created["hourly_plans"][0]["target"])
+            self.assertEqual("Follow London breakout", created["hourly_plans"][0]["strategy"])
             self.assertEqual(0.02, created["hourly_plans"][0]["instruments"]["XAU"])
             self.assertIn("id", created["hourly_plans"][0])
             self.assertEqual(created["hourly_plans"], store.list_daily_plans()["2026-06-22"]["hourly_plans"])

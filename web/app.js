@@ -511,6 +511,7 @@ function normalizeDailyPlanState(plan = {}) {
           start_time: item.start_time || "",
           end_time: item.end_time || "",
           target: item.target ?? null,
+          strategy: item.strategy || "",
           instruments: {
             XAU: item.instruments?.XAU ?? 0.01,
             NAS100: item.instruments?.NAS100 ?? 0.1,
@@ -604,6 +605,7 @@ function defaultHourlyPlan(plans) {
     start_time: start,
     end_time: end,
     target: null,
+    strategy: "",
     instruments: { XAU: 0.01, NAS100: 0.1, SP500: 0.1 },
   };
 }
@@ -613,6 +615,7 @@ function openHourlyPlanDialog(date) {
     draft = defaultHourlyPlan(plans);
   $("#hourlyPlanTimeRange").value = `${draft.start_time} - ${draft.end_time}`;
   $("#hourlyPlanTarget").value = "";
+  $("#hourlyPlanStrategy").value = "";
   $("#hourlyPlanXau").value = draft.instruments.XAU;
   $("#hourlyPlanNas").value = draft.instruments.NAS100;
   $("#hourlyPlanSp").value = draft.instruments.SP500;
@@ -756,7 +759,6 @@ function renderDailyTradingPlan() {
     .map(([label, value, note, tone]) => `<article><span>${label}</span><strong class="${tone > 0 ? "positive" : tone < 0 ? "negative" : ""}">${value}</strong><small>${note}</small></article>`)
     .join("")}
     <article class="daily-max-drawdown-card"><span>Max Drawdown</span>${state.editingDailyMaxDrawdown ? `<form id="dailyMaxDrawdownForm" class="daily-max-drawdown-form"><input id="dailyMaxDrawdownInput" type="number" min="0" step="any" value="${dailyPlan.max_drawdown ?? ""}" autofocus><button type="submit" class="icon-button" aria-label="Lưu Max Drawdown" title="Lưu">✓</button><button type="button" id="cancelDailyMaxDrawdownBtn" class="icon-button" aria-label="Hủy" title="Hủy">×</button></form>` : `<strong>${money(dailyPlan.max_drawdown)}</strong><button type="button" id="editDailyMaxDrawdownBtn" class="icon-button daily-metric-edit" aria-label="Sửa Max Drawdown" title="Sửa Max Drawdown">✎</button>`}<small>Nhập tay</small></article></div>
-    <div class="daily-cap-progress"><div><span>Quy tắc tính ngày</span><strong>Phiên giao dịch từ 00:00 đến 00:00</strong></div><div><span>Dữ liệu P&L</span><strong>Chỉ tính lệnh đóng trong ngày hiện tại</strong></div></div>
     <div class="daily-session-heading"><div><p class="eyebrow">Plan giao dịch theo giờ</p><h3>Các mốc trong ngày</h3></div><button id="addHourlyPlanBtn" type="button" class="button primary small">+ Tạo plan giờ</button></div>
     ${plans.length ? `<div class="daily-session-grid">${plans
       .map(
@@ -776,7 +778,7 @@ function renderDailyTradingPlan() {
           ${planMetric("Số lệnh vào", performance.entries)}
           ${planMetric("Số lệnh đóng", performance.trades)}
           ${planMetric("Win / Loss", `${performance.wins} / ${performance.losses}`)}
-        </div><div class="daily-session-sizes">${["XAU", "NAS100", "SP500"].map((symbol) => editablePlanSize(plan.id, symbol, plan.instruments?.[symbol])).join("")}</div><button type="button" class="icon-button delete-hourly-plan" data-plan-id="${escapeHtml(plan.id)}" aria-label="Xóa plan giờ" title="Xóa plan giờ">×</button></article>`;
+        </div><div class="daily-session-sizes">${["XAU", "NAS100", "SP500"].map((symbol) => editablePlanSize(plan.id, symbol, plan.instruments?.[symbol])).join("")}</div><div class="daily-session-strategy"><span>Chiến lược giao dịch</span><p>${escapeHtml(plan.strategy || "—")}</p></div><button type="button" class="icon-button delete-hourly-plan" data-plan-id="${escapeHtml(plan.id)}" aria-label="Xóa plan giờ" title="Xóa plan giờ">×</button></article>`;
       })
       .join("")}</div>` : `<div class="empty-state">Chưa có plan giờ. Bấm “Tạo plan giờ” để tạo card đầu tiên.</div>`}`;
   bindDailyTradingPlanActions(session.key);
@@ -1027,6 +1029,7 @@ $("#hourlyPlanForm").addEventListener("submit", async (event) => {
     id: newId(),
     ...range,
     target: readNumber("#hourlyPlanTarget"),
+    strategy: $("#hourlyPlanStrategy").value.trim(),
     instruments: {
       XAU: readNumber("#hourlyPlanXau"),
       NAS100: readNumber("#hourlyPlanNas"),

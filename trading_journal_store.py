@@ -209,6 +209,7 @@ def _normalize_hourly_plan(payload: Any) -> dict[str, Any]:
         "start_time": _time(raw.get("start_time", raw.get("entry_start"))),
         "end_time": _time(raw.get("end_time", raw.get("entry_end"))),
         "target": _number(raw.get("target", raw.get("expected_profit"))),
+        "strategy": _text(raw.get("strategy"), 1000),
         "instruments": instruments,
     }
 
@@ -406,6 +407,7 @@ class TradingJournalStore:
                                     "start_time": "",
                                     "end_time": "",
                                     "target": plan.get("expected_profit"),
+                                    "strategy": "",
                                     "instruments": deepcopy(DEFAULT_SIZES),
                                 }
                             ]
@@ -423,6 +425,7 @@ class TradingJournalStore:
                                 "start_time": "",
                                 "end_time": "",
                                 "target": plan,
+                                "strategy": "",
                                 "instruments": deepcopy(DEFAULT_SIZES),
                             }
                         ],
