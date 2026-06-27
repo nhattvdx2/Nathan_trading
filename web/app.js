@@ -547,9 +547,13 @@ function hourlyPlanPerformance(window, now = new Date()) {
       .sort((a, b) => a.closed_at.localeCompare(b.closed_at));
   let pnl = 0,
     peak = 0,
-    trough = 0;
+    trough = 0,
+    wins = 0,
+    losses = 0;
   closed.forEach((trade) => {
     pnl += trade.pnl;
+    if (trade.pnl > 0) wins += 1;
+    if (trade.pnl < 0) losses += 1;
     peak = Math.max(peak, pnl);
     trough = Math.min(trough, pnl);
   });
@@ -558,7 +562,7 @@ function hourlyPlanPerformance(window, now = new Date()) {
     const opened = new Date(trade.opened_at);
     return opened > window.start && opened <= endLimit;
   }).length;
-  return { pnl, peak, trough, entries, trades: closed.length };
+  return { pnl, peak, trough, entries, trades: closed.length, wins, losses };
 }
 
 function planMetric(label, value, tone = null) {
@@ -569,9 +573,17 @@ function editablePlanField(planId, field, label, value, type = "text") {
   return `<label class="daily-plan-card-item editable"><span>${label}</span><input class="hourly-plan-input" data-plan-id="${escapeHtml(planId)}" data-field="${field}" type="${type}" ${type === "number" ? 'min="0" step="any"' : ""} value="${escapeHtml(value)}"></label>`;
 }
 
+function editablePlanTimeRange(plan) {
+  const value =
+    plan.start_time || plan.end_time
+      ? `${plan.start_time || "00:00"} - ${plan.end_time || "00:00"}`
+      : "";
+  return editablePlanField(plan.id, "time_range", "Mốc thời gian", value);
+}
+
 function editablePlanSize(planId, symbol, value) {
   const label = symbol === "SP500" ? "S&P 500" : symbol;
-  return `<label><span>${label}</span><input class="hourly-plan-size-input" data-plan-id="${escapeHtml(planId)}" data-symbol="${symbol}" type="number" min="0.000001" step="any" value="${value ?? ""}"></label>`;
+  return `<label class="daily-session-size-field"><span>${label}:</span><input class="hourly-plan-size-input" data-plan-id="${escapeHtml(planId)}" data-symbol="${symbol}" type="number" min="0.000001" step="any" value="${value ?? ""}"></label>`;
 }
 
 function defaultHourlyPlan(plans) {
@@ -637,10 +649,23 @@ function bindDailyTradingPlanActions(date) {
       const plan = normalizeDailyPlanState(state.dailyPlans[date]),
         item = plan.hourly_plans.find((entry) => entry.id === event.target.dataset.planId);
       if (!item) return;
-      item[event.target.dataset.field] =
-        event.target.dataset.field === "target"
-          ? parseNumberValue(event.target.value)
-          : event.target.value;
+      if (event.target.dataset.field === "time_range") {
+        const match = event.target.value.match(
+          /^\s*(\d{2}:\d{2})\s*[-–]\s*(\d{2}:\d{2})\s*$/,
+        );
+        if (!match) {
+          showToast("Mốc thời gian cần có dạng 00:00 - 08:00", true);
+          renderDailyTradingPlan();
+          return;
+        }
+        item.start_time = match[1];
+        item.end_time = match[2];
+      } else {
+        item[event.target.dataset.field] =
+          event.target.dataset.field === "target"
+            ? parseNumberValue(event.target.value)
+            : event.target.value;
+      }
       try {
         await persistDailyTradingPlan(date, plan);
       } catch (error) {
@@ -729,15 +754,15 @@ function renderDailyTradingPlan() {
           targetValue = plan.target == null ? null : Number(plan.target),
           status = !window || targetValue == null ? "unconfigured" : active ? "active" : now < window.start ? "waiting" : performance.pnl >= targetValue ? "passed" : "failed",
           title = window ? `${phaseClock(window.start)} – ${phaseClock(window.end, true)}` : "Chưa có khung giờ";
-        return `<article class="daily-session-card phase-${status}${active ? " active-session" : ""}" data-plan-id="${escapeHtml(plan.id)}"><div class="daily-session-title"><strong>Card ${index + 1}</strong><span>${statusLabels[status]}</span></div><h3>${title}</h3><div class="daily-plan-card-grid">
-          ${editablePlanField(plan.id, "start_time", "Mốc bắt đầu", plan.start_time || "", "time")}
-          ${editablePlanField(plan.id, "end_time", "Mốc kết thúc", plan.end_time || "", "time")}
+        return `<article class="daily-session-card phase-${status}${active ? " active-session" : ""}" data-plan-id="${escapeHtml(plan.id)}"><div class="daily-session-title"><strong>Card ${String(index + 1).padStart(2, "0")}</strong><span>${statusLabels[status]}</span></div><h3>${title}</h3><div class="daily-plan-card-grid">
+          ${editablePlanTimeRange(plan)}
           ${editablePlanField(plan.id, "target", "Target", plan.target ?? "", "number")}
           ${planMetric("P&L phase", signedMoney(performance.pnl), performance.pnl)}
           ${planMetric("Đỉnh P&L", signedMoney(performance.peak), performance.peak)}
           ${planMetric("Đáy P&L", signedMoney(performance.trough), performance.trough)}
           ${planMetric("Số lệnh vào", performance.entries)}
           ${planMetric("Số lệnh đóng", performance.trades)}
+          ${planMetric("Win / Loss", `${performance.wins} / ${performance.losses}`)}
         </div><div class="daily-session-sizes">${["XAU", "NAS100", "SP500"].map((symbol) => editablePlanSize(plan.id, symbol, plan.instruments?.[symbol])).join("")}</div><button type="button" class="icon-button delete-hourly-plan" data-plan-id="${escapeHtml(plan.id)}" aria-label="Xóa plan giờ" title="Xóa plan giờ">×</button></article>`;
       })
       .join("")}</div>` : `<div class="empty-state">Chưa có plan giờ. Bấm “Tạo plan giờ” để tạo card đầu tiên.</div>`}`;

@@ -1211,8 +1211,8 @@ label textarea {
 }
 .daily-session-card.active-session {
   border-color: #667d2c;
-  background: #18200f;
-  box-shadow: inset 0 0 0 1px #3d4d1c;
+  background: #10151a;
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .daily-session-title {
   display: flex;
@@ -1222,14 +1222,14 @@ label textarea {
 }
 .daily-session-title strong {
   color: var(--accent);
-  font-size: 20px;
+  font-size: 18px;
 }
 .daily-session-title span {
-  padding: 4px 7px;
-  color: var(--accent);
+  padding: 4px 10px;
+  color: #77b8ff;
   border-radius: 999px;
-  background: #334313;
-  font-size: 10px;
+  background: #182231;
+  font-size: 12px;
   font-weight: 800;
 }
 .daily-session-card.phase-passed {
@@ -1274,8 +1274,9 @@ label textarea {
   background: #5a2815;
 }
 .daily-session-card h3 {
-  margin: 10px 0 14px;
-  font-size: 17px;
+  margin: 6px 0 14px;
+  font-size: 24px;
+  letter-spacing: 0;
 }
 .daily-plan-card-grid {
   display: grid;
@@ -1304,12 +1305,12 @@ label textarea {
 }
 .daily-plan-card-item input {
   width: 100%;
-  height: 30px;
+  height: 36px;
   padding: 0;
   border: 0;
   color: var(--text);
   background: transparent;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 800;
 }
 .daily-session-card dl {
@@ -1345,18 +1346,30 @@ label textarea {
   background: #0a1015;
   font-size: 11px;
 }
-.daily-session-sizes label span {
-  display: block;
-  margin-bottom: 4px;
-  color: var(--muted);
-  font-weight: 750;
+.daily-session-size-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.daily-session-sizes .daily-session-size-field span {
+  display: inline;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  color: var(--text);
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 800;
 }
 .daily-session-sizes input {
   width: 100%;
+  min-width: 0;
   padding: 0;
   border: 0;
   color: var(--text);
   background: transparent;
+  font-size: 13px;
   font-weight: 800;
 }
 .delete-hourly-plan {
