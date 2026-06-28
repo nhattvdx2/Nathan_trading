@@ -555,6 +555,7 @@ function normalizeDailyPlanState(plan = {}) {
           start_time: item.start_time || "",
           end_time: item.end_time || "",
           target: item.target ?? null,
+          max_drawdown: item.max_drawdown ?? null,
           max_trades: item.max_trades ?? null,
           max_concurrent_trades: item.max_concurrent_trades ?? null,
           hourly_trade_limit: item.hourly_trade_limit ?? null,
@@ -772,6 +773,7 @@ function defaultHourlyPlan(plans) {
     start_time: start,
     end_time: end,
     target: previous?.target ?? null,
+    max_drawdown: previous?.max_drawdown ?? null,
     max_trades: previous?.max_trades ?? null,
     max_concurrent_trades: previous?.max_concurrent_trades ?? null,
     hourly_trade_limit: previous?.hourly_trade_limit ?? null,
@@ -793,6 +795,7 @@ function openHourlyPlanDialog(date, planId = null) {
   $("#saveHourlyPlanBtn").textContent = existing ? "Lưu plan giờ" : "Tạo plan giờ";
   $("#hourlyPlanTimeRange").value = `${draft.start_time} - ${draft.end_time}`;
   $("#hourlyPlanTarget").value = draft.target ?? "";
+  $("#hourlyPlanMaxDrawdown").value = draft.max_drawdown ?? "";
   $("#hourlyPlanMaxTrades").value = draft.max_trades ?? "";
   $("#hourlyPlanMaxConcurrentTrades").value = draft.max_concurrent_trades ?? "";
   $("#hourlyPlanHourlyTradeLimit").value = draft.hourly_trade_limit ?? "";
@@ -1191,6 +1194,7 @@ $("#hourlyPlanForm").addEventListener("submit", async (event) => {
     id: editingPlanId || newId(),
     ...range,
     target: readNumber("#hourlyPlanTarget"),
+    max_drawdown: readNumber("#hourlyPlanMaxDrawdown"),
     max_trades: readNumber("#hourlyPlanMaxTrades"),
     max_concurrent_trades: readNumber("#hourlyPlanMaxConcurrentTrades"),
     hourly_trade_limit: readNumber("#hourlyPlanHourlyTradeLimit"),

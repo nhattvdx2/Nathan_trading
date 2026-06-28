@@ -35,6 +35,7 @@ class TradingJournalStoreTests(unittest.TestCase):
                     "start_time": "00:00",
                     "end_time": "08:00",
                     "target": 25.5,
+                    "max_drawdown": 8,
                     "max_trades": 5,
                     "max_concurrent_trades": 2,
                     "hourly_trade_limit": 3,
@@ -46,6 +47,7 @@ class TradingJournalStoreTests(unittest.TestCase):
             self.assertEqual("2026-06-22", created["date"])
             self.assertEqual(10, created["max_drawdown"])
             self.assertEqual(25.5, created["hourly_plans"][0]["target"])
+            self.assertEqual(8, created["hourly_plans"][0]["max_drawdown"])
             self.assertEqual(5, created["hourly_plans"][0]["max_trades"])
             self.assertEqual(2, created["hourly_plans"][0]["max_concurrent_trades"])
             self.assertEqual(3, created["hourly_plans"][0]["hourly_trade_limit"])
@@ -110,6 +112,7 @@ class TradingJournalStoreTests(unittest.TestCase):
             path.write_text('{"daily_plans":{"2026-06-22":25}}', encoding="utf-8")
             plan = TradingJournalStore(path).list_daily_plans()["2026-06-22"]
             self.assertEqual(25, plan["hourly_plans"][0]["target"])
+            self.assertIsNone(plan["hourly_plans"][0]["max_drawdown"])
             self.assertIsNone(plan["hourly_plans"][0]["max_trades"])
             self.assertIsNone(plan["hourly_plans"][0]["max_concurrent_trades"])
             self.assertIsNone(plan["hourly_plans"][0]["hourly_trade_limit"])

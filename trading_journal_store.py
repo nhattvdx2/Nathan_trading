@@ -218,6 +218,7 @@ def _normalize_hourly_plan(payload: Any) -> dict[str, Any]:
         "start_time": _time(raw.get("start_time", raw.get("entry_start"))),
         "end_time": _time(raw.get("end_time", raw.get("entry_end"))),
         "target": _number(raw.get("target", raw.get("expected_profit"))),
+        "max_drawdown": _number(raw.get("max_drawdown")),
         "max_trades": int(max_trades) if max_trades is not None else None,
         "max_concurrent_trades": int(max_concurrent_trades)
         if max_concurrent_trades is not None
@@ -424,6 +425,7 @@ class TradingJournalStore:
                                     "start_time": "",
                                     "end_time": "",
                                     "target": plan.get("expected_profit"),
+                                    "max_drawdown": None,
                                     "max_trades": None,
                                     "max_concurrent_trades": None,
                                     "hourly_trade_limit": None,
@@ -446,6 +448,7 @@ class TradingJournalStore:
                                 "start_time": "",
                                 "end_time": "",
                                 "target": plan,
+                                "max_drawdown": None,
                                 "max_trades": None,
                                 "max_concurrent_trades": None,
                                 "hourly_trade_limit": None,
