@@ -200,6 +200,13 @@
               <label>Đến ngày<input id="historyEnd" type="date" /></label>
             </div>
             <div class="history-actions">
+              <input id="tradeCsvInput" type="file" accept=".csv,text/csv" hidden />
+              <button id="importTradeCsvBtn" class="button secondary" type="button">
+                Import CSV
+              </button>
+              <button id="exportTradeCsvBtn" class="button secondary" type="button">
+                Output CSV
+              </button>
               <button id="deleteAllTradesBtn" class="button danger" type="button">
                 Xóa toàn bộ
               </button>
@@ -338,13 +345,6 @@
                 /></label>
               </div>
               <div class="settings-actions">
-                <input id="tradeCsvInput" type="file" accept=".csv,text/csv" hidden />
-                <button id="importTradeCsvBtn" class="button secondary small" type="button">
-                  Import CSV
-                </button>
-                <button id="exportTradeCsvBtn" class="button secondary small" type="button">
-                  Output CSV
-                </button>
                 <button id="saveSettingsBtn" class="button secondary small">
                   Lưu cấu hình
                 </button>
