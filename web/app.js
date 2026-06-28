@@ -1464,6 +1464,24 @@ function dailyPlanDateLabel(date) {
   });
 }
 
+function cloneableDailyPlanDates(targetDate) {
+  return Object.keys(state.dailyPlans)
+    .filter((date) => date < targetDate && state.dailyPlans[date] != null)
+    .sort((a, b) => b.localeCompare(a));
+}
+
+function cloneDailyPlanPayload(sourcePlan) {
+  const plan = normalizeDailyPlanState(sourcePlan);
+  return {
+    max_drawdown: plan.max_drawdown,
+    hourly_plans: plan.hourly_plans.map((item) => ({
+      ...item,
+      id: newId(),
+      instruments: { ...item.instruments },
+    })),
+  };
+}
+
 function renderDailyPlanDetail() {
   const root = $("#dailyPlanDetail"),
     date = state.selectedPlanDate;
@@ -1496,10 +1514,38 @@ function renderDailyPlanDetail() {
   }
   root.innerHTML = `<div class="daily-plan-detail-heading"><div><p class="eyebrow">Chưa có kế hoạch</p><h3>${escapeHtml(dailyPlanDateLabel(date))}</h3></div></div>
     <div class="empty-state">Ngày này chưa có kế hoạch giao dịch.</div>
+    ${cloneableDailyPlanDates(date).length ? `<form id="cloneDailyPlanForm" class="daily-plan-clone-form"><label>Clone từ ngày đã có plan<select id="cloneDailyPlanSource">${cloneableDailyPlanDates(date).map((sourceDate) => `<option value="${sourceDate}">${escapeHtml(dailyPlanDateLabel(sourceDate))}</option>`).join("")}</select></label><button type="submit" class="button secondary small">Clone kế hoạch</button></form>` : `<p class="muted daily-plan-clone-note">Chưa có ngày trước đó nào có plan để clone.</p>`}
     <button id="viewDailyTradingPlanBtn" type="button" class="button primary small">Tạo kế hoạch giao dịch</button>`;
   $("#viewDailyTradingPlanBtn").addEventListener("click", () =>
     openDailyTradingPlanDate(date),
   );
+  $("#cloneDailyPlanForm")?.addEventListener("submit", cloneSelectedDailyPlan);
+}
+
+async function cloneSelectedDailyPlan(event) {
+  event.preventDefault();
+  const targetDate = state.selectedPlanDate,
+    sourceDate = $("#cloneDailyPlanSource").value,
+    sourcePlan = state.dailyPlans[sourceDate];
+  if (!targetDate || !sourcePlan) return;
+  try {
+    const result = await api("/api/trading/daily-plans", {
+      method: "PUT",
+      body: JSON.stringify({
+        date: targetDate,
+        ...cloneDailyPlanPayload(sourcePlan),
+      }),
+    });
+    state.dailyPlans[result.date] = {
+      max_drawdown: result.max_drawdown,
+      hourly_plans: result.hourly_plans,
+    };
+    renderDailyPlanCalendar();
+    renderDailyTradingPlan();
+    showToast(`Đã clone kế hoạch từ ${sourceDate}`);
+  } catch (error) {
+    showToast(error.message, true);
+  }
 }
 
 function renderSymbolRanking(trades) {

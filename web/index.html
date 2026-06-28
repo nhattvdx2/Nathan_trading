@@ -116,35 +116,6 @@
           </div>
 
           <div class="trading-plan-view" data-trading-plan-section="month" hidden>
-            <div class="table-toolbar">
-              <p class="muted">
-                Bảng tóm tắt khung giờ, Target Expect và Max Drawdown của từng
-                Level.
-              </p>
-              <button id="addLevelBtn" class="button primary small">
-                + Thêm Level
-              </button>
-            </div>
-            <div class="wide-table level-table-wrap">
-              <table class="level-table">
-                <thead>
-                  <tr>
-                    <th>Level</th>
-                    <th>Cap</th>
-                    <th>Mục tiêu Level</th>
-                    <th>P1</th>
-                    <th>P2</th>
-                    <th>P3</th>
-                    <th>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody id="levelTableBody"></tbody>
-              </table>
-            </div>
-            <div id="levelEmpty" class="empty-state">
-              Chưa có Level. Bấm “+ Level” để bắt đầu.
-            </div>
-
             <section class="daily-plan-section">
               <div class="daily-plan-layout">
                 <div class="daily-plan-calendar-column">
@@ -190,6 +161,35 @@
                 ></aside>
               </div>
             </section>
+
+            <div class="table-toolbar">
+              <p class="muted">
+                Bảng tóm tắt khung giờ, Target Expect và Max Drawdown của từng
+                Level.
+              </p>
+              <button id="addLevelBtn" class="button primary small">
+                + Thêm Level
+              </button>
+            </div>
+            <div class="wide-table level-table-wrap">
+              <table class="level-table">
+                <thead>
+                  <tr>
+                    <th>Level</th>
+                    <th>Cap</th>
+                    <th>Mục tiêu Level</th>
+                    <th>P1</th>
+                    <th>P2</th>
+                    <th>P3</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="levelTableBody"></tbody>
+              </table>
+            </div>
+            <div id="levelEmpty" class="empty-state">
+              Chưa có Level. Bấm “+ Level” để bắt đầu.
+            </div>
           </div>
         </section>
 

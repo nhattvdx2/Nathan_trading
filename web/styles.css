@@ -1573,6 +1573,14 @@ label textarea {
 .daily-plan-hour-list strong {
   font-size: 14px;
 }
+.daily-plan-clone-form {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+}
+.daily-plan-clone-note {
+  margin: 14px 0;
+}
 .daily-plan-inline-form {
   display: grid;
   gap: 16px;
