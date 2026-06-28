@@ -194,78 +194,12 @@
         </section>
 
         <section id="historyTradingPanel" class="trading-panel">
-          <div class="settings-card history-settings">
-            <div class="inline-heading">
-              <h3>Cấu hình tài khoản và hợp đồng</h3>
-              <button
-                id="toggleSettingsBtn"
-                class="icon-button collapse-button"
-                type="button"
-                aria-expanded="false"
-                aria-controls="settingsContent"
-                aria-label="Mở cấu hình"
-              >
-                +
-              </button>
-            </div>
-            <div id="settingsContent" class="hidden">
-              <div class="settings-grid">
-                <label
-                  >Cap khởi tạo ($)<input
-                    id="initialCap"
-                    type="number"
-                    min="0"
-                    step="any"
-                /></label>
-                <label
-                  >Contract size XAU<input
-                    id="contractXau"
-                    type="number"
-                    min="0.000001"
-                    step="any"
-                /></label>
-                <label
-                  >Contract size NAS100<input
-                    id="contractNas"
-                    type="number"
-                    min="0.000001"
-                    step="any"
-                /></label>
-                <label
-                  >Contract size S&amp;P500<input
-                    id="contractSp"
-                    type="number"
-                    min="0.000001"
-                    step="any"
-                /></label>
-              </div>
-              <div class="settings-actions">
-                <button id="saveSettingsBtn" class="button secondary small">
-                  Lưu cấu hình
-                </button>
-              </div>
-            </div>
-          </div>
           <div class="table-toolbar">
             <div class="history-filters">
               <label>Từ ngày<input id="historyStart" type="date" /></label>
               <label>Đến ngày<input id="historyEnd" type="date" /></label>
-              <label
-                >Khung nhóm<select id="historyBucket">
-                  <option value="1h">1 giờ</option>
-                  <option value="4h">4 giờ</option>
-                  <option value="1d">1 ngày</option>
-                </select></label
-              >
             </div>
             <div class="history-actions">
-              <input id="tradeCsvInput" type="file" accept=".csv,text/csv" hidden />
-              <button id="importTradeCsvBtn" class="button secondary" type="button">
-                Import CSV
-              </button>
-              <button id="exportTradeCsvBtn" class="button secondary" type="button">
-                Output CSV
-              </button>
               <button id="deleteAllTradesBtn" class="button danger" type="button">
                 Xóa toàn bộ
               </button>
@@ -357,6 +291,66 @@
               Chưa có thông tin nạp/rút.
             </div>
           </section>
+
+          <div class="settings-card history-settings">
+            <div class="inline-heading">
+              <h3>Cấu hình tài khoản và hợp đồng</h3>
+              <button
+                id="toggleSettingsBtn"
+                class="icon-button collapse-button"
+                type="button"
+                aria-expanded="false"
+                aria-controls="settingsContent"
+                aria-label="Mở cấu hình"
+              >
+                +
+              </button>
+            </div>
+            <div id="settingsContent" class="hidden">
+              <div class="settings-grid">
+                <label
+                  >Cap khởi tạo ($)<input
+                    id="initialCap"
+                    type="number"
+                    min="0"
+                    step="any"
+                /></label>
+                <label
+                  >Contract size XAU<input
+                    id="contractXau"
+                    type="number"
+                    min="0.000001"
+                    step="any"
+                /></label>
+                <label
+                  >Contract size NAS100<input
+                    id="contractNas"
+                    type="number"
+                    min="0.000001"
+                    step="any"
+                /></label>
+                <label
+                  >Contract size S&amp;P500<input
+                    id="contractSp"
+                    type="number"
+                    min="0.000001"
+                    step="any"
+                /></label>
+              </div>
+              <div class="settings-actions">
+                <input id="tradeCsvInput" type="file" accept=".csv,text/csv" hidden />
+                <button id="importTradeCsvBtn" class="button secondary small" type="button">
+                  Import CSV
+                </button>
+                <button id="exportTradeCsvBtn" class="button secondary small" type="button">
+                  Output CSV
+                </button>
+                <button id="saveSettingsBtn" class="button secondary small">
+                  Lưu cấu hình
+                </button>
+              </div>
+            </div>
+          </div>
         </section>
 
         <section id="reportTradingPanel" class="trading-panel">

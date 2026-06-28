@@ -1583,7 +1583,7 @@ function renderSymbolRanking(trades) {
 }
 function renderHistory() {
   const filtered = filteredTrades("#historyStart", "#historyEnd"),
-    bucket = $("#historyBucket").value;
+    bucket = "1h";
   const totalPages = Math.max(
     1,
     Math.ceil(filtered.length / state.historyPageSize),
@@ -1922,7 +1922,7 @@ async function deleteCashFlow(id) {
     showToast(error.message, true);
   }
 }
-$$("#historyStart, #historyEnd, #historyBucket").forEach((input) =>
+$$("#historyStart, #historyEnd").forEach((input) =>
   input.addEventListener("change", () => {
     state.historyPage = 1;
     renderHistory();
