@@ -1513,9 +1513,8 @@ function renderDailyPlanDetail() {
     return;
   }
   root.innerHTML = `<div class="daily-plan-detail-heading"><div><p class="eyebrow">Chưa có kế hoạch</p><h3>${escapeHtml(dailyPlanDateLabel(date))}</h3></div></div>
-    <div class="empty-state">Ngày này chưa có kế hoạch giao dịch.</div>
-    ${cloneableDailyPlanDates(date).length ? `<form id="cloneDailyPlanForm" class="daily-plan-clone-form"><label>Clone từ ngày đã có plan<select id="cloneDailyPlanSource">${cloneableDailyPlanDates(date).map((sourceDate) => `<option value="${sourceDate}">${escapeHtml(dailyPlanDateLabel(sourceDate))}</option>`).join("")}</select></label><button type="submit" class="button secondary small">Clone kế hoạch</button></form>` : `<p class="muted daily-plan-clone-note">Chưa có ngày trước đó nào có plan để clone.</p>`}
-    <button id="viewDailyTradingPlanBtn" type="button" class="button primary small">Tạo kế hoạch giao dịch</button>`;
+    <div class="daily-plan-empty-note">Ngày này chưa có kế hoạch giao dịch.</div>
+    ${cloneableDailyPlanDates(date).length ? `<form id="cloneDailyPlanForm" class="daily-plan-clone-form"><label>Clone từ ngày đã có plan<select id="cloneDailyPlanSource">${cloneableDailyPlanDates(date).map((sourceDate) => `<option value="${sourceDate}">${escapeHtml(dailyPlanDateLabel(sourceDate))}</option>`).join("")}</select></label><div class="daily-plan-empty-actions"><button type="submit" class="button secondary small">Clone kế hoạch</button><button id="viewDailyTradingPlanBtn" type="button" class="button primary small">Tạo kế hoạch giao dịch</button></div></form>` : `<p class="muted daily-plan-clone-note">Chưa có ngày trước đó nào có plan để clone.</p><div class="daily-plan-empty-actions"><button id="viewDailyTradingPlanBtn" type="button" class="button primary small">Tạo kế hoạch giao dịch</button></div>`}`;
   $("#viewDailyTradingPlanBtn").addEventListener("click", () =>
     openDailyTradingPlanDate(date),
   );

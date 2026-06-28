@@ -1573,13 +1573,27 @@ label textarea {
 .daily-plan-hour-list strong {
   font-size: 14px;
 }
+.daily-plan-empty-note {
+  margin: 12px 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
 .daily-plan-clone-form {
   display: grid;
-  gap: 10px;
-  margin: 16px 0;
+  gap: 12px;
+  margin: 10px 0 0;
+}
+.daily-plan-empty-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 8px;
+}
+.daily-plan-empty-actions .button {
+  width: 100%;
+  justify-content: center;
 }
 .daily-plan-clone-note {
-  margin: 14px 0;
+  margin: 10px 0;
 }
 .daily-plan-inline-form {
   display: grid;
