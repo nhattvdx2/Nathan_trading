@@ -540,6 +540,16 @@ label textarea {
 .trading-panel.active {
   display: block;
 }
+.trading-plan-view-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 18px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+.trading-plan-view[hidden] {
+  display: none;
+}
 .settings-card,
 .chart-card {
   padding: 18px;
@@ -1382,6 +1392,25 @@ label textarea {
   font-weight: 400;
   line-height: 1.35;
 }
+.daily-session-alerts {
+  display: grid;
+  gap: 5px;
+  margin: 12px 42px 0 0;
+  padding: 10px;
+  border: 1px solid #803431;
+  border-radius: 8px;
+  background: #241113;
+}
+.daily-session-alerts span {
+  color: var(--danger);
+  font-size: 11px;
+}
+.daily-session-alerts p {
+  margin: 0;
+  color: #ffb4af;
+  font-size: 12px;
+  line-height: 1.35;
+}
 .edit-hourly-plan,
 .delete-hourly-plan {
   position: absolute;
@@ -1521,6 +1550,28 @@ label textarea {
 }
 .daily-plan-detail-list strong {
   font-size: 18px;
+}
+.daily-plan-hour-list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.daily-plan-hour-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 1px solid #222a32;
+  border-radius: 8px;
+  background: #10161c;
+}
+.daily-plan-hour-list span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.daily-plan-hour-list strong {
+  font-size: 14px;
 }
 .daily-plan-inline-form {
   display: grid;

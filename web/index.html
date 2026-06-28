@@ -70,10 +70,7 @@
         </div>
 
         <div class="subtabs trading-subtabs">
-          <button class="subtab active" data-trading-panel="overview">
-            Overview
-          </button>
-          <button class="subtab" data-trading-panel="daily-plan">
+          <button class="subtab active" data-trading-panel="daily-plan">
             Kế hoạch giao dịch
           </button>
           <button class="subtab" data-trading-panel="history">
@@ -82,77 +79,117 @@
           <button class="subtab" data-trading-panel="report">Report</button>
         </div>
 
-        <section id="overviewTradingPanel" class="trading-panel active">
-          <div class="table-toolbar">
-            <p class="muted">
-              Bảng tóm tắt khung giờ, Target Expect và Max Drawdown của từng
-              Level.
-            </p>
-            <button id="addLevelBtn" class="button primary small">
-              + Thêm Level
+        <section id="daily-planTradingPanel" class="trading-panel active">
+          <div class="trading-plan-view-tabs">
+            <button
+              class="subtab active"
+              type="button"
+              data-trading-plan-view="day"
+            >
+              Kế hoạch giao dịch ngày
+            </button>
+            <button
+              class="subtab"
+              type="button"
+              data-trading-plan-view="month"
+            >
+              Kế hoạch giao dịch tháng
             </button>
           </div>
-          <div class="wide-table level-table-wrap">
-            <table class="level-table">
-              <thead>
-                <tr>
-                  <th>Level</th>
-                  <th>Cap</th>
-                  <th>Mục tiêu Level</th>
-                  <th>P1</th>
-                  <th>P2</th>
-                  <th>P3</th>
-                  <th>Thao tác</th>
-                </tr>
-              </thead>
-              <tbody id="levelTableBody"></tbody>
-            </table>
-          </div>
-          <div id="levelEmpty" class="empty-state">
-            Chưa có Level. Bấm “+ Level” để bắt đầu.
+
+          <div class="trading-plan-view active" data-trading-plan-section="day">
+            <div class="daily-trading-plan-shell">
+              <div class="daily-trading-plan-heading">
+                <div>
+                  <p class="eyebrow">Kế hoạch giao dịch tự động</p>
+                  <h2>Kế hoạch giao dịch ngày</h2>
+                  <p id="dailyTradingPlanDate" class="muted"></p>
+                </div>
+                <div class="daily-trading-plan-actions">
+                  <label
+                    >Ngày plan<input id="dailyTradingPlanDateInput" type="date"
+                  /></label>
+                </div>
+              </div>
+              <div id="dailyTradingPlanContent"></div>
+            </div>
           </div>
 
-          <section class="daily-plan-section">
-            <div class="daily-plan-layout">
-              <div class="daily-plan-calendar-column">
-                <div class="report-heading daily-plan-heading">
-                  <div>
-                    <p class="eyebrow">Kế hoạch vốn</p>
-                    <h3>Plan lợi nhuận theo ngày</h3>
-                    <p class="muted">Chọn một ngày để xem hoặc tạo plan.</p>
-                  </div>
-                  <div class="month-switcher">
-                    <button id="previousPlanMonth" type="button" aria-label="Tháng trước">‹</button>
-                    <strong id="planMonthLabel"></strong>
-                    <button id="nextPlanMonth" type="button" aria-label="Tháng sau">›</button>
-                  </div>
-                </div>
-                <div class="calendar-weekdays">
-                  <span>T2</span><span>T3</span><span>T4</span><span>T5</span
-                  ><span>T6</span><span>T7</span><span>CN</span>
-                </div>
-                <div id="dailyPlanCalendar" class="pnl-calendar daily-plan-calendar"></div>
-              </div>
-              <aside id="dailyPlanDetail" class="daily-plan-detail" aria-live="polite"></aside>
+          <div class="trading-plan-view" data-trading-plan-section="month" hidden>
+            <div class="table-toolbar">
+              <p class="muted">
+                Bảng tóm tắt khung giờ, Target Expect và Max Drawdown của từng
+                Level.
+              </p>
+              <button id="addLevelBtn" class="button primary small">
+                + Thêm Level
+              </button>
             </div>
-          </section>
-        </section>
+            <div class="wide-table level-table-wrap">
+              <table class="level-table">
+                <thead>
+                  <tr>
+                    <th>Level</th>
+                    <th>Cap</th>
+                    <th>Mục tiêu Level</th>
+                    <th>P1</th>
+                    <th>P2</th>
+                    <th>P3</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="levelTableBody"></tbody>
+              </table>
+            </div>
+            <div id="levelEmpty" class="empty-state">
+              Chưa có Level. Bấm “+ Level” để bắt đầu.
+            </div>
 
-        <section id="daily-planTradingPanel" class="trading-panel">
-          <div class="daily-trading-plan-shell">
-            <div class="daily-trading-plan-heading">
-              <div>
-                <p class="eyebrow">Kế hoạch giao dịch tự động</p>
-                <h2>Kế hoạch giao dịch</h2>
-                <p id="dailyTradingPlanDate" class="muted"></p>
+            <section class="daily-plan-section">
+              <div class="daily-plan-layout">
+                <div class="daily-plan-calendar-column">
+                  <div class="report-heading daily-plan-heading">
+                    <div>
+                      <p class="eyebrow">Kế hoạch giao dịch tháng</p>
+                      <h3>Kế hoạch giao dịch tháng</h3>
+                      <p class="muted">
+                        Chọn một ngày để xem kế hoạch giao dịch.
+                      </p>
+                    </div>
+                    <div class="month-switcher">
+                      <button
+                        id="previousPlanMonth"
+                        type="button"
+                        aria-label="Tháng trước"
+                      >
+                        ‹
+                      </button>
+                      <strong id="planMonthLabel"></strong>
+                      <button
+                        id="nextPlanMonth"
+                        type="button"
+                        aria-label="Tháng sau"
+                      >
+                        ›
+                      </button>
+                    </div>
+                  </div>
+                  <div class="calendar-weekdays">
+                    <span>T2</span><span>T3</span><span>T4</span><span>T5</span
+                    ><span>T6</span><span>T7</span><span>CN</span>
+                  </div>
+                  <div
+                    id="dailyPlanCalendar"
+                    class="pnl-calendar daily-plan-calendar"
+                  ></div>
+                </div>
+                <aside
+                  id="dailyPlanDetail"
+                  class="daily-plan-detail"
+                  aria-live="polite"
+                ></aside>
               </div>
-              <div class="daily-trading-plan-actions">
-                <label
-                  >Ngày plan<input id="dailyTradingPlanDateInput" type="date"
-                /></label>
-              </div>
-            </div>
-            <div id="dailyTradingPlanContent"></div>
+            </section>
           </div>
         </section>
 
@@ -723,7 +760,7 @@
       <form id="levelForm" method="dialog">
         <div class="dialog-heading">
           <div>
-            <p class="eyebrow">Trading Overview</p>
+            <p class="eyebrow">Kế hoạch giao dịch tháng</p>
             <h2 id="levelDialogTitle">Thêm Level</h2>
           </div>
           <button
