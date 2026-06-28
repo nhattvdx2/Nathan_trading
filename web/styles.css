@@ -1592,6 +1592,11 @@ label textarea {
   width: 100%;
   justify-content: center;
 }
+.daily-plan-delete-btn {
+  width: 100%;
+  justify-content: center;
+  margin-top: 10px;
+}
 .daily-plan-clone-note {
   margin: 10px 0;
 }

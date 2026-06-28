@@ -1506,10 +1506,12 @@ function renderDailyPlanDetail() {
       </div>
       ${plan.hourly_plans.length ? `<div class="daily-plan-hour-list">${plan.hourly_plans
         .map((item) => `<div><span>${escapeHtml(planTimeRangeValue(item))}</span><strong>${money(item.target)}</strong></div>`)
-        .join("")}</div>` : `<div class="empty-state">Ngày này chưa có plan giờ.</div>`}`;
+        .join("")}</div>` : `<div class="empty-state">Ngày này chưa có plan giờ.</div>`}
+      <button id="deleteDailyPlanBtn" type="button" class="button danger small daily-plan-delete-btn">Xóa kế hoạch</button>`;
     $("#viewDailyTradingPlanBtn").addEventListener("click", () =>
       openDailyTradingPlanDate(date),
     );
+    $("#deleteDailyPlanBtn").addEventListener("click", deleteSelectedDailyPlan);
     return;
   }
   root.innerHTML = `<div class="daily-plan-detail-heading"><div><p class="eyebrow">Chưa có kế hoạch</p><h3>${escapeHtml(dailyPlanDateLabel(date))}</h3></div></div>
@@ -1542,6 +1544,20 @@ async function cloneSelectedDailyPlan(event) {
     renderDailyPlanCalendar();
     renderDailyTradingPlan();
     showToast(`Đã clone kế hoạch từ ${sourceDate}`);
+  } catch (error) {
+    showToast(error.message, true);
+  }
+}
+
+async function deleteSelectedDailyPlan() {
+  const date = state.selectedPlanDate;
+  if (!date) return;
+  try {
+    await api(`/api/trading/daily-plans/${date}`, { method: "DELETE" });
+    delete state.dailyPlans[date];
+    renderDailyPlanCalendar();
+    renderDailyTradingPlan();
+    showToast("Đã xóa kế hoạch giao dịch");
   } catch (error) {
     showToast(error.message, true);
   }
