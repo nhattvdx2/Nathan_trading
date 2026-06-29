@@ -1,5 +1,6 @@
 export type MarketView = "news" | "calendar" | "summary" | "saved";
 export type MainTab = "system" | "trading" | "market";
+export type TradingView = "overview" | "daily" | "history" | "cash" | "report" | "plans";
 
 export interface AppConfig {
   csrf_token: string;
@@ -36,6 +37,25 @@ export interface LevelConfig {
   p3: PhaseConfig;
 }
 
+export interface HourlyPlan {
+  id: string;
+  start_time: string;
+  end_time: string;
+  target: number | string | null;
+  max_drawdown: number | string | null;
+  max_trades: number | string | null;
+  max_concurrent_trades: number | string | null;
+  hourly_trade_limit: number | string | null;
+  allow_pyramiding: boolean;
+  strategy: string;
+  instruments: Record<string, number | string | null>;
+}
+
+export interface DailyPlan {
+  max_drawdown: number | string | null;
+  hourly_plans: HourlyPlan[];
+}
+
 export interface MarketNewsItem {
   id: string;
   source: string;
@@ -47,19 +67,24 @@ export interface MarketNewsItem {
   impact: number;
   age: string;
   url: string;
+  market?: string;
   assets: string[];
+  topics?: string[];
   saved: boolean;
   official: boolean;
+  translations?: Record<string, { title: string; summary: string }>;
 }
 
 export interface CalendarEvent {
   id: string;
   time: string;
   event_at: string;
+  timestamp: number;
   country: string;
   currency: string;
   name: string;
-  impact: string;
+  importance: number;
+  impact?: string;
   actual: string;
   forecast: string;
   previous: string;
