@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    @apply m-0 bg-bg text-text antialiased;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-border bg-surface;
+  }
+
+  .button {
+    @apply inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-extrabold transition disabled:cursor-wait disabled:opacity-60;
+  }
+
+  .button-primary {
+    @apply button bg-accent text-bg hover:bg-lime-200;
+  }
+
+  .button-secondary {
+    @apply button border border-border bg-panel text-text hover:border-slate-500;
+  }
+
+  .field {
+    @apply w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text outline-none focus:border-accent focus:shadow-glow;
+  }
+
+  .label {
+    @apply grid gap-2 text-xs font-extrabold text-muted;
+  }
+
+  .eyebrow {
+    @apply mb-1 text-xs font-black uppercase tracking-[0.18em] text-accent;
+  }
+}
