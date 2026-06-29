@@ -57,7 +57,6 @@ export class AppComponent implements OnInit {
   readonly tradeStats = signal<any | null>(null);
   readonly cashFlows = signal<any[]>([]);
   readonly settings = signal<any | null>(null);
-  readonly legacyPlans = signal<any[]>([]);
   readonly marketNews = signal<MarketNewsItem[]>([]);
   readonly calendarEvents = signal<CalendarEvent[]>([]);
   readonly youtubeSummary = signal<any | null>(null);
@@ -65,12 +64,12 @@ export class AppComponent implements OnInit {
   readonly editingIndex = signal<number | null>(null);
   readonly editingTradeId = signal<string | null>(null);
   readonly editingCashFlowId = signal<string | null>(null);
-  readonly editingLegacyPlanId = signal<string | null>(null);
   readonly showLevelDialog = signal(false);
   readonly showTradeDialog = signal(false);
   readonly showCashDialog = signal(false);
-  readonly showLegacyPlanDialog = signal(false);
+  readonly showHourlyDialog = signal(false);
   readonly editingHourlyIndex = signal<number | null>(null);
+  readonly dailyDatePickerOpen = signal(false);
   readonly newsLanguage = signal<'en' | 'vi'>('en');
   readonly newsFilters = signal({
     market: 'all',
@@ -87,6 +86,12 @@ export class AppComponent implements OnInit {
   });
 
   readonly selectedDailyDate = signal(new Date().toISOString().slice(0, 10));
+  readonly dailyCalendarMonth = signal(new Date().toISOString().slice(0, 7));
+  readonly dailyPlanView = signal<'day' | 'month'>('day');
+  readonly monthlyCloneSourceDate = signal('');
+  readonly reportRange = signal<7 | 30 | 60 | 90 | 180 | 'custom'>(180);
+  readonly reportMonth = signal(new Date().toISOString().slice(0, 7));
+  readonly reportInterval = signal<'1 giờ' | '4 giờ' | '1 ngày'>('1 giờ');
   readonly today = new Date().toISOString().slice(0, 10);
   readonly phaseNames = ['p1', 'p2', 'p3'] as const;
   readonly symbols = ['XAU', 'NAS100', 'SP500'] as const;
@@ -222,6 +227,17 @@ export class AppComponent implements OnInit {
     max_drawdown: [''],
     hourly_plans: this.fb.array<FormGroup>([]),
   });
+  readonly hourlyForm = this.hourlyPlanGroup({
+    start_time: '08:00',
+    end_time: '12:00',
+    target: '',
+    max_drawdown: '',
+    max_trades: 4,
+    max_concurrent_trades: 1,
+    hourly_trade_limit: 4,
+    allow_pyramiding: false,
+    instruments: { XAU: '0.01', NAS100: '0.1', SP500: '0.1' },
+  });
 
   readonly youtubeForm = this.fb.group({ url: ['', Validators.required] });
   readonly directoryForm = this.fb.group({ path: ['/', Validators.required] });
@@ -246,26 +262,6 @@ export class AppComponent implements OnInit {
     time: ['08:00', Validators.required],
     direction: ['deposit', Validators.required],
     amount: ['', Validators.required],
-  });
-
-  readonly legacyPlanForm = this.fb.group({
-    title: ['', Validators.required],
-    direction: ['wait'],
-    status: ['draft'],
-    trend: ['unclear'],
-    analysis_timeframe: ['H4'],
-    entry_timeframe: ['M15'],
-    market_context: [''],
-    key_levels: [''],
-    news_notes: [''],
-    chart_image_url: [''],
-    risk_account_balance: [''],
-    risk_percent: [''],
-    max_daily_loss: [''],
-    max_trades: ['0'],
-    result_outcome: [''],
-    followed_plan: [false],
-    lessons: [''],
   });
 
   ngOnInit(): void {
@@ -294,6 +290,12 @@ export class AppComponent implements OnInit {
     if (view === 'daily') this.loadDailyIntoForm(this.selectedDailyDate());
   }
 
+  setDailyPlanView(view: 'day' | 'month'): void {
+    this.dailyPlanView.set(view);
+    this.dailyDatePickerOpen.set(false);
+    if (view === 'month') this.syncMonthlyCloneSource();
+  }
+
   loadInitialData(): void {
     forkJoin({
       settings: this.api.get<any>('/api/trading/settings'),
@@ -303,7 +305,6 @@ export class AppComponent implements OnInit {
       ),
       trades: this.api.get<any>('/api/trading/trades'),
       cashFlows: this.api.get<{ cash_flows: any[] }>('/api/trading/cash-flows'),
-      plans: this.api.get<{ plans: any[] }>('/api/plans'),
       news: this.api.get<any>('/api/market/news'),
       calendar: this.api.get<any>('/api/market/calendar'),
     }).subscribe({
@@ -313,7 +314,6 @@ export class AppComponent implements OnInit {
         dailyPlans,
         trades,
         cashFlows,
-        plans,
         news,
         calendar,
       }) => {
@@ -330,7 +330,6 @@ export class AppComponent implements OnInit {
         this.trades.set(trades.trades || []);
         this.tradeStats.set(trades);
         this.cashFlows.set(cashFlows.cash_flows || []);
-        this.legacyPlans.set(plans.plans || []);
         this.marketNews.set(news.articles || []);
         this.calendarEvents.set(calendar.events || []);
         this.loading.set(false);
@@ -530,7 +529,180 @@ export class AppComponent implements OnInit {
   onDailyDateChange(): void {
     const date = String(this.dailyForm.controls.date.value || this.today);
     this.selectedDailyDate.set(date);
+    this.dailyCalendarMonth.set(date.slice(0, 7));
     this.loadDailyIntoForm(date);
+  }
+
+  toggleDailyDatePicker(): void {
+    this.dailyCalendarMonth.set(this.selectedDailyDate().slice(0, 7));
+    this.dailyDatePickerOpen.set(!this.dailyDatePickerOpen());
+  }
+
+  changeDailyCalendarMonth(offset: number): void {
+    const date = new Date(`${this.dailyCalendarMonth()}-01T00:00:00`);
+    date.setMonth(date.getMonth() + offset);
+    this.dailyCalendarMonth.set(
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`,
+    );
+  }
+
+  pickDailyDate(date: string): void {
+    this.selectedDailyDate.set(date);
+    this.dailyCalendarMonth.set(date.slice(0, 7));
+    this.dailyForm.patchValue({ date });
+    this.loadDailyIntoForm(date);
+    this.dailyDatePickerOpen.set(false);
+    this.syncMonthlyCloneSource();
+  }
+
+  dailyCalendarLabel(): string {
+    const [year, month] = this.dailyCalendarMonth().split('-').map(Number);
+    return `Tháng ${month} ${year}`;
+  }
+
+  dailyCalendarDays(): Array<{
+    date: string;
+    day: number;
+    inMonth: boolean;
+    isSelected: boolean;
+    isToday: boolean;
+    hasPlan: boolean;
+  }> {
+    const [year, month] = this.dailyCalendarMonth().split('-').map(Number);
+    const firstDay = new Date(year, month - 1, 1);
+    const mondayOffset = (firstDay.getDay() + 6) % 7;
+    const start = new Date(year, month - 1, 1 - mondayOffset);
+    return Array.from({ length: 42 }, (_, index) => {
+      const date = new Date(start);
+      date.setDate(start.getDate() + index);
+      const value = this.localDateValue(date);
+      return {
+        date: value,
+        day: date.getDate(),
+        inMonth: date.getMonth() === month - 1,
+        isSelected: value === this.selectedDailyDate(),
+        isToday: value === this.today,
+        hasPlan: Boolean(this.dailyPlans()[value]),
+      };
+    });
+  }
+
+  monthlyPlanDays(): Array<{
+    date: string;
+    day: number;
+    inMonth: boolean;
+    isSelected: boolean;
+    target: number;
+    hasPlan: boolean;
+  }> {
+    const [year, month] = this.dailyCalendarMonth().split('-').map(Number);
+    const firstDay = new Date(year, month - 1, 1);
+    const mondayOffset = (firstDay.getDay() + 6) % 7;
+    const lastDay = new Date(year, month, 0).getDate();
+    const blanks = Array.from({ length: mondayOffset }, () => ({
+      date: '',
+      day: 0,
+      inMonth: false,
+      isSelected: false,
+      target: 0,
+      hasPlan: false,
+    }));
+    const days = Array.from({ length: lastDay }, (_, index) => {
+      const date = new Date(year, month - 1, index + 1);
+      const value = this.localDateValue(date);
+      const plan = this.dailyPlans()[value];
+      const target = this.monthlyPlanTarget(plan);
+      return {
+        date: value,
+        day: date.getDate(),
+        inMonth: date.getMonth() === month - 1,
+        isSelected: value === this.selectedDailyDate(),
+        target,
+        hasPlan: Boolean(plan),
+      };
+    });
+    return [...blanks, ...days];
+  }
+
+  monthlySelectedPlan(): DailyPlan {
+    return this.dailyPlans()[this.selectedDailyDate()] || this.emptyDailyPlan();
+  }
+
+  monthlySelectedHasPlan(): boolean {
+    return Boolean(this.dailyPlans()[this.selectedDailyDate()]);
+  }
+
+  hasPreviousDailyPlan(): boolean {
+    return Object.keys(this.dailyPlans()).some(
+      (date) => date < this.selectedDailyDate(),
+    );
+  }
+
+  cloneableDailyPlanDates(): string[] {
+    return Object.keys(this.dailyPlans())
+      .filter((date) => date !== this.selectedDailyDate())
+      .sort()
+      .reverse();
+  }
+
+  monthlyPlanTarget(plan: DailyPlan | undefined): number {
+    return (plan?.hourly_plans || []).reduce(
+      (sum, item) => sum + Number(item.target || 0),
+      0,
+    );
+  }
+
+  monthlyPlanTitle(): string {
+    const date = new Date(`${this.selectedDailyDate()}T00:00:00`);
+    const weekdays = [
+      'Chủ Nhật',
+      'Thứ Hai',
+      'Thứ Ba',
+      'Thứ Tư',
+      'Thứ Năm',
+      'Thứ Sáu',
+      'Thứ Bảy',
+    ];
+    return `${weekdays[date.getDay()]}, ${this.formatDateOnly(
+      this.selectedDailyDate(),
+    )}`;
+  }
+
+  openMonthlyPlanForEdit(): void {
+    this.loadDailyIntoForm(this.selectedDailyDate());
+    this.setDailyPlanView('day');
+  }
+
+  createMonthlyPlanForSelectedDate(): void {
+    this.loadDailyIntoForm(this.selectedDailyDate());
+    this.setDailyPlanView('day');
+  }
+
+  cloneMonthlyPlanFromSource(): void {
+    const sourceDate =
+      this.monthlyCloneSourceDate() || this.cloneableDailyPlanDates()[0];
+    const source = sourceDate ? this.dailyPlans()[sourceDate] : null;
+    if (!source) {
+      this.showToast('Chưa chọn ngày có plan để clone', true);
+      return;
+    }
+    const targetDate = this.selectedDailyDate();
+    const payload = {
+      date: targetDate,
+      max_drawdown: source.max_drawdown ?? null,
+      hourly_plans: source.hourly_plans.map((plan) => ({
+        ...structuredClone(plan),
+        id: this.newId(),
+      })),
+    };
+    this.persistDailyPlan(payload, `Đã clone kế hoạch từ ${sourceDate}`);
+  }
+
+  private syncMonthlyCloneSource(): void {
+    const dates = this.cloneableDailyPlanDates();
+    if (!dates.includes(this.monthlyCloneSourceDate())) {
+      this.monthlyCloneSourceDate.set(dates[0] || '');
+    }
   }
 
   addHourlyPlan(plan?: Partial<HourlyPlan>): void {
@@ -539,39 +711,86 @@ export class AppComponent implements OnInit {
 
   openHourlyPlan(index: number | null = null): void {
     if (index == null) {
-      this.addHourlyPlan({
+      this.hourlyForm.reset(this.nextHourlyPlanDraft());
+      this.editingHourlyIndex.set(null);
+      this.showHourlyDialog.set(true);
+      return;
+    }
+    this.hourlyForm.reset(this.hourlyPlanValue(this.hourlyPlans.at(index)));
+    this.editingHourlyIndex.set(index);
+    this.showHourlyDialog.set(true);
+  }
+
+  closeHourlyPlan(): void {
+    this.showHourlyDialog.set(false);
+    this.editingHourlyIndex.set(null);
+  }
+
+  saveHourlyPlan(): void {
+    const value = this.hourlyForm.getRawValue();
+    const index = this.editingHourlyIndex();
+    const hourlyPlans = this.hourlyPlans.controls.map((group) =>
+      this.hourlyPlanValue(group),
+    );
+    if (index == null) {
+      hourlyPlans.push(value);
+    } else {
+      hourlyPlans[index] = value;
+    }
+    this.persistDailyPlan(
+      this.dailyPlanPayload(hourlyPlans),
+      index == null ? 'Đã thêm plan giờ' : 'Đã cập nhật plan giờ',
+    );
+  }
+
+  private nextHourlyPlanDraft(): any {
+    const previous = this.hourlyPlans.length
+      ? this.hourlyPlanValue(this.hourlyPlans.at(this.hourlyPlans.length - 1))
+      : null;
+    if (!previous) {
+      return {
+        id: this.newId(),
         start_time: '08:00',
         end_time: '12:00',
         target: '',
         max_drawdown: '',
-        max_trades: 4,
-        max_concurrent_trades: 1,
-        hourly_trade_limit: 4,
+        max_trades: '4',
+        max_concurrent_trades: '1',
+        hourly_trade_limit: '4',
         allow_pyramiding: false,
-        instruments: { XAU: '0.01', NAS100: '0.1', SP500: '0.1' },
-      });
-      this.editingHourlyIndex.set(this.hourlyPlans.length - 1);
-      return;
+        strategy: '',
+        XAU: '0.01',
+        NAS100: '0.1',
+        SP500: '0.1',
+      };
     }
-    this.editingHourlyIndex.set(index);
-  }
-
-  closeHourlyPlan(): void {
-    this.editingHourlyIndex.set(null);
+    return {
+      ...previous,
+      id: this.newId(),
+      start_time: previous.end_time || '',
+      end_time: this.addHoursToTime(previous.end_time, 4),
+    };
   }
 
   removeHourlyPlan(index: number): void {
-    if (!window.confirm('Xóa plan giờ này?')) return;
     this.hourlyPlans.removeAt(index);
     if (this.editingHourlyIndex() === index) this.closeHourlyPlan();
   }
 
   saveDailyPlan(): void {
+    this.persistDailyPlan(this.dailyPlanPayload(), 'Đã lưu kế hoạch ngày');
+  }
+
+  private dailyPlanPayload(
+    hourlyPlans = this.hourlyPlans.controls.map((group) =>
+      this.hourlyPlanValue(group),
+    ),
+  ): any {
     const value = this.dailyForm.getRawValue();
-    const payload = {
+    return {
       date: value.date,
       max_drawdown: this.parseNumber(value.max_drawdown),
-      hourly_plans: (value.hourly_plans || []).map((plan: any) => ({
+      hourly_plans: hourlyPlans.map((plan: any) => ({
         id: plan.id || this.newId(),
         start_time: plan.start_time || '',
         end_time: plan.end_time || '',
@@ -589,6 +808,9 @@ export class AppComponent implements OnInit {
         },
       })),
     };
+  }
+
+  private persistDailyPlan(payload: any, message: string): void {
     this.api.put<any>('/api/trading/daily-plans', payload).subscribe({
       next: (saved) => {
         this.dailyPlans.set({
@@ -601,7 +823,7 @@ export class AppComponent implements OnInit {
         this.selectedDailyDate.set(saved.date);
         this.loadDailyIntoForm(saved.date);
         this.closeHourlyPlan();
-        this.showToast('Đã lưu kế hoạch ngày');
+        this.showToast(message);
       },
       error: (error) =>
         this.showToast(error.message || 'Không lưu được kế hoạch ngày', true),
@@ -611,6 +833,14 @@ export class AppComponent implements OnInit {
   deleteDailyPlan(): void {
     const date = this.selectedDailyDate();
     if (!window.confirm(`Xóa kế hoạch ngày ${date}?`)) return;
+    this.deleteDailyPlanByDate(date);
+  }
+
+  deleteSelectedMonthlyPlan(): void {
+    this.deleteDailyPlanByDate(this.selectedDailyDate());
+  }
+
+  private deleteDailyPlanByDate(date: string): void {
     this.api.delete<any>(`/api/trading/daily-plans/${date}`).subscribe({
       next: () => {
         const next = { ...this.dailyPlans() };
@@ -821,104 +1051,6 @@ export class AppComponent implements OnInit {
     });
   }
 
-  openLegacyPlan(plan?: any): void {
-    this.editingLegacyPlanId.set(plan?.id || null);
-    this.legacyPlanForm.reset({
-      title: plan?.title || '',
-      direction: plan?.direction || 'wait',
-      status: plan?.status || 'draft',
-      trend: plan?.trend || 'unclear',
-      analysis_timeframe: plan?.analysis_timeframe || 'H4',
-      entry_timeframe: plan?.entry_timeframe || 'M15',
-      market_context: plan?.market_context || '',
-      key_levels: plan?.key_levels || '',
-      news_notes: plan?.news_notes || '',
-      chart_image_url: plan?.chart_image_url || '',
-      risk_account_balance: String(plan?.risk?.account_balance ?? ''),
-      risk_percent: String(plan?.risk?.risk_percent ?? ''),
-      max_daily_loss: String(plan?.risk?.max_daily_loss ?? ''),
-      max_trades: String(plan?.risk?.max_trades ?? '0'),
-      result_outcome: plan?.result?.outcome || '',
-      followed_plan: Boolean(plan?.result?.followed_plan),
-      lessons: plan?.result?.lessons || '',
-    });
-    this.showLegacyPlanDialog.set(true);
-  }
-
-  closeLegacyPlan(): void {
-    this.showLegacyPlanDialog.set(false);
-  }
-
-  saveLegacyPlan(): void {
-    if (this.legacyPlanForm.invalid) return;
-    const value = this.legacyPlanForm.getRawValue();
-    const payload = {
-      title: value.title,
-      direction: value.direction,
-      status: value.status,
-      trend: value.trend,
-      analysis_timeframe: value.analysis_timeframe,
-      entry_timeframe: value.entry_timeframe,
-      market_context: value.market_context,
-      key_levels: value.key_levels,
-      news_notes: value.news_notes,
-      chart_image_url: value.chart_image_url,
-      risk: {
-        account_balance: this.parseNumber(value.risk_account_balance),
-        risk_percent: this.parseNumber(value.risk_percent),
-        max_daily_loss: this.parseNumber(value.max_daily_loss),
-        max_trades: this.parseNumber(value.max_trades),
-      },
-      result: {
-        outcome: value.result_outcome,
-        followed_plan: Boolean(value.followed_plan),
-        lessons: value.lessons,
-      },
-      scenarios: [],
-      checklist: [],
-    };
-    const id = this.editingLegacyPlanId();
-    const request = id
-      ? this.api.put<any>(`/api/plans/${id}`, payload)
-      : this.api.post<any>('/api/plans', payload);
-    request.subscribe({
-      next: () => {
-        this.showLegacyPlanDialog.set(false);
-        this.reloadLegacyPlans(id ? 'Đã cập nhật plan' : 'Đã thêm plan');
-      },
-      error: (error) =>
-        this.showToast(error.message || 'Không lưu được plan', true),
-    });
-  }
-
-  duplicateLegacyPlan(plan: any): void {
-    this.api.post<any>(`/api/plans/${plan.id}/duplicate`, {}).subscribe({
-      next: () => this.reloadLegacyPlans('Đã duplicate plan'),
-      error: (error) =>
-        this.showToast(error.message || 'Không duplicate được plan', true),
-    });
-  }
-
-  deleteLegacyPlan(plan: any): void {
-    if (!window.confirm('Xóa trading plan này?')) return;
-    this.api.delete<any>(`/api/plans/${plan.id}`).subscribe({
-      next: () => this.reloadLegacyPlans('Đã xóa plan'),
-      error: (error) =>
-        this.showToast(error.message || 'Không xóa được plan', true),
-    });
-  }
-
-  reloadLegacyPlans(message?: string): void {
-    this.api.get<{ plans: any[] }>('/api/plans').subscribe({
-      next: (result) => {
-        this.legacyPlans.set(result.plans || []);
-        if (message) this.showToast(message);
-      },
-      error: (error) =>
-        this.showToast(error.message || 'Không tải được trading plan', true),
-    });
-  }
-
   summarizeYoutube(): void {
     if (this.youtubeForm.invalid) return;
     this.youtubeBusy.set(true);
@@ -988,7 +1120,8 @@ export class AppComponent implements OnInit {
     open: number;
     averageHolding: number;
   } {
-    const closed = this.trades().filter((trade) => trade.pnl != null);
+    const trades = this.reportRangeTrades();
+    const closed = trades.filter((trade) => trade.pnl != null);
     const wins = closed.filter((trade) => Number(trade.pnl) > 0).length;
     const losses = closed.filter((trade) => Number(trade.pnl) < 0).length;
     const holding = closed
@@ -1002,7 +1135,7 @@ export class AppComponent implements OnInit {
       winRate: closed.length
         ? Math.round((wins / closed.length) * 1000) / 10
         : 0,
-      open: this.trades().filter((trade) => trade.pnl == null).length,
+      open: trades.filter((trade) => trade.pnl == null).length,
       averageHolding: holding.length
         ? Math.round(
             holding.reduce((sum, value) => sum + value, 0) / holding.length,
@@ -1012,17 +1145,157 @@ export class AppComponent implements OnInit {
   }
 
   symbolRanking(): Array<{ symbol: string; pnl: number }> {
+    return this.reportSymbolRanking();
+  }
+
+  setReportRange(range: 7 | 30 | 60 | 90 | 180 | 'custom'): void {
+    this.reportRange.set(range);
+  }
+
+  changeReportMonth(offset: number): void {
+    const date = new Date(`${this.reportMonth()}-01T00:00:00`);
+    date.setMonth(date.getMonth() + offset);
+    this.reportMonth.set(
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`,
+    );
+  }
+
+  reportRangeTrades(): any[] {
+    const range = this.reportRange();
+    if (range === 'custom') return this.trades();
+    const start = new Date();
+    start.setDate(start.getDate() - Number(range) + 1);
+    start.setHours(0, 0, 0, 0);
+    return this.trades().filter((trade) => this.tradeTime(trade) >= start.getTime());
+  }
+
+  reportMonthTrades(): any[] {
+    const month = this.reportMonth();
+    return this.trades().filter((trade) => String(trade.opened_at || '').slice(0, 7) === month);
+  }
+
+  reportMonthDays(): Array<{ day: number; pnl: number; inMonth: boolean }> {
+    const [year, month] = this.reportMonth().split('-').map(Number);
+    const lastDay = new Date(year, month, 0).getDate();
+    const pnlByDay = new Map<number, number>();
+    for (const trade of this.reportMonthTrades()) {
+      const day = Number(String(trade.opened_at || '').slice(8, 10));
+      if (!day || trade.pnl == null) continue;
+      pnlByDay.set(day, (pnlByDay.get(day) || 0) + Number(trade.pnl || 0));
+    }
+    return Array.from({ length: lastDay }, (_, index) => {
+      const day = index + 1;
+      return { day, pnl: pnlByDay.get(day) || 0, inMonth: true };
+    });
+  }
+
+  reportMonthSummary(): {
+    pnl: number;
+    roi: number;
+    winRate: number;
+    total: number;
+    currentCap: number;
+    open: number;
+  } {
+    const trades = this.reportMonthTrades();
+    const closed = trades.filter((trade) => trade.pnl != null);
+    const pnl = closed.reduce((sum, trade) => sum + Number(trade.pnl || 0), 0);
+    const wins = closed.filter((trade) => Number(trade.pnl) > 0).length;
+    const initialCap = Number(this.settings()?.initial_cap || 0);
+    return {
+      pnl,
+      roi: initialCap ? Math.round((pnl / initialCap) * 10000) / 100 : 0,
+      winRate: closed.length ? Math.round((wins / closed.length) * 10000) / 100 : 0,
+      total: trades.length,
+      currentCap: Number(this.tradeStats()?.current_cap ?? initialCap + pnl),
+      open: trades.filter((trade) => trade.pnl == null).length,
+    };
+  }
+
+  reportDetailMetrics(): Array<{ label: string; value: string; note: string; tone?: 'normal' | 'danger' }> {
+    const summary = this.reportSummary();
+    const currentCap = Number(this.tradeStats()?.current_cap ?? this.settings()?.initial_cap ?? 0);
+    const drawdown = Number(this.tradeStats()?.max_drawdown?.amount || 0);
+    const drawdownPercent = Number(this.tradeStats()?.max_drawdown?.percent || 0);
+    return [
+      { label: 'Vốn còn lại', value: this.money(currentCap), note: 'Cap sau các lệnh đã đóng', tone: currentCap >= 0 ? 'normal' : 'danger' },
+      { label: 'Lệnh đang mở', value: String(summary.open), note: `${summary.open} lệnh trong phạm vi` },
+      { label: 'Lệnh đã đóng', value: String(summary.closed), note: `${summary.wins} thắng · ${summary.losses} thua` },
+      { label: 'Thời gian giữ TB', value: summary.averageHolding ? `${summary.averageHolding}p` : '—', note: 'Trung vị —' },
+      { label: 'P&L', value: this.signedMoney(summary.pnl), note: `${summary.wins} thắng · ${summary.losses} thua`, tone: summary.pnl >= 0 ? 'normal' : 'danger' },
+      { label: 'Max Drawdown', value: this.money(drawdown), note: `${drawdownPercent.toFixed(2)}%`, tone: drawdown > 0 ? 'danger' : undefined },
+    ];
+  }
+
+  reportSymbolRanking(): Array<{ symbol: string; pnl: number; width: number }> {
     const totals = new Map<string, number>();
-    for (const trade of this.trades()) {
+    for (const symbol of this.symbols) totals.set(symbol, 0);
+    for (const trade of this.reportRangeTrades()) {
       if (trade.pnl == null) continue;
       totals.set(
         trade.symbol,
         (totals.get(trade.symbol) || 0) + Number(trade.pnl),
       );
     }
-    return Array.from(totals.entries())
-      .map(([symbol, pnl]) => ({ symbol, pnl }))
+    const rows = Array.from(totals.entries()).map(([symbol, pnl]) => ({ symbol, pnl }));
+    const max = Math.max(...rows.map((row) => Math.abs(row.pnl)), 1);
+    return rows
+      .map((row) => ({ ...row, width: Math.max(4, Math.round((Math.abs(row.pnl) / max) * 100)) }))
       .sort((a, b) => b.pnl - a.pnl);
+  }
+
+  reportFrequencyBars(): Array<{ label: string; count: number; width: number }> {
+    const trades = this.reportRangeTrades();
+    const buckets = new Map<string, number>();
+    for (const trade of trades) {
+      const date = new Date(this.tradeTime(trade));
+      const label =
+        this.reportInterval() === '1 ngày'
+          ? `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+          : `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:00`;
+      buckets.set(label, (buckets.get(label) || 0) + 1);
+    }
+    const rows = Array.from(buckets.entries()).slice(-8).map(([label, count]) => ({ label, count }));
+    const max = Math.max(...rows.map((row) => row.count), 1);
+    return rows.map((row) => ({ ...row, width: Math.max(8, Math.round((row.count / max) * 100)) }));
+  }
+
+  reportEquityPoints(): Array<{ label: string; value: number; left: number; bottom: number }> {
+    const initialCap = Number(this.settings()?.initial_cap || 0);
+    let cap = initialCap;
+    const closed = this.reportRangeTrades()
+      .filter((trade) => trade.pnl != null)
+      .sort((a, b) => this.tradeTime(a) - this.tradeTime(b));
+    const points = closed.map((trade, index) => {
+      cap += Number(trade.pnl || 0);
+      return { label: String(trade.opened_at || '').slice(5, 10), value: cap, left: 0, bottom: 0, index };
+    });
+    if (!points.length) return [];
+    const values = points.map((point) => point.value);
+    const min = Math.min(...values, initialCap);
+    const max = Math.max(...values, initialCap);
+    const range = Math.max(max - min, 1);
+    return points.map((point, index) => ({
+      label: point.label,
+      value: point.value,
+      left: points.length === 1 ? 50 : Math.round((index / (points.length - 1)) * 100),
+      bottom: Math.round(((point.value - min) / range) * 78) + 10,
+    }));
+  }
+
+  private tradeTime(trade: any): number {
+    return new Date(trade.opened_at || trade.closed_at || 0).getTime() || 0;
+  }
+
+  private addHoursToTime(value: unknown, hours: number): string {
+    const match = String(value || '').match(/^(\d{1,2}):(\d{2})$/);
+    if (!match) return '';
+    const totalMinutes =
+      (Number(match[1]) * 60 + Number(match[2]) + hours * 60) % 1440;
+    const normalized = totalMinutes < 0 ? totalMinutes + 1440 : totalMinutes;
+    return `${String(Math.floor(normalized / 60)).padStart(2, '0')}:${String(
+      normalized % 60,
+    ).padStart(2, '0')}`;
   }
 
   money(value: unknown): string {
@@ -1179,6 +1452,7 @@ export class AppComponent implements OnInit {
   }
 
   private hourlyPlanGroup(plan?: Partial<HourlyPlan>): FormGroup {
+    const flatPlan = plan as any;
     return this.fb.group({
       id: [plan?.id || this.newId()],
       start_time: [plan?.start_time || ''],
@@ -1190,9 +1464,13 @@ export class AppComponent implements OnInit {
       hourly_trade_limit: [String(plan?.hourly_trade_limit ?? '')],
       allow_pyramiding: [Boolean(plan?.allow_pyramiding)],
       strategy: [plan?.strategy || ''],
-      XAU: [String(plan?.instruments?.['XAU'] ?? '0.01')],
-      NAS100: [String(plan?.instruments?.['NAS100'] ?? '0.1')],
-      SP500: [String(plan?.instruments?.['SP500'] ?? '0.1')],
+      XAU: [String(plan?.instruments?.['XAU'] ?? flatPlan?.XAU ?? '0.01')],
+      NAS100: [
+        String(plan?.instruments?.['NAS100'] ?? flatPlan?.NAS100 ?? '0.1'),
+      ],
+      SP500: [
+        String(plan?.instruments?.['SP500'] ?? flatPlan?.SP500 ?? '0.1'),
+      ],
     });
   }
 
@@ -1352,6 +1630,13 @@ export class AppComponent implements OnInit {
   private formatDateOnly(value: string): string {
     const [year, month, day] = value.split('-');
     return year && month && day ? `${day}/${month}/${year}` : value;
+  }
+
+  private localDateValue(date: Date): string {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
+      2,
+      '0',
+    )}-${String(date.getDate()).padStart(2, '0')}`;
   }
 
   private newId(): string {
