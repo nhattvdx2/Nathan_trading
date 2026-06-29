@@ -218,26 +218,42 @@
     </div>
     <input #tradeCsvInput class="hidden" type="file" accept=".csv,text/csv" (change)="vm.importTradesCsvFromFile($event)" />
 
-    <div class="card overflow-x-auto">
-      <table class="w-full min-w-[980px] text-sm">
-        <thead class="text-left text-xs uppercase text-muted">
-          <tr><th class="p-3">Ngày mở</th><th class="p-3">Cặp</th><th class="p-3">Hướng</th><th class="p-3">Size</th><th class="p-3">Open</th><th class="p-3">Close</th><th class="p-3">P&L</th><th class="p-3">Cap sau lệnh</th><th class="p-3">Thao tác</th></tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let trade of vm.trades()" class="border-t border-border">
-            <td class="p-3">{{ vm.formatDateTime(trade.opened_at) }}</td>
-            <td class="p-3 font-bold">{{ trade.symbol }}</td>
-            <td class="p-3">{{ trade.direction }}</td>
-            <td class="p-3">{{ trade.size }}</td>
-            <td class="p-3">{{ trade.open_price }}</td>
-            <td class="p-3">{{ trade.close_price || "--" }}</td>
-            <td class="p-3 font-bold" [class.text-normal]="trade.pnl > 0" [class.text-danger]="trade.pnl < 0">{{ trade.pnl == null ? "--" : vm.signedMoney(trade.pnl) }}</td>
-            <td class="p-3">{{ vm.money(trade.cap_after) }}</td>
-            <td class="p-3"><button class="button-secondary mr-2" (click)="vm.openTrade(trade)">Sửa</button><button class="button-secondary text-danger" (click)="vm.deleteTrade(trade)">Xóa</button></td>
-          </tr>
-        </tbody>
-      </table>
+    <div class="card">
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[980px] text-sm">
+          <thead class="text-left text-xs uppercase text-muted">
+            <tr><th class="p-3">Ngày mở</th><th class="p-3">Cặp</th><th class="p-3">Hướng</th><th class="p-3">Size</th><th class="p-3">Open</th><th class="p-3">Close</th><th class="p-3">P&L</th><th class="p-3">Cap sau lệnh</th><th class="p-3">Thao tác</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let trade of vm.pagedTrades()" class="border-t border-border">
+              <td class="p-3">{{ vm.formatDateTime(trade.opened_at) }}</td>
+              <td class="p-3 font-bold">{{ trade.symbol }}</td>
+              <td class="p-3">{{ trade.direction }}</td>
+              <td class="p-3">{{ trade.size }}</td>
+              <td class="p-3">{{ trade.open_price }}</td>
+              <td class="p-3">{{ trade.close_price || "--" }}</td>
+              <td class="p-3 font-bold" [class.text-normal]="trade.pnl > 0" [class.text-danger]="trade.pnl < 0">{{ trade.pnl == null ? "--" : vm.signedMoney(trade.pnl) }}</td>
+              <td class="p-3">{{ vm.money(trade.cap_after) }}</td>
+              <td class="p-3"><button class="button-secondary mr-2" (click)="vm.openTrade(trade)">Sửa</button><button class="button-secondary text-danger" (click)="vm.deleteTrade(trade)">Xóa</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <div *ngIf="!vm.trades().length" class="py-12 text-center text-muted">Chưa có lệnh nào.</div>
+      <div *ngIf="vm.trades().length" class="history-pagination">
+        <label>
+          Dòng/trang
+          <select class="field" [value]="vm.tradeHistoryPageSize()" (change)="vm.setTradeHistoryPageSize($any($event.target).value)">
+            <option *ngFor="let size of vm.tradeHistoryPageSizeOptions" [value]="size">{{ size }}</option>
+          </select>
+        </label>
+        <span>{{ vm.tradeHistoryRangeLabel() }}</span>
+        <div>
+          <button type="button" class="button-secondary" [disabled]="vm.clampedTradeHistoryPage() <= 1" (click)="vm.changeTradeHistoryPage(-1)">‹</button>
+          <strong>{{ vm.clampedTradeHistoryPage() }} / {{ vm.tradeHistoryTotalPages() }}</strong>
+          <button type="button" class="button-secondary" [disabled]="vm.clampedTradeHistoryPage() >= vm.tradeHistoryTotalPages()" (click)="vm.changeTradeHistoryPage(1)">›</button>
+        </div>
+      </div>
     </div>
 
     <details class="collapsible-panel card">
@@ -346,33 +362,20 @@
       <div class="report-chart-grid">
         <article class="report-chart-card">
           <h3>Tần suất vào lệnh</h3>
-          <div class="frequency-chart" *ngIf="vm.reportFrequencyBars().length; else noFrequency">
-            <div *ngFor="let bar of vm.reportFrequencyBars()" class="frequency-bar">
-              <span>{{ bar.count }}</span>
-              <i [style.width.%]="bar.width"></i>
-              <small>{{ bar.label }}</small>
-            </div>
+          <div class="chartjs-box" *ngIf="vm.reportFrequencyBars().length; else noFrequency">
+            <canvas #frequencyChart></canvas>
           </div>
           <ng-template #noFrequency><p class="empty-chart">Chưa có dữ liệu</p></ng-template>
         </article>
 
         <article class="report-chart-card">
-          <h3>Thắng / Thua</h3>
-          <div *ngIf="vm.reportSummary().closed; else noWinLoss" class="win-loss-chart">
-            <div><span>Thắng</span><strong class="text-normal">{{ vm.reportSummary().wins }}</strong></div>
-            <div><span>Thua</span><strong class="text-danger">{{ vm.reportSummary().losses }}</strong></div>
+          <h3>Đường vốn</h3>
+          <div class="chartjs-box" *ngIf="vm.reportEquityPoints().length; else noEquity">
+            <canvas #equityChart></canvas>
           </div>
-          <ng-template #noWinLoss><p class="empty-chart">Chưa có dữ liệu</p></ng-template>
+          <ng-template #noEquity><p class="empty-chart">Chưa có dữ liệu</p></ng-template>
         </article>
       </div>
-
-      <article class="report-chart-card equity-card">
-        <h3>Đường vốn</h3>
-        <div *ngIf="vm.reportEquityPoints().length; else noEquity" class="equity-chart">
-          <span *ngFor="let point of vm.reportEquityPoints()" [style.left.%]="point.left" [style.bottom.%]="point.bottom" [title]="point.label + ' · ' + vm.money(point.value)"></span>
-        </div>
-        <ng-template #noEquity><p class="empty-chart">Chưa có dữ liệu</p></ng-template>
-      </article>
     </section>
   </div>
 </section>

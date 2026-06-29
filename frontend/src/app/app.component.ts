@@ -57,6 +57,9 @@ export class AppComponent implements OnInit {
   readonly tradeStats = signal<any | null>(null);
   readonly cashFlows = signal<any[]>([]);
   readonly settings = signal<any | null>(null);
+  readonly tradeHistoryPage = signal(1);
+  readonly tradeHistoryPageSize = signal(10);
+  readonly tradeHistoryPageSizeOptions = [10, 20, 50, 100];
   readonly marketNews = signal<MarketNewsItem[]>([]);
   readonly calendarEvents = signal<CalendarEvent[]>([]);
   readonly youtubeSummary = signal<any | null>(null);
@@ -1146,6 +1149,48 @@ export class AppComponent implements OnInit {
 
   symbolRanking(): Array<{ symbol: string; pnl: number }> {
     return this.reportSymbolRanking();
+  }
+
+  pagedTrades(): any[] {
+    const page = this.clampedTradeHistoryPage();
+    const size = this.tradeHistoryPageSize();
+    return this.trades().slice((page - 1) * size, page * size);
+  }
+
+  tradeHistoryTotalPages(): number {
+    return Math.max(1, Math.ceil(this.trades().length / this.tradeHistoryPageSize()));
+  }
+
+  clampedTradeHistoryPage(): number {
+    const page = Math.min(
+      Math.max(1, this.tradeHistoryPage()),
+      this.tradeHistoryTotalPages(),
+    );
+    if (page !== this.tradeHistoryPage()) this.tradeHistoryPage.set(page);
+    return page;
+  }
+
+  tradeHistoryRangeLabel(): string {
+    const total = this.trades().length;
+    if (!total) return '0-0 / 0';
+    const page = this.clampedTradeHistoryPage();
+    const size = this.tradeHistoryPageSize();
+    const start = (page - 1) * size + 1;
+    const end = Math.min(page * size, total);
+    return `${start}-${end} / ${total}`;
+  }
+
+  setTradeHistoryPageSize(value: unknown): void {
+    const size = Number(value) || 10;
+    this.tradeHistoryPageSize.set(size);
+    this.tradeHistoryPage.set(1);
+  }
+
+  changeTradeHistoryPage(offset: number): void {
+    const next = this.clampedTradeHistoryPage() + offset;
+    this.tradeHistoryPage.set(
+      Math.min(Math.max(1, next), this.tradeHistoryTotalPages()),
+    );
   }
 
   setReportRange(range: 7 | 30 | 60 | 90 | 180 | 'custom'): void {
