@@ -1,0 +1,86 @@
+<section class="space-y-5">
+  <div>
+    <p class="eyebrow">Market Intelligence</p>
+    <h2 class="text-3xl font-black">Tin thị trường</h2>
+  </div>
+  <div class="flex gap-2 overflow-x-auto border-b border-border">
+    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.marketView() === 'news'" (click)="vm.setMarketView('news')">Luồng tin</button>
+    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.marketView() === 'calendar'" (click)="vm.setMarketView('calendar')">Lịch kinh tế</button>
+    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.marketView() === 'summary'" (click)="vm.setMarketView('summary')">Tóm tắt tin tức</button>
+    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.marketView() === 'saved'" (click)="vm.setMarketView('saved')">Đã lưu</button>
+  </div>
+
+  <div *ngIf="vm.marketView() === 'news'" class="space-y-3">
+    <div class="card grid gap-3 p-4 md:grid-cols-6">
+      <select class="field" [value]="vm.newsFilters().market" (change)="vm.updateNewsFilter('market', $any($event.target).value)"><option value="all">Tất cả market</option><option *ngFor="let market of vm.newsMarkets()" [value]="market">{{ market }}</option></select>
+      <select class="field" [value]="vm.newsFilters().source" (change)="vm.updateNewsFilter('source', $any($event.target).value)"><option value="all">Tất cả nguồn</option><option *ngFor="let source of vm.newsSources()" [value]="source">{{ source }}</option></select>
+      <select class="field" [value]="vm.newsFilters().sentiment" (change)="vm.updateNewsFilter('sentiment', $any($event.target).value)"><option value="all">Sentiment</option><option value="positive">Positive</option><option value="neutral">Neutral</option><option value="negative">Negative</option></select>
+      <input class="field" type="number" min="1" max="10" [value]="vm.newsFilters().minImpact" (input)="vm.updateNewsFilter('minImpact', $any($event.target).value)" />
+      <select class="field" [value]="vm.newsFilters().sort" (change)="vm.updateNewsFilter('sort', $any($event.target).value)"><option value="latest">Mới nhất</option><option value="impact">Impact</option><option value="watchlist">Watchlist</option></select>
+      <input class="field" placeholder="Tìm kiếm" [value]="vm.newsFilters().query" (input)="vm.updateNewsFilter('query', $any($event.target).value)" />
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button class="button-secondary" (click)="vm.refreshNews()" [disabled]="vm.loading()">Lấy tin mới</button>
+      <button class="button-secondary" (click)="vm.translateNews()" [disabled]="vm.loading()">Dịch VI</button>
+      <button class="button-secondary" (click)="vm.newsLanguage.set(vm.newsLanguage() === 'vi' ? 'en' : 'vi')">{{ vm.newsLanguage() === "vi" ? "Xem EN" : "Xem VI" }}</button>
+    </div>
+    <article *ngFor="let item of vm.filteredNews()" class="card p-4">
+      <div class="flex justify-between gap-3">
+        <div>
+          <p class="text-xs font-bold text-muted">{{ item.source }} · {{ item.age }} · {{ item.market || "market" }} · Impact {{ item.impact }}/10 · {{ item.sentiment }}</p>
+          <h3 class="mt-1 text-lg font-black">{{ vm.newsTitle(item) }}</h3>
+          <p class="mt-2 text-sm text-muted">{{ vm.newsSummary(item) }}</p>
+          <p class="mt-2 text-xs font-bold text-muted">{{ item.assets.join(", ") }}</p>
+        </div>
+        <div class="flex flex-col gap-2">
+          <button class="button-secondary h-10" (click)="vm.toggleSaved(item)">{{ item.saved ? "♥" : "♡" }}</button>
+          <button class="button-secondary h-10" (click)="vm.openUrl(item.url)">Mở</button>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <div *ngIf="vm.marketView() === 'calendar'" class="space-y-3">
+    <div class="card grid gap-3 p-4 md:grid-cols-4">
+      <select class="field" [value]="vm.calendarFilters().range" (change)="vm.updateCalendarFilter('range', $any($event.target).value)"><option value="today">Hôm nay</option><option value="tomorrow">Ngày mai</option><option value="week">Tuần này</option><option value="all">Tất cả</option></select>
+      <select class="field" [value]="vm.calendarFilters().country" (change)="vm.updateCalendarFilter('country', $any($event.target).value)"><option value="all">Tất cả quốc gia</option><option *ngFor="let country of vm.calendarCountries()" [value]="country">{{ country }}</option></select>
+      <label class="flex items-center gap-2 text-sm font-bold"><input type="checkbox" [checked]="vm.calendarFilters().highImpactOnly" (change)="vm.updateCalendarFilter('highImpactOnly', $any($event.target).checked)" /> Chỉ impact cao</label>
+      <button class="button-secondary" (click)="vm.refreshCalendar()" [disabled]="vm.loading()">Cập nhật lịch</button>
+    </div>
+    <article *ngIf="vm.nextHighImpactEvent() as nextEvent" class="card p-4">
+      <p class="eyebrow">Sự kiện impact cao tiếp theo</p>
+      <h3 class="text-xl font-black">{{ nextEvent.name }}</h3>
+      <p class="text-muted">{{ nextEvent.country }} · {{ nextEvent.currency }} · còn {{ vm.countdown(nextEvent) }}</p>
+    </article>
+    <article *ngFor="let event of vm.filteredCalendar()" class="card grid gap-3 p-4 md:grid-cols-[90px_1fr_repeat(3,90px)]">
+      <strong>{{ event.time || "--" }}</strong>
+      <div><h3 class="font-black">{{ event.name }}</h3><p class="text-sm text-muted">{{ event.country }} · {{ event.currency }} · Impact {{ event.importance || event.impact }}</p></div>
+      <span>Actual {{ event.actual || "--" }}</span>
+      <span>Forecast {{ event.forecast || "--" }}</span>
+      <span>Previous {{ event.previous || "--" }}</span>
+    </article>
+  </div>
+
+  <div *ngIf="vm.marketView() === 'summary'" class="space-y-4">
+    <form class="card grid gap-3 p-4 md:grid-cols-[1fr_auto]" [formGroup]="vm.youtubeForm" (ngSubmit)="vm.summarizeYoutube()">
+      <label class="label">Link YouTube<input class="field" formControlName="url" placeholder="https://www.youtube.com/watch?v=..." /></label>
+      <button class="button-primary self-end" [disabled]="vm.youtubeBusy()">{{ vm.youtubeBusy() ? "Đang xử lý" : "Lấy nội dung" }}</button>
+    </form>
+    <article *ngIf="vm.youtubeSummary() as result" class="card space-y-4 p-5">
+      <div><p class="eyebrow">{{ result.metadata?.channel_title || "YouTube" }}</p><h3 class="text-2xl font-black">{{ result.metadata?.title || "Video YouTube" }}</h3></div>
+      <p class="text-muted">{{ result.summary?.summary }}</p>
+      <div class="grid gap-3 md:grid-cols-2">
+        <div class="rounded-lg border border-border bg-bg p-3"><strong>Điểm chính</strong><ul class="mt-2 list-disc pl-5 text-sm text-muted"><li *ngFor="let point of result.summary?.key_points">{{ point }}</li></ul></div>
+        <div class="rounded-lg border border-border bg-bg p-3"><strong>Tác động thị trường</strong><p class="mt-2 text-sm text-muted">{{ result.summary?.market_impact || "--" }}</p></div>
+      </div>
+    </article>
+  </div>
+
+  <div *ngIf="vm.marketView() === 'saved'" class="space-y-3">
+    <article *ngFor="let item of vm.savedNews()" class="card p-4">
+      <h3 class="text-lg font-black">{{ vm.newsTitle(item) }}</h3>
+      <p class="mt-2 text-sm text-muted">{{ vm.newsSummary(item) }}</p>
+    </article>
+    <div *ngIf="!vm.savedNews().length" class="card border-dashed py-16 text-center text-muted">Chưa có tin được lưu.</div>
+  </div>
+</section>

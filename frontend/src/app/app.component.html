@@ -1,362 +1,116 @@
 <div class="min-h-screen bg-bg">
-  <header class="mx-auto flex w-[min(1180px,calc(100%-40px))] items-center justify-between py-8">
-    <div>
-      <p class="eyebrow">Trading Operations</p>
-      <h1 class="text-4xl font-black tracking-tight">Auto Trade Dashboard</h1>
-    </div>
-    <span class="rounded-full border border-border px-3 py-2 text-sm font-bold text-normal">
-      {{ api.config()?.authentication_enabled ? "Đã bảo vệ" : "Nội bộ" }}
-    </span>
-  </header>
+  <app-shell [activeTab]="mainTab()" (tabChange)="setMainTab($event)">
+    <app-system-health
+      *ngIf="mainTab() === 'system'"
+      [vm]="this"
+    ></app-system-health>
+    <app-trading-workspace
+      *ngIf="mainTab() === 'trading'"
+      [vm]="this"
+    ></app-trading-workspace>
+    <app-market-intelligence
+      *ngIf="mainTab() === 'market'"
+      [vm]="this"
+    ></app-market-intelligence>
+  </app-shell>
 
-  <nav class="mx-auto grid w-[min(1180px,calc(100%-40px))] grid-cols-3 gap-1 rounded-xl border border-border bg-surface p-1">
-    <button class="rounded-lg px-4 py-3 font-extrabold" [class.bg-panel]="mainTab() === 'system'" (click)="setMainTab('system')">Hiệu năng VPS</button>
-    <button class="rounded-lg px-4 py-3 font-extrabold" [class.bg-panel]="mainTab() === 'trading'" (click)="setMainTab('trading')">Trading</button>
-    <button class="rounded-lg px-4 py-3 font-extrabold" [class.bg-panel]="mainTab() === 'market'" (click)="setMainTab('market')">Tin thị trường</button>
-  </nav>
-
-  <main class="mx-auto w-[min(1180px,calc(100%-40px))] py-8">
-    <section *ngIf="mainTab() === 'system'" class="space-y-5">
-      <div class="flex flex-wrap items-center justify-between gap-4">
+  <div
+    *ngIf="showLevelDialog()"
+    class="fixed inset-0 z-30 overflow-y-auto bg-black/70 p-6"
+  >
+    <form
+      class="mx-auto max-w-6xl rounded-2xl border border-border bg-surface p-6"
+      [formGroup]="levelForm"
+      (ngSubmit)="saveLevel()"
+    >
+      <div
+        class="mb-5 flex items-start justify-between border-b border-border pb-4"
+      >
         <div>
-          <p class="eyebrow">Kiểm tra theo yêu cầu</p>
-          <h2 class="text-3xl font-black">Sức khỏe hệ thống</h2>
-          <p class="text-muted">CPU, RAM, disk, process, systemd, Docker và dung lượng thư mục.</p>
+          <p class="eyebrow">Trading Overview</p>
+          <h2 class="text-3xl font-black">
+            {{ editingIndex() == null ? "Thêm Level" : "Sửa Level" }}
+          </h2>
         </div>
-        <button class="button-primary" (click)="quickCheck()" [disabled]="loading()">Kiểm tra ngay</button>
-      </div>
-
-      <div *ngIf="!system()" class="card border-dashed py-16 text-center text-muted">Bấm “Kiểm tra ngay” để lấy trạng thái VPS.</div>
-      <div *ngIf="system() as data" class="space-y-4">
-        <div class="grid gap-3 md:grid-cols-4">
-          <article class="card p-5"><span class="text-xs font-black uppercase text-muted">CPU</span><strong class="block pt-3 text-3xl">{{ data.cpu.percent ?? "N/A" }}%</strong><small class="text-muted">Load {{ data.cpu.load_average?.join(" / ") || "N/A" }}</small></article>
-          <article class="card p-5"><span class="text-xs font-black uppercase text-muted">RAM</span><strong class="block pt-3 text-3xl">{{ data.memory.percent }}%</strong><small class="text-muted">{{ data.memory.used }} / {{ data.memory.total }}</small></article>
-          <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Ổ đĩa</span><strong class="block pt-3 text-3xl">{{ data.disk.percent }}%</strong><small class="text-muted">Còn {{ data.disk.available }}</small></article>
-          <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Uptime</span><strong class="block pt-3 text-3xl">{{ data.host.uptime_seconds }}s</strong><small class="text-muted">{{ data.host.hostname }}</small></article>
-        </div>
-        <div class="grid gap-3 lg:grid-cols-2">
-          <article class="card p-4">
-            <h3 class="mb-3 text-lg font-black">Top CPU</h3>
-            <div *ngFor="let item of data.processes?.top_cpu || []" class="grid grid-cols-[70px_1fr_70px] gap-3 border-t border-border py-2 text-sm">
-              <span>{{ item.pid }}</span><strong>{{ item.name || item.command }}</strong><span>{{ item.cpu_percent }}%</span>
-            </div>
-          </article>
-          <article class="card p-4">
-            <h3 class="mb-3 text-lg font-black">Top RAM</h3>
-            <div *ngFor="let item of data.processes?.top_memory || []" class="grid grid-cols-[70px_1fr_70px] gap-3 border-t border-border py-2 text-sm">
-              <span>{{ item.pid }}</span><strong>{{ item.name || item.command }}</strong><span>{{ item.memory_percent }}%</span>
-            </div>
-          </article>
-          <article class="card p-4">
-            <h3 class="mb-3 text-lg font-black">Systemd</h3>
-            <div *ngFor="let item of data.systemd || []" class="flex justify-between border-t border-border py-2 text-sm"><span>{{ item.name }}</span><b>{{ item.active }}</b></div>
-            <p *ngIf="!data.systemd?.length" class="text-sm text-muted">Không có dữ liệu systemd.</p>
-          </article>
-          <article class="card p-4">
-            <h3 class="mb-3 text-lg font-black">Docker</h3>
-            <pre class="overflow-auto text-xs text-muted">{{ data.docker | json }}</pre>
-          </article>
-        </div>
-      </div>
-
-      <form class="card grid gap-3 p-4 md:grid-cols-[1fr_auto]" [formGroup]="directoryForm" (ngSubmit)="scanDirectories()">
-        <label class="label">Thư mục cần phân tích<input class="field" formControlName="path" /></label>
-        <button class="button-secondary self-end" [disabled]="loading()">Quét dung lượng</button>
-      </form>
-      <article *ngIf="directoryScan() as scan" class="card p-4">
-        <h3 class="mb-3 text-lg font-black">Dung lượng thư mục</h3>
-        <div *ngFor="let item of scan.children || scan.items || []" class="grid grid-cols-[120px_1fr] gap-3 border-t border-border py-2 text-sm">
-          <b>{{ item.size || item.human_size }}</b><span>{{ item.path || item.name }}</span>
-        </div>
-        <pre *ngIf="!(scan.children || scan.items)?.length" class="overflow-auto text-xs text-muted">{{ scan | json }}</pre>
-      </article>
-    </section>
-
-    <section *ngIf="mainTab() === 'trading'" class="space-y-6">
-      <div>
-        <p class="eyebrow">Kỷ luật trước quyết định</p>
-        <h2 class="text-3xl font-black">Trading</h2>
-      </div>
-
-      <div class="flex gap-2 overflow-x-auto border-b border-border">
-        <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="tradingView() === 'overview'" (click)="setTradingView('overview')">Level</button>
-        <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="tradingView() === 'daily'" (click)="setTradingView('daily')">Kế hoạch ngày</button>
-        <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="tradingView() === 'history'" (click)="setTradingView('history')">Lịch sử vào lệnh</button>
-        <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="tradingView() === 'cash'" (click)="setTradingView('cash')">Nạp/Rút</button>
-        <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="tradingView() === 'report'" (click)="setTradingView('report')">Report</button>
-        <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="tradingView() === 'plans'" (click)="setTradingView('plans')">Plan cũ</button>
-      </div>
-
-      <div *ngIf="tradingView() === 'overview'" class="space-y-3">
-        <form class="card grid gap-3 p-4 md:grid-cols-4" [formGroup]="settingsForm" (ngSubmit)="saveSettings()">
-          <label class="label">Initial Cap<input class="field" formControlName="initial_cap" inputmode="decimal" /></label>
-          <label class="label">Contract XAU<input class="field" formControlName="XAU" inputmode="decimal" /></label>
-          <label class="label">Contract NAS100<input class="field" formControlName="NAS100" inputmode="decimal" /></label>
-          <div class="grid gap-2">
-            <label class="label">Contract SP500<input class="field" formControlName="SP500" inputmode="decimal" /></label>
-            <button class="button-secondary">Lưu cấu hình</button>
-          </div>
-        </form>
-        <div class="flex justify-end"><button class="button-primary" (click)="openLevel()">+ Thêm Level</button></div>
-        <div *ngIf="!levels().length" class="card border-dashed py-16 text-center text-muted">Chưa có Level. Bấm “+ Thêm Level” để bắt đầu.</div>
-        <article *ngFor="let level of levels(); let index = index" class="card p-5">
-          <div class="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p class="eyebrow">Level {{ index + 1 }}</p>
-              <h3 class="text-2xl font-black">{{ money(level.cap) }}</h3>
-              <p class="text-sm text-muted">Target {{ money(level.target_expect) }} · Max DD {{ money(level.max_drawdown) }} · Size {{ level.standard_size || "--" }}</p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <button class="button-secondary" (click)="moveLevel(index, -1)">↑</button>
-              <button class="button-secondary" (click)="moveLevel(index, 1)">↓</button>
-              <button class="button-secondary" (click)="cloneLevel(index)">Clone</button>
-              <button class="button-secondary" (click)="openLevel(index)">Sửa</button>
-              <button class="button-secondary text-danger" (click)="deleteLevel(index)">Xóa</button>
-            </div>
-          </div>
-          <div class="mt-4 grid gap-3 md:grid-cols-3">
-            <div *ngFor="let phaseName of phaseNames" class="rounded-lg border border-border bg-bg p-3">
-              <strong class="text-accent">{{ phaseName.toUpperCase() }}</strong>
-              <p class="mt-2 text-sm text-muted">{{ level[phaseName].entry_start || "--" }} - {{ level[phaseName].entry_end || "--" }}</p>
-              <p class="text-sm">Target {{ money(level[phaseName].target_expect_from) }} - {{ money(level[phaseName].target_expect_to) }}</p>
-              <p class="text-sm text-muted">Max DD {{ money(level[phaseName].max_drawdown) }} · Max Position {{ level[phaseName].max_position || "--" }}</p>
-            </div>
-          </div>
-        </article>
-      </div>
-
-      <div *ngIf="tradingView() === 'daily'" class="space-y-3">
-        <form class="card space-y-4 p-4" [formGroup]="dailyForm" (ngSubmit)="saveDailyPlan()">
-          <div class="grid gap-3 md:grid-cols-[180px_1fr_auto_auto]">
-            <label class="label">Ngày<input class="field" type="date" formControlName="date" (change)="onDailyDateChange()" /></label>
-            <label class="label">Max Drawdown ngày<input class="field" formControlName="max_drawdown" inputmode="decimal" /></label>
-            <button type="button" class="button-secondary self-end" (click)="cloneDailyFromPrevious()">Clone ngày trước</button>
-            <button type="button" class="button-secondary self-end text-danger" (click)="deleteDailyPlan()">Xóa ngày</button>
-          </div>
-          <div class="grid gap-3" formArrayName="hourly_plans">
-            <section *ngFor="let group of hourlyPlans.controls; let i = index" class="rounded-lg border border-border bg-bg p-3" [formGroupName]="i">
-              <div class="mb-3 flex justify-between gap-3">
-                <strong>Khung giờ {{ i + 1 }}</strong>
-                <button type="button" class="button-secondary text-danger" (click)="removeHourlyPlan(i)">Xóa</button>
-              </div>
-              <input type="hidden" formControlName="id" />
-              <div class="grid gap-3 md:grid-cols-4">
-                <label class="label">Bắt đầu<input class="field" type="time" formControlName="start_time" /></label>
-                <label class="label">Kết thúc<input class="field" type="time" formControlName="end_time" /></label>
-                <label class="label">Target<input class="field" formControlName="target" /></label>
-                <label class="label">Max DD<input class="field" formControlName="max_drawdown" /></label>
-                <label class="label">Max lệnh<input class="field" formControlName="max_trades" /></label>
-                <label class="label">Max đồng thời<input class="field" formControlName="max_concurrent_trades" /></label>
-                <label class="label">Giới hạn / giờ<input class="field" formControlName="hourly_trade_limit" /></label>
-                <label class="label">Pyramiding<select class="field" formControlName="allow_pyramiding"><option [ngValue]="false">Không</option><option [ngValue]="true">Có</option></select></label>
-                <label class="label">Size XAU<input class="field" formControlName="XAU" /></label>
-                <label class="label">Size NAS100<input class="field" formControlName="NAS100" /></label>
-                <label class="label">Size SP500<input class="field" formControlName="SP500" /></label>
-                <label class="label md:col-span-4">Strategy<textarea class="field min-h-20" formControlName="strategy"></textarea></label>
-              </div>
-            </section>
-          </div>
-          <div class="flex flex-wrap justify-end gap-3">
-            <button type="button" class="button-secondary" (click)="addHourlyPlan()">+ Thêm khung giờ</button>
-            <button class="button-primary">Lưu kế hoạch ngày</button>
-          </div>
-        </form>
-        <div class="card p-4">
-          <h3 class="mb-3 font-black">Ngày đã có plan</h3>
-          <div class="flex flex-wrap gap-2">
-            <button *ngFor="let date of (dailyPlans() | keyvalue)" class="button-secondary" (click)="selectedDailyDate.set(date.key); loadDailyIntoForm(date.key)">{{ date.key }}</button>
-          </div>
-        </div>
-      </div>
-
-      <div *ngIf="tradingView() === 'history'" class="space-y-3">
-        <div class="flex flex-wrap justify-between gap-3">
-          <p class="text-muted">{{ trades().length }} lệnh trong lịch sử</p>
-          <div class="flex flex-wrap gap-2">
-            <button class="button-secondary" (click)="exportTradesCsv()">Export CSV</button>
-            <button class="button-secondary text-danger" (click)="deleteAllTrades()">Xóa toàn bộ</button>
-            <button class="button-primary" (click)="openTrade()">+ Thêm lệnh</button>
-          </div>
-        </div>
-        <form class="card grid gap-3 p-4 md:grid-cols-[1fr_auto]" [formGroup]="csvImportForm" (ngSubmit)="importTradesCsv()">
-          <label class="label">Import CSV<textarea class="field min-h-24" formControlName="csv" placeholder="Dán nội dung CSV có header opened_at,symbol,direction..."></textarea></label>
-          <button class="button-secondary self-end">Import</button>
-        </form>
-        <div class="card overflow-x-auto">
-          <table class="w-full min-w-[980px] text-sm">
-            <thead class="text-left text-xs uppercase text-muted">
-              <tr><th class="p-3">Ngày mở</th><th class="p-3">Cặp</th><th class="p-3">Hướng</th><th class="p-3">Size</th><th class="p-3">Open</th><th class="p-3">Close</th><th class="p-3">P&L</th><th class="p-3">Cap sau lệnh</th><th class="p-3">Thao tác</th></tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let trade of trades()" class="border-t border-border">
-                <td class="p-3">{{ formatDateTime(trade.opened_at) }}</td>
-                <td class="p-3 font-bold">{{ trade.symbol }}</td>
-                <td class="p-3">{{ trade.direction }}</td>
-                <td class="p-3">{{ trade.size }}</td>
-                <td class="p-3">{{ trade.open_price }}</td>
-                <td class="p-3">{{ trade.close_price || "--" }}</td>
-                <td class="p-3 font-bold" [class.text-normal]="trade.pnl > 0" [class.text-danger]="trade.pnl < 0">{{ trade.pnl == null ? "--" : signedMoney(trade.pnl) }}</td>
-                <td class="p-3">{{ money(trade.cap_after) }}</td>
-                <td class="p-3"><button class="button-secondary mr-2" (click)="openTrade(trade)">Sửa</button><button class="button-secondary text-danger" (click)="deleteTrade(trade)">Xóa</button></td>
-              </tr>
-            </tbody>
-          </table>
-          <div *ngIf="!trades().length" class="py-12 text-center text-muted">Chưa có lệnh nào.</div>
-        </div>
-      </div>
-
-      <div *ngIf="tradingView() === 'cash'" class="space-y-3">
-        <div class="flex justify-end"><button class="button-primary" (click)="openCashFlow()">+ Thêm nạp/rút</button></div>
-        <article *ngFor="let item of cashFlows()" class="card flex flex-wrap items-center justify-between gap-3 p-4">
-          <div><strong [class.text-normal]="item.direction === 'deposit'" [class.text-danger]="item.direction === 'withdraw'">{{ item.direction === "deposit" ? "Nạp" : "Rút" }} {{ money(item.amount) }}</strong><p class="text-sm text-muted">{{ formatDateTime(item.occurred_at) }}</p></div>
-          <div><button class="button-secondary mr-2" (click)="openCashFlow(item)">Sửa</button><button class="button-secondary text-danger" (click)="deleteCashFlow(item)">Xóa</button></div>
-        </article>
-        <div *ngIf="!cashFlows().length" class="card border-dashed py-16 text-center text-muted">Chưa có giao dịch nạp/rút.</div>
-      </div>
-
-      <div *ngIf="tradingView() === 'report'" class="space-y-3">
-        <div class="grid gap-3 md:grid-cols-4">
-          <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Current Cap</span><strong class="block pt-3 text-2xl">{{ money(tradeStats()?.current_cap) }}</strong><small class="text-muted">Cash flow {{ signedMoney(tradeStats()?.cash_flow_net) }}</small></article>
-          <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Total P&L</span><strong class="block pt-3 text-2xl" [class.text-normal]="reportSummary().pnl > 0" [class.text-danger]="reportSummary().pnl < 0">{{ signedMoney(reportSummary().pnl) }}</strong></article>
-          <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Win Rate</span><strong class="block pt-3 text-2xl">{{ reportSummary().winRate }}%</strong><small class="text-muted">{{ reportSummary().wins }} thắng / {{ reportSummary().losses }} thua</small></article>
-          <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Max Drawdown</span><strong class="block pt-3 text-2xl">{{ money(tradeStats()?.max_drawdown?.amount) }}</strong><small class="text-muted">{{ tradeStats()?.max_drawdown?.percent || 0 }}%</small></article>
-          <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Lệnh mở</span><strong class="block pt-3 text-2xl">{{ reportSummary().open }}</strong></article>
-          <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Giữ lệnh TB</span><strong class="block pt-3 text-2xl">{{ reportSummary().averageHolding }}p</strong></article>
-        </div>
-        <article class="card p-4">
-          <h3 class="mb-3 text-lg font-black">Xếp hạng P&L theo symbol</h3>
-          <div *ngFor="let item of symbolRanking()" class="flex justify-between border-t border-border py-2"><span>{{ item.symbol }}</span><b [class.text-normal]="item.pnl > 0" [class.text-danger]="item.pnl < 0">{{ signedMoney(item.pnl) }}</b></div>
-        </article>
-      </div>
-
-      <div *ngIf="tradingView() === 'plans'" class="space-y-3">
-        <div class="flex justify-end"><button class="button-primary" (click)="openLegacyPlan()">+ Thêm plan</button></div>
-        <article *ngFor="let plan of legacyPlans()" class="card p-4">
-          <div class="flex flex-wrap justify-between gap-3">
-            <div><p class="eyebrow">{{ plan.status }} · {{ plan.direction }} · {{ plan.trend }}</p><h3 class="text-xl font-black">{{ plan.title }}</h3><p class="text-sm text-muted">{{ plan.analysis_timeframe }} / {{ plan.entry_timeframe }}</p></div>
-            <div><button class="button-secondary mr-2" (click)="openLegacyPlan(plan)">Sửa</button><button class="button-secondary mr-2" (click)="duplicateLegacyPlan(plan)">Duplicate</button><button class="button-secondary text-danger" (click)="deleteLegacyPlan(plan)">Xóa</button></div>
-          </div>
-          <p class="mt-3 text-sm text-muted">{{ plan.market_context || plan.key_levels || plan.news_notes || "Chưa có ghi chú." }}</p>
-        </article>
-      </div>
-    </section>
-
-    <section *ngIf="mainTab() === 'market'" class="space-y-5">
-      <div>
-        <p class="eyebrow">Market Intelligence</p>
-        <h2 class="text-3xl font-black">Tin thị trường</h2>
-      </div>
-      <div class="flex gap-2 overflow-x-auto border-b border-border">
-        <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="marketView() === 'news'" (click)="setMarketView('news')">Luồng tin</button>
-        <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="marketView() === 'calendar'" (click)="setMarketView('calendar')">Lịch kinh tế</button>
-        <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="marketView() === 'summary'" (click)="setMarketView('summary')">Tóm tắt tin tức</button>
-        <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="marketView() === 'saved'" (click)="setMarketView('saved')">Đã lưu</button>
-      </div>
-
-      <div *ngIf="marketView() === 'news'" class="space-y-3">
-        <div class="card grid gap-3 p-4 md:grid-cols-6">
-          <select class="field" [value]="newsFilters().market" (change)="updateNewsFilter('market', $any($event.target).value)"><option value="all">Tất cả market</option><option *ngFor="let market of newsMarkets()" [value]="market">{{ market }}</option></select>
-          <select class="field" [value]="newsFilters().source" (change)="updateNewsFilter('source', $any($event.target).value)"><option value="all">Tất cả nguồn</option><option *ngFor="let source of newsSources()" [value]="source">{{ source }}</option></select>
-          <select class="field" [value]="newsFilters().sentiment" (change)="updateNewsFilter('sentiment', $any($event.target).value)"><option value="all">Sentiment</option><option value="positive">Positive</option><option value="neutral">Neutral</option><option value="negative">Negative</option></select>
-          <input class="field" type="number" min="1" max="10" [value]="newsFilters().minImpact" (input)="updateNewsFilter('minImpact', $any($event.target).value)" />
-          <select class="field" [value]="newsFilters().sort" (change)="updateNewsFilter('sort', $any($event.target).value)"><option value="latest">Mới nhất</option><option value="impact">Impact</option><option value="watchlist">Watchlist</option></select>
-          <input class="field" placeholder="Tìm kiếm" [value]="newsFilters().query" (input)="updateNewsFilter('query', $any($event.target).value)" />
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <button class="button-secondary" (click)="refreshNews()" [disabled]="loading()">Lấy tin mới</button>
-          <button class="button-secondary" (click)="translateNews()" [disabled]="loading()">Dịch VI</button>
-          <button class="button-secondary" (click)="newsLanguage.set(newsLanguage() === 'vi' ? 'en' : 'vi')">{{ newsLanguage() === "vi" ? "Xem EN" : "Xem VI" }}</button>
-        </div>
-        <article *ngFor="let item of filteredNews()" class="card p-4">
-          <div class="flex justify-between gap-3">
-            <div>
-              <p class="text-xs font-bold text-muted">{{ item.source }} · {{ item.age }} · {{ item.market || "market" }} · Impact {{ item.impact }}/10 · {{ item.sentiment }}</p>
-              <h3 class="mt-1 text-lg font-black">{{ newsTitle(item) }}</h3>
-              <p class="mt-2 text-sm text-muted">{{ newsSummary(item) }}</p>
-              <p class="mt-2 text-xs font-bold text-muted">{{ item.assets.join(", ") }}</p>
-            </div>
-            <div class="flex flex-col gap-2">
-              <button class="button-secondary h-10" (click)="toggleSaved(item)">{{ item.saved ? "♥" : "♡" }}</button>
-              <button class="button-secondary h-10" (click)="openUrl(item.url)">Mở</button>
-            </div>
-          </div>
-        </article>
-      </div>
-
-      <div *ngIf="marketView() === 'calendar'" class="space-y-3">
-        <div class="card grid gap-3 p-4 md:grid-cols-4">
-          <select class="field" [value]="calendarFilters().range" (change)="updateCalendarFilter('range', $any($event.target).value)"><option value="today">Hôm nay</option><option value="tomorrow">Ngày mai</option><option value="week">Tuần này</option><option value="all">Tất cả</option></select>
-          <select class="field" [value]="calendarFilters().country" (change)="updateCalendarFilter('country', $any($event.target).value)"><option value="all">Tất cả quốc gia</option><option *ngFor="let country of calendarCountries()" [value]="country">{{ country }}</option></select>
-          <label class="flex items-center gap-2 text-sm font-bold"><input type="checkbox" [checked]="calendarFilters().highImpactOnly" (change)="updateCalendarFilter('highImpactOnly', $any($event.target).checked)" /> Chỉ impact cao</label>
-          <button class="button-secondary" (click)="refreshCalendar()" [disabled]="loading()">Cập nhật lịch</button>
-        </div>
-        <article *ngIf="nextHighImpactEvent() as nextEvent" class="card p-4">
-          <p class="eyebrow">Sự kiện impact cao tiếp theo</p>
-          <h3 class="text-xl font-black">{{ nextEvent.name }}</h3>
-          <p class="text-muted">{{ nextEvent.country }} · {{ nextEvent.currency }} · còn {{ countdown(nextEvent) }}</p>
-        </article>
-        <article *ngFor="let event of filteredCalendar()" class="card grid gap-3 p-4 md:grid-cols-[90px_1fr_repeat(3,90px)]">
-          <strong>{{ event.time || "--" }}</strong>
-          <div><h3 class="font-black">{{ event.name }}</h3><p class="text-sm text-muted">{{ event.country }} · {{ event.currency }} · Impact {{ event.importance || event.impact }}</p></div>
-          <span>Actual {{ event.actual || "--" }}</span>
-          <span>Forecast {{ event.forecast || "--" }}</span>
-          <span>Previous {{ event.previous || "--" }}</span>
-        </article>
-      </div>
-
-      <div *ngIf="marketView() === 'summary'" class="space-y-4">
-        <form class="card grid gap-3 p-4 md:grid-cols-[1fr_auto]" [formGroup]="youtubeForm" (ngSubmit)="summarizeYoutube()">
-          <label class="label">Link YouTube<input class="field" formControlName="url" placeholder="https://www.youtube.com/watch?v=..." /></label>
-          <button class="button-primary self-end" [disabled]="youtubeBusy()">{{ youtubeBusy() ? "Đang xử lý" : "Lấy nội dung" }}</button>
-        </form>
-        <article *ngIf="youtubeSummary() as result" class="card space-y-4 p-5">
-          <div><p class="eyebrow">{{ result.metadata?.channel_title || "YouTube" }}</p><h3 class="text-2xl font-black">{{ result.metadata?.title || "Video YouTube" }}</h3></div>
-          <p class="text-muted">{{ result.summary?.summary }}</p>
-          <div class="grid gap-3 md:grid-cols-2">
-            <div class="rounded-lg border border-border bg-bg p-3"><strong>Điểm chính</strong><ul class="mt-2 list-disc pl-5 text-sm text-muted"><li *ngFor="let point of result.summary?.key_points">{{ point }}</li></ul></div>
-            <div class="rounded-lg border border-border bg-bg p-3"><strong>Tác động thị trường</strong><p class="mt-2 text-sm text-muted">{{ result.summary?.market_impact || "--" }}</p></div>
-          </div>
-        </article>
-      </div>
-
-      <div *ngIf="marketView() === 'saved'" class="space-y-3">
-        <article *ngFor="let item of savedNews()" class="card p-4">
-          <h3 class="text-lg font-black">{{ newsTitle(item) }}</h3>
-          <p class="mt-2 text-sm text-muted">{{ newsSummary(item) }}</p>
-        </article>
-        <div *ngIf="!savedNews().length" class="card border-dashed py-16 text-center text-muted">Chưa có tin được lưu.</div>
-      </div>
-    </section>
-  </main>
-
-  <div *ngIf="showLevelDialog()" class="fixed inset-0 z-30 overflow-y-auto bg-black/70 p-6">
-    <form class="mx-auto max-w-6xl rounded-2xl border border-border bg-surface p-6" [formGroup]="levelForm" (ngSubmit)="saveLevel()">
-      <div class="mb-5 flex items-start justify-between border-b border-border pb-4">
-        <div><p class="eyebrow">Trading Overview</p><h2 class="text-3xl font-black">{{ editingIndex() == null ? "Thêm Level" : "Sửa Level" }}</h2></div>
-        <button type="button" class="button-secondary" (click)="closeLevel()">×</button>
+        <button type="button" class="button-secondary" (click)="closeLevel()">
+          ×
+        </button>
       </div>
       <input type="hidden" formControlName="id" />
       <div class="grid gap-4 md:grid-cols-4">
-        <label class="label">Vốn ($)<input class="field" formControlName="cap" inputmode="decimal" /></label>
-        <label class="label">Target Expect ($)<input class="field" formControlName="target_expect" inputmode="decimal" /></label>
-        <label class="label">Max Drawdown ($)<input class="field" formControlName="max_drawdown" inputmode="decimal" /></label>
-        <label class="label">Standard Size<input class="field" formControlName="standard_size" inputmode="decimal" /></label>
+        <label class="label"
+          >Vốn ($)<input
+            class="field"
+            formControlName="cap"
+            inputmode="decimal"
+        /></label>
+        <label class="label"
+          >Target Expect ($)<input
+            class="field"
+            formControlName="target_expect"
+            inputmode="decimal"
+        /></label>
+        <label class="label"
+          >Max Drawdown ($)<input
+            class="field"
+            formControlName="max_drawdown"
+            inputmode="decimal"
+        /></label>
+        <label class="label"
+          >Standard Size<input
+            class="field"
+            formControlName="standard_size"
+            inputmode="decimal"
+        /></label>
       </div>
       <div class="mt-5 grid gap-4 lg:grid-cols-3">
-        <section *ngFor="let phaseName of phaseNames" class="card p-4" [formGroupName]="phaseName">
-          <h3 class="mb-4 text-2xl font-black text-accent">{{ phaseName.toUpperCase() }}</h3>
+        <section
+          *ngFor="let phaseName of phaseNames"
+          class="card p-4"
+          [formGroupName]="phaseName"
+        >
+          <h3 class="mb-4 text-2xl font-black text-accent">
+            {{ phaseName.toUpperCase() }}
+          </h3>
           <div class="grid gap-3 md:grid-cols-2">
-            <label class="label">Từ<input class="field" type="time" formControlName="entry_start" /></label>
-            <label class="label">Đến<input class="field" type="time" formControlName="entry_end" /></label>
-            <label class="label">Target From<input class="field" formControlName="target_expect_from" /></label>
-            <label class="label">Target To<input class="field" formControlName="target_expect_to" /></label>
-            <label class="label">Max Drawdown<input class="field" formControlName="max_drawdown" /></label>
-            <label class="label">Max Position<input class="field" formControlName="max_position" /></label>
+            <label class="label"
+              >Từ<input class="field" type="time" formControlName="entry_start"
+            /></label>
+            <label class="label"
+              >Đến<input class="field" type="time" formControlName="entry_end"
+            /></label>
+            <label class="label"
+              >Target From<input
+                class="field"
+                formControlName="target_expect_from"
+            /></label>
+            <label class="label"
+              >Target To<input class="field" formControlName="target_expect_to"
+            /></label>
+            <label class="label"
+              >Max Drawdown<input class="field" formControlName="max_drawdown"
+            /></label>
+            <label class="label"
+              >Max Position<input class="field" formControlName="max_position"
+            /></label>
           </div>
-          <label class="label mt-3">Chiến lược<textarea class="field min-h-24" formControlName="strategy"></textarea></label>
-          <div class="mt-4 grid grid-cols-[90px_1fr_1fr_1fr] gap-2 text-xs font-black uppercase text-muted"><span>Cặp</span><span>Size</span><span>SL $</span><span>TP $</span></div>
+          <label class="label mt-3"
+            >Chiến lược<textarea
+              class="field min-h-24"
+              formControlName="strategy"
+            ></textarea>
+          </label>
+          <div
+            class="mt-4 grid grid-cols-[90px_1fr_1fr_1fr] gap-2 text-xs font-black uppercase text-muted"
+          >
+            <span>Cặp</span><span>Size</span><span>SL $</span><span>TP $</span>
+          </div>
           <div formGroupName="instruments">
-            <div *ngFor="let symbol of symbols" class="mt-2 grid grid-cols-[90px_1fr_1fr_1fr] gap-2" [formGroupName]="symbol">
+            <div
+              *ngFor="let symbol of symbols"
+              class="mt-2 grid grid-cols-[90px_1fr_1fr_1fr] gap-2"
+              [formGroupName]="symbol"
+            >
               <b class="self-center">{{ symbol }}</b>
               <input class="field" formControlName="size" />
               <input class="field" formControlName="stop_loss_usd" />
@@ -365,67 +119,373 @@
           </div>
         </section>
       </div>
-      <div class="mt-5 flex justify-end gap-3"><button type="button" class="button-secondary" (click)="closeLevel()">Hủy</button><button class="button-primary">Lưu Level</button></div>
+      <div class="mt-5 flex justify-end gap-3">
+        <button type="button" class="button-secondary" (click)="closeLevel()">
+          Hủy</button
+        ><button class="button-primary">Lưu Level</button>
+      </div>
     </form>
   </div>
 
-  <div *ngIf="showTradeDialog()" class="fixed inset-0 z-30 overflow-y-auto bg-black/70 p-6">
-    <form class="mx-auto max-w-3xl rounded-2xl border border-border bg-surface p-6" [formGroup]="tradeForm" (ngSubmit)="saveTrade()">
-      <div class="mb-5 flex items-start justify-between border-b border-border pb-4">
-        <div><p class="eyebrow">Trading Journal</p><h2 class="text-3xl font-black">{{ editingTradeId() ? "Sửa lệnh" : "Thêm lệnh" }}</h2></div>
-        <button type="button" class="button-secondary" (click)="closeTrade()">×</button>
+  <div
+    *ngIf="editingHourlyIndex() !== null"
+    class="fixed inset-0 z-30 overflow-y-auto bg-black/70 p-6"
+  >
+    <form
+      class="mx-auto max-w-4xl rounded-2xl border border-border bg-surface p-6"
+      [formGroup]="dailyForm"
+      (ngSubmit)="saveDailyPlan()"
+    >
+      <ng-container formArrayName="hourly_plans">
+        <section [formGroupName]="$any(editingHourlyIndex())">
+          <div
+            class="mb-5 flex items-start justify-between border-b border-border pb-4"
+          >
+            <div>
+              <p class="eyebrow">Plan giao dịch theo giờ</p>
+              <h2 class="text-3xl font-black">
+                Chỉnh plan giờ {{ $any(editingHourlyIndex()) + 1 }}
+              </h2>
+            </div>
+            <button
+              type="button"
+              class="button-secondary"
+              (click)="closeHourlyPlan()"
+            >
+              ×
+            </button>
+          </div>
+          <input type="hidden" formControlName="id" />
+          <div class="grid gap-4 md:grid-cols-4">
+            <label class="label"
+              >Bắt đầu<input
+                class="field"
+                type="time"
+                formControlName="start_time"
+            /></label>
+            <label class="label"
+              >Kết thúc<input
+                class="field"
+                type="time"
+                formControlName="end_time"
+            /></label>
+            <label class="label"
+              >Target<input
+                class="field"
+                formControlName="target"
+                inputmode="decimal"
+            /></label>
+            <label class="label"
+              >Max DD<input
+                class="field"
+                formControlName="max_drawdown"
+                inputmode="decimal"
+            /></label>
+            <label class="label"
+              >Max lệnh<input
+                class="field"
+                formControlName="max_trades"
+                inputmode="numeric"
+            /></label>
+            <label class="label"
+              >Max đồng thời<input
+                class="field"
+                formControlName="max_concurrent_trades"
+                inputmode="numeric"
+            /></label>
+            <label class="label"
+              >Giới hạn / giờ<input
+                class="field"
+                formControlName="hourly_trade_limit"
+                inputmode="numeric"
+            /></label>
+            <label class="label"
+              >Pyramiding<select
+                class="field"
+                formControlName="allow_pyramiding"
+              >
+                <option [ngValue]="false">Không</option>
+                <option [ngValue]="true">Có</option>
+              </select></label
+            >
+            <label class="label"
+              >Size XAU<input
+                class="field"
+                formControlName="XAU"
+                inputmode="decimal"
+            /></label>
+            <label class="label"
+              >Size NAS100<input
+                class="field"
+                formControlName="NAS100"
+                inputmode="decimal"
+            /></label>
+            <label class="label"
+              >Size S&P 500<input
+                class="field"
+                formControlName="SP500"
+                inputmode="decimal"
+            /></label>
+            <label class="label md:col-span-4"
+              >Chiến lược giao dịch<textarea
+                class="field min-h-24"
+                formControlName="strategy"
+              ></textarea>
+            </label>
+          </div>
+          <div class="mt-5 flex justify-end gap-3">
+            <button
+              type="button"
+              class="button-secondary"
+              (click)="closeHourlyPlan()"
+            >
+              Hủy
+            </button>
+            <button class="button-primary">Lưu kế hoạch ngày</button>
+          </div>
+        </section>
+      </ng-container>
+    </form>
+  </div>
+
+  <div
+    *ngIf="showTradeDialog()"
+    class="fixed inset-0 z-30 overflow-y-auto bg-black/70 p-6"
+  >
+    <form
+      class="mx-auto max-w-3xl rounded-2xl border border-border bg-surface p-6"
+      [formGroup]="tradeForm"
+      (ngSubmit)="saveTrade()"
+    >
+      <div
+        class="mb-5 flex items-start justify-between border-b border-border pb-4"
+      >
+        <div>
+          <p class="eyebrow">Trading Journal</p>
+          <h2 class="text-3xl font-black">
+            {{ editingTradeId() ? "Sửa lệnh" : "Thêm lệnh" }}
+          </h2>
+        </div>
+        <button type="button" class="button-secondary" (click)="closeTrade()">
+          ×
+        </button>
       </div>
       <div class="grid gap-4 md:grid-cols-2">
-        <label class="label">Ngày mở<input class="field" type="date" formControlName="date" /></label>
-        <label class="label">Giờ mở<input class="field" type="time" formControlName="open_time" /></label>
-        <label class="label">Cặp<select class="field" formControlName="symbol"><option>XAU</option><option>NAS100</option><option>SP500</option></select></label>
-        <label class="label">Hướng<select class="field" formControlName="direction"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
-        <label class="label">Size<input class="field" formControlName="size" /></label>
-        <label class="label">Giá open<input class="field" formControlName="open_price" /></label>
-        <label class="label">Ngày đóng<input class="field" type="date" formControlName="close_date" /></label>
-        <label class="label">Giờ đóng<input class="field" type="time" formControlName="close_time" /></label>
-        <label class="label">Giá closed<input class="field" formControlName="close_price" /></label>
-        <label class="label">Fee ($)<input class="field" formControlName="fee" /></label>
-        <label class="label md:col-span-2">Chú thích<textarea class="field min-h-24" formControlName="note"></textarea></label>
+        <label class="label"
+          >Ngày mở<input class="field" type="date" formControlName="date"
+        /></label>
+        <label class="label"
+          >Giờ mở<input class="field" type="time" formControlName="open_time"
+        /></label>
+        <label class="label"
+          >Cặp<select class="field" formControlName="symbol">
+            <option>XAU</option>
+            <option>NAS100</option>
+            <option>SP500</option>
+          </select></label
+        >
+        <label class="label"
+          >Hướng<select class="field" formControlName="direction">
+            <option value="buy">Buy</option>
+            <option value="sell">Sell</option>
+          </select></label
+        >
+        <label class="label"
+          >Size<input class="field" formControlName="size"
+        /></label>
+        <label class="label"
+          >Giá open<input class="field" formControlName="open_price"
+        /></label>
+        <label class="label"
+          >Ngày đóng<input
+            class="field"
+            type="date"
+            formControlName="close_date"
+        /></label>
+        <label class="label"
+          >Giờ đóng<input
+            class="field"
+            type="time"
+            formControlName="close_time"
+        /></label>
+        <label class="label"
+          >Giá closed<input class="field" formControlName="close_price"
+        /></label>
+        <label class="label"
+          >Fee ($)<input class="field" formControlName="fee"
+        /></label>
+        <label class="label md:col-span-2"
+          >Chú thích<textarea
+            class="field min-h-24"
+            formControlName="note"
+          ></textarea>
+        </label>
       </div>
-      <div class="mt-5 flex justify-end gap-3"><button type="button" class="button-secondary" (click)="closeTrade()">Hủy</button><button class="button-primary">Lưu lệnh</button></div>
+      <div class="mt-5 flex justify-end gap-3">
+        <button type="button" class="button-secondary" (click)="closeTrade()">
+          Hủy</button
+        ><button class="button-primary">Lưu lệnh</button>
+      </div>
     </form>
   </div>
 
-  <div *ngIf="showCashDialog()" class="fixed inset-0 z-30 overflow-y-auto bg-black/70 p-6">
-    <form class="mx-auto max-w-xl rounded-2xl border border-border bg-surface p-6" [formGroup]="cashForm" (ngSubmit)="saveCashFlow()">
-      <div class="mb-5 flex items-start justify-between border-b border-border pb-4"><h2 class="text-3xl font-black">{{ editingCashFlowId() ? "Sửa nạp/rút" : "Thêm nạp/rút" }}</h2><button type="button" class="button-secondary" (click)="closeCashFlow()">×</button></div>
+  <div
+    *ngIf="showCashDialog()"
+    class="fixed inset-0 z-30 overflow-y-auto bg-black/70 p-6"
+  >
+    <form
+      class="mx-auto max-w-xl rounded-2xl border border-border bg-surface p-6"
+      [formGroup]="cashForm"
+      (ngSubmit)="saveCashFlow()"
+    >
+      <div
+        class="mb-5 flex items-start justify-between border-b border-border pb-4"
+      >
+        <h2 class="text-3xl font-black">
+          {{ editingCashFlowId() ? "Sửa nạp/rút" : "Thêm nạp/rút" }}
+        </h2>
+        <button
+          type="button"
+          class="button-secondary"
+          (click)="closeCashFlow()"
+        >
+          ×
+        </button>
+      </div>
       <div class="grid gap-4 md:grid-cols-2">
-        <label class="label">Ngày<input class="field" type="date" formControlName="date" /></label>
-        <label class="label">Giờ<input class="field" type="time" formControlName="time" /></label>
-        <label class="label">Loại<select class="field" formControlName="direction"><option value="deposit">Nạp</option><option value="withdraw">Rút</option></select></label>
-        <label class="label">Số tiền<input class="field" formControlName="amount" /></label>
+        <label class="label"
+          >Ngày<input class="field" type="date" formControlName="date"
+        /></label>
+        <label class="label"
+          >Giờ<input class="field" type="time" formControlName="time"
+        /></label>
+        <label class="label"
+          >Loại<select class="field" formControlName="direction">
+            <option value="deposit">Nạp</option>
+            <option value="withdraw">Rút</option>
+          </select></label
+        >
+        <label class="label"
+          >Số tiền<input class="field" formControlName="amount"
+        /></label>
       </div>
-      <div class="mt-5 flex justify-end gap-3"><button type="button" class="button-secondary" (click)="closeCashFlow()">Hủy</button><button class="button-primary">Lưu</button></div>
+      <div class="mt-5 flex justify-end gap-3">
+        <button
+          type="button"
+          class="button-secondary"
+          (click)="closeCashFlow()"
+        >
+          Hủy</button
+        ><button class="button-primary">Lưu</button>
+      </div>
     </form>
   </div>
 
-  <div *ngIf="showLegacyPlanDialog()" class="fixed inset-0 z-30 overflow-y-auto bg-black/70 p-6">
-    <form class="mx-auto max-w-4xl rounded-2xl border border-border bg-surface p-6" [formGroup]="legacyPlanForm" (ngSubmit)="saveLegacyPlan()">
-      <div class="mb-5 flex items-start justify-between border-b border-border pb-4"><h2 class="text-3xl font-black">{{ editingLegacyPlanId() ? "Sửa trading plan" : "Thêm trading plan" }}</h2><button type="button" class="button-secondary" (click)="closeLegacyPlan()">×</button></div>
+  <div
+    *ngIf="showLegacyPlanDialog()"
+    class="fixed inset-0 z-30 overflow-y-auto bg-black/70 p-6"
+  >
+    <form
+      class="mx-auto max-w-4xl rounded-2xl border border-border bg-surface p-6"
+      [formGroup]="legacyPlanForm"
+      (ngSubmit)="saveLegacyPlan()"
+    >
+      <div
+        class="mb-5 flex items-start justify-between border-b border-border pb-4"
+      >
+        <h2 class="text-3xl font-black">
+          {{ editingLegacyPlanId() ? "Sửa trading plan" : "Thêm trading plan" }}
+        </h2>
+        <button
+          type="button"
+          class="button-secondary"
+          (click)="closeLegacyPlan()"
+        >
+          ×
+        </button>
+      </div>
       <div class="grid gap-4 md:grid-cols-4">
-        <label class="label md:col-span-2">Title<input class="field" formControlName="title" /></label>
-        <label class="label">Direction<select class="field" formControlName="direction"><option>buy</option><option>sell</option><option>both</option><option>wait</option></select></label>
-        <label class="label">Status<select class="field" formControlName="status"><option>draft</option><option>waiting</option><option>active</option><option>completed</option><option>cancelled</option></select></label>
-        <label class="label">Trend<select class="field" formControlName="trend"><option>bullish</option><option>bearish</option><option>sideways</option><option>unclear</option></select></label>
-        <label class="label">Analysis TF<input class="field" formControlName="analysis_timeframe" /></label>
-        <label class="label">Entry TF<input class="field" formControlName="entry_timeframe" /></label>
-        <label class="label">Risk %<input class="field" formControlName="risk_percent" /></label>
-        <label class="label md:col-span-2">Market context<textarea class="field min-h-24" formControlName="market_context"></textarea></label>
-        <label class="label md:col-span-2">Key levels<textarea class="field min-h-24" formControlName="key_levels"></textarea></label>
-        <label class="label md:col-span-2">News notes<textarea class="field min-h-24" formControlName="news_notes"></textarea></label>
-        <label class="label md:col-span-2">Lessons<textarea class="field min-h-24" formControlName="lessons"></textarea></label>
+        <label class="label md:col-span-2"
+          >Title<input class="field" formControlName="title"
+        /></label>
+        <label class="label"
+          >Direction<select class="field" formControlName="direction">
+            <option>buy</option>
+            <option>sell</option>
+            <option>both</option>
+            <option>wait</option>
+          </select></label
+        >
+        <label class="label"
+          >Status<select class="field" formControlName="status">
+            <option>draft</option>
+            <option>waiting</option>
+            <option>active</option>
+            <option>completed</option>
+            <option>cancelled</option>
+          </select></label
+        >
+        <label class="label"
+          >Trend<select class="field" formControlName="trend">
+            <option>bullish</option>
+            <option>bearish</option>
+            <option>sideways</option>
+            <option>unclear</option>
+          </select></label
+        >
+        <label class="label"
+          >Analysis TF<input class="field" formControlName="analysis_timeframe"
+        /></label>
+        <label class="label"
+          >Entry TF<input class="field" formControlName="entry_timeframe"
+        /></label>
+        <label class="label"
+          >Risk %<input class="field" formControlName="risk_percent"
+        /></label>
+        <label class="label md:col-span-2"
+          >Market context<textarea
+            class="field min-h-24"
+            formControlName="market_context"
+          ></textarea>
+        </label>
+        <label class="label md:col-span-2"
+          >Key levels<textarea
+            class="field min-h-24"
+            formControlName="key_levels"
+          ></textarea>
+        </label>
+        <label class="label md:col-span-2"
+          >News notes<textarea
+            class="field min-h-24"
+            formControlName="news_notes"
+          ></textarea>
+        </label>
+        <label class="label md:col-span-2"
+          >Lessons<textarea
+            class="field min-h-24"
+            formControlName="lessons"
+          ></textarea>
+        </label>
       </div>
-      <div class="mt-5 flex justify-end gap-3"><button type="button" class="button-secondary" (click)="closeLegacyPlan()">Hủy</button><button class="button-primary">Lưu plan</button></div>
+      <div class="mt-5 flex justify-end gap-3">
+        <button
+          type="button"
+          class="button-secondary"
+          (click)="closeLegacyPlan()"
+        >
+          Hủy</button
+        ><button class="button-primary">Lưu plan</button>
+      </div>
     </form>
   </div>
 
-  <div *ngIf="toast() as item" class="fixed bottom-5 right-5 z-40 rounded-xl px-4 py-3 font-bold shadow-lg" [class.bg-danger]="item.error" [class.bg-accent]="!item.error" [class.text-bg]="!item.error">
+  <div
+    *ngIf="toast() as item"
+    class="fixed bottom-5 right-5 z-40 rounded-xl px-4 py-3 font-bold shadow-lg"
+    [class.bg-danger]="item.error"
+    [class.bg-accent]="!item.error"
+    [class.text-bg]="!item.error"
+  >
     {{ item.message }}
   </div>
 </div>

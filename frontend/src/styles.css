@@ -9,7 +9,12 @@
 
   body {
     @apply m-0 bg-bg text-text antialiased;
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: "Inter var", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 15.5px;
+    line-height: 1.5;
+    letter-spacing: 0;
+    font-weight: 440;
+    font-feature-settings: "cv02", "cv03", "cv04", "tnum";
   }
 
   button,
@@ -22,30 +27,106 @@
 
 @layer components {
   .card {
-    @apply rounded-xl border border-border bg-surface;
+    @apply rounded-lg border border-border bg-surface;
   }
 
   .button {
-    @apply inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-extrabold transition disabled:cursor-wait disabled:opacity-60;
+    @apply inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-semibold transition disabled:cursor-wait disabled:opacity-60;
   }
 
   .button-primary {
-    @apply button bg-accent text-bg hover:bg-lime-200;
+    @apply button bg-accent text-white hover:bg-orange-400;
   }
 
   .button-secondary {
-    @apply button border border-border bg-panel text-text hover:border-slate-500;
+    @apply button border border-border bg-panel text-text hover:border-slate-500 hover:text-accent;
   }
 
   .field {
-    @apply w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text outline-none focus:border-accent focus:shadow-glow;
+    @apply w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-text outline-none focus:border-accent focus:shadow-glow;
   }
 
   .label {
-    @apply grid gap-2 text-xs font-extrabold text-muted;
+    @apply grid gap-2 text-xs font-medium text-muted;
   }
 
   .eyebrow {
-    @apply mb-1 text-xs font-black uppercase tracking-[0.18em] text-accent;
+    @apply mb-1 text-sm font-medium text-accent;
+    letter-spacing: 0;
+    text-transform: none;
   }
+}
+
+h1,
+h2,
+h3,
+h4,
+strong,
+b,
+button {
+  letter-spacing: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: #f1f4f8;
+  font-weight: 680;
+  letter-spacing: 0;
+}
+
+small,
+p,
+td,
+th,
+label,
+select,
+input,
+textarea {
+  font-weight: 440;
+}
+
+strong,
+b {
+  font-weight: 640;
+}
+
+.uppercase {
+  letter-spacing: 0.015em;
+}
+
+.font-bold {
+  font-weight: 600;
+}
+
+.font-semibold {
+  font-weight: 580;
+}
+
+.text-3xl.font-black {
+  font-size: 1.95rem;
+  line-height: 1.15;
+  font-weight: 680;
+}
+
+.text-2xl.font-black {
+  font-size: 1.4rem;
+  line-height: 1.2;
+  font-weight: 660;
+}
+
+.text-xl.font-black,
+.text-lg.font-black,
+.font-black {
+  font-weight: 640;
+}
+
+.font-extrabold {
+  font-weight: 560;
+}
+
+.text-xs.font-black,
+.text-xs.font-bold {
+  font-weight: 520;
 }

@@ -1,0 +1,188 @@
+<section class="space-y-6">
+  <div>
+    <p class="eyebrow">Kỷ luật trước quyết định</p>
+    <h2 class="text-3xl font-black">Trading</h2>
+  </div>
+
+  <div class="flex gap-2 overflow-x-auto border-b border-border">
+    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.tradingView() === 'daily'" (click)="vm.setTradingView('daily')">Kế hoạch ngày</button>
+    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.tradingView() === 'history'" (click)="vm.setTradingView('history')">Lịch sử vào lệnh</button>
+    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.tradingView() === 'report'" (click)="vm.setTradingView('report')">Report</button>
+    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.tradingView() === 'plans'" (click)="vm.setTradingView('plans')">Plan cũ</button>
+  </div>
+
+  <div *ngIf="vm.tradingView() === 'daily'" class="space-y-5">
+    <form class="daily-plan-shell" [formGroup]="vm.dailyForm" (ngSubmit)="vm.saveDailyPlan()">
+      <div class="daily-plan-header">
+        <div>
+          <p class="eyebrow">Kế hoạch giao dịch tự động</p>
+          <h3>Kế hoạch giao dịch ngày</h3>
+          <p class="daily-session">Phiên giao dịch 00:00 {{ vm.selectedDateLabel() }} - 00:00 {{ vm.nextDateLabel() }}</p>
+        </div>
+        <div class="daily-date-tools">
+          <label class="label">Ngày plan<input class="field" type="date" formControlName="date" (change)="vm.onDailyDateChange()" /></label>
+          <div class="flex gap-2">
+            <button type="button" class="button-secondary" (click)="vm.cloneDailyFromPrevious()">Clone</button>
+            <button type="button" class="button-secondary text-danger" (click)="vm.deleteDailyPlan()">Xóa</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="daily-kpi-grid">
+        <article><span>Vốn bắt đầu</span><strong>{{ vm.money(vm.dailyMetrics().startCap) }}</strong><small>Lấy từ cấu hình vốn</small></article>
+        <article><span>Vốn hiện tại</span><strong>{{ vm.money(vm.dailyMetrics().currentCap) }}</strong><small>Vốn bắt đầu + P&L</small></article>
+        <article><span>Target</span><strong>{{ vm.money(vm.dailyMetrics().target) }}</strong><small>Tổng target các plan giờ</small></article>
+        <article><span>P&L từ 00:00</span><strong [class.text-normal]="vm.dailyMetrics().pnl > 0" [class.text-danger]="vm.dailyMetrics().pnl < 0">{{ vm.signedMoney(vm.dailyMetrics().pnl) }}</strong><small>{{ vm.dailyMetrics().closed }} đóng · {{ vm.dailyMetrics().wins }} win · {{ vm.dailyMetrics().losses }} loss</small></article>
+        <article><span>Target còn lại</span><strong [class.text-normal]="vm.dailyMetrics().targetRemaining >= 0" [class.text-danger]="vm.dailyMetrics().targetRemaining < 0">{{ vm.signedMoney(vm.dailyMetrics().targetRemaining) }}</strong><small>Target - P&L</small></article>
+        <article><span>Max Drawdown</span><strong>{{ vm.dailyMetrics().maxDrawdown ? vm.money(vm.dailyMetrics().maxDrawdown) : "--" }}</strong><label class="mt-2 block"><input class="field" formControlName="max_drawdown" inputmode="decimal" placeholder="Nhập tay" /></label></article>
+      </div>
+
+      <div class="daily-section-heading">
+        <div>
+          <p class="eyebrow">Plan giao dịch theo giờ</p>
+          <h3>Các mốc trong ngày</h3>
+        </div>
+        <button type="button" class="button-primary" (click)="vm.openHourlyPlan()">+ Tạo plan giờ</button>
+      </div>
+
+      <div class="hourly-plan-grid" formArrayName="hourly_plans">
+        <article
+          *ngFor="let group of vm.hourlyPlans.controls; let i = index"
+          class="hourly-plan-card"
+          [class.hourly-active]="vm.hourlyStatus(vm.hourlyPlanValue(group)).tone === 'active'"
+          [class.hourly-missed]="vm.hourlyStatus(vm.hourlyPlanValue(group)).tone === 'missed'"
+          [class.hourly-done]="vm.hourlyStatus(vm.hourlyPlanValue(group)).tone === 'done'"
+        >
+          <ng-container *ngIf="vm.hourlyPlanValue(group) as plan">
+            <div class="hourly-plan-top">
+              <h4>{{ plan.start_time || "--:--" }} - {{ plan.end_time || "--:--" }}</h4>
+              <span [class.status-active]="vm.hourlyStatus(plan).tone === 'active'" [class.status-missed]="vm.hourlyStatus(plan).tone === 'missed'" [class.status-done]="vm.hourlyStatus(plan).tone === 'done'">{{ vm.hourlyStatus(plan).label }}</span>
+            </div>
+            <div class="hourly-metric-grid">
+              <div><span>Mốc thời gian</span><strong>{{ plan.start_time || "--:--" }} - {{ plan.end_time || "--:--" }}</strong></div>
+              <div><span>Target</span><strong>{{ plan.target || "--" }}</strong></div>
+              <div><span>P&L phase</span><strong [class.text-normal]="vm.hourlyMetrics(plan).pnl > 0" [class.text-danger]="vm.hourlyMetrics(plan).pnl < 0">{{ vm.signedMoney(vm.hourlyMetrics(plan).pnl) }}</strong></div>
+              <div><span>Đỉnh/Đáy P&L</span><strong>{{ vm.money(vm.hourlyMetrics(plan).high) }} / {{ vm.money(vm.hourlyMetrics(plan).low) }}</strong></div>
+              <div><span>Lệnh đang thực hiện/đóng/max</span><strong>{{ vm.hourlyMetrics(plan).open }} / {{ vm.hourlyMetrics(plan).closed }} / {{ vm.hourlyMetrics(plan).maxTrades || "--" }}</strong></div>
+              <div><span>Win / Loss</span><strong>{{ vm.hourlyMetrics(plan).wins }} / {{ vm.hourlyMetrics(plan).losses }}</strong></div>
+            </div>
+            <p class="hourly-sizes">XAU: {{ plan.XAU || "--" }} <b>NAS100:</b> {{ plan.NAS100 || "--" }} <b>S&P 500:</b> {{ plan.SP500 || "--" }}</p>
+            <div class="hourly-strategy">
+              <span>Chiến lược giao dịch</span>
+              <p>{{ plan.strategy || "—" }}</p>
+            </div>
+            <div class="hourly-actions">
+              <button type="button" class="icon-button" (click)="vm.openHourlyPlan(i)" title="Sửa plan giờ">✎</button>
+              <button type="button" class="icon-button" (click)="vm.removeHourlyPlan(i)" title="Xóa plan giờ">×</button>
+            </div>
+          </ng-container>
+        </article>
+      </div>
+
+      <div *ngIf="!vm.hourlyPlans.length" class="card border-dashed py-16 text-center text-muted">Chưa có plan giờ. Bấm “+ Tạo plan giờ” để bắt đầu.</div>
+
+      <div class="daily-save-row">
+        <button class="button-primary">Lưu kế hoạch ngày</button>
+      </div>
+    </form>
+
+    <div class="card p-4">
+      <h3 class="mb-3 font-black">Ngày đã có plan</h3>
+      <div class="flex flex-wrap gap-2">
+        <button *ngFor="let date of (vm.dailyPlans() | keyvalue)" class="button-secondary" (click)="vm.selectedDailyDate.set(date.key); vm.loadDailyIntoForm(date.key)">{{ date.key }}</button>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="vm.tradingView() === 'history'" class="space-y-3">
+    <div class="flex flex-wrap justify-between gap-3">
+      <p class="text-muted">{{ vm.trades().length }} lệnh trong lịch sử</p>
+      <div class="flex flex-wrap gap-2">
+        <button class="button-secondary" type="button" (click)="tradeCsvInput.click()">Import CSV</button>
+        <button class="button-secondary" (click)="vm.exportTradesCsv()">Export CSV</button>
+        <button class="button-secondary text-danger" (click)="vm.deleteAllTrades()">Xóa toàn bộ</button>
+        <button class="button-primary" (click)="vm.openTrade()">+ Thêm lệnh</button>
+      </div>
+    </div>
+    <input #tradeCsvInput class="hidden" type="file" accept=".csv,text/csv" (change)="vm.importTradesCsvFromFile($event)" />
+
+    <div class="card overflow-x-auto">
+      <table class="w-full min-w-[980px] text-sm">
+        <thead class="text-left text-xs uppercase text-muted">
+          <tr><th class="p-3">Ngày mở</th><th class="p-3">Cặp</th><th class="p-3">Hướng</th><th class="p-3">Size</th><th class="p-3">Open</th><th class="p-3">Close</th><th class="p-3">P&L</th><th class="p-3">Cap sau lệnh</th><th class="p-3">Thao tác</th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let trade of vm.trades()" class="border-t border-border">
+            <td class="p-3">{{ vm.formatDateTime(trade.opened_at) }}</td>
+            <td class="p-3 font-bold">{{ trade.symbol }}</td>
+            <td class="p-3">{{ trade.direction }}</td>
+            <td class="p-3">{{ trade.size }}</td>
+            <td class="p-3">{{ trade.open_price }}</td>
+            <td class="p-3">{{ trade.close_price || "--" }}</td>
+            <td class="p-3 font-bold" [class.text-normal]="trade.pnl > 0" [class.text-danger]="trade.pnl < 0">{{ trade.pnl == null ? "--" : vm.signedMoney(trade.pnl) }}</td>
+            <td class="p-3">{{ vm.money(trade.cap_after) }}</td>
+            <td class="p-3"><button class="button-secondary mr-2" (click)="vm.openTrade(trade)">Sửa</button><button class="button-secondary text-danger" (click)="vm.deleteTrade(trade)">Xóa</button></td>
+          </tr>
+        </tbody>
+      </table>
+      <div *ngIf="!vm.trades().length" class="py-12 text-center text-muted">Chưa có lệnh nào.</div>
+    </div>
+
+    <details class="collapsible-panel card">
+      <summary>
+        <span>Nạp/Rút tiền</span>
+        <i aria-hidden="true"></i>
+      </summary>
+      <div class="collapsible-body space-y-3">
+        <div class="flex justify-end">
+          <button class="button-primary" (click)="vm.openCashFlow()">+ Thêm nạp/rút</button>
+        </div>
+        <article *ngFor="let item of vm.cashFlows()" class="card flex flex-wrap items-center justify-between gap-3 p-4">
+          <div><strong [class.text-normal]="item.direction === 'deposit'" [class.text-danger]="item.direction === 'withdraw'">{{ item.direction === "deposit" ? "Nạp" : "Rút" }} {{ vm.money(item.amount) }}</strong><p class="text-sm text-muted">{{ vm.formatDateTime(item.occurred_at) }}</p></div>
+          <div><button class="button-secondary mr-2" (click)="vm.openCashFlow(item)">Sửa</button><button class="button-secondary text-danger" (click)="vm.deleteCashFlow(item)">Xóa</button></div>
+        </article>
+        <div *ngIf="!vm.cashFlows().length" class="card border-dashed py-16 text-center text-muted">Chưa có giao dịch nạp/rút.</div>
+      </div>
+    </details>
+
+    <details class="collapsible-panel settings-collapse card">
+      <summary>
+        <span>Cấu hình giao dịch</span>
+        <i aria-hidden="true"></i>
+      </summary>
+      <form class="settings-grid" [formGroup]="vm.settingsForm" (ngSubmit)="vm.saveSettings()">
+        <label class="label">Initial Cap<input class="field min-h-12" formControlName="initial_cap" inputmode="decimal" /></label>
+        <label class="label">Contract XAU<input class="field min-h-12" formControlName="XAU" inputmode="decimal" /></label>
+        <label class="label">Contract NAS<input class="field min-h-12" formControlName="NAS100" inputmode="decimal" /></label>
+        <label class="label">Contract S&P<input class="field min-h-12" formControlName="SP500" inputmode="decimal" /></label>
+        <button class="button-secondary min-h-12 self-end">Lưu cấu hình</button>
+      </form>
+    </details>
+  </div>
+
+  <div *ngIf="vm.tradingView() === 'report'" class="space-y-3">
+    <div class="grid gap-3 md:grid-cols-4">
+      <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Current Cap</span><strong class="block pt-3 text-2xl">{{ vm.money(vm.tradeStats()?.current_cap) }}</strong><small class="text-muted">Cash flow {{ vm.signedMoney(vm.tradeStats()?.cash_flow_net) }}</small></article>
+      <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Total P&L</span><strong class="block pt-3 text-2xl" [class.text-normal]="vm.reportSummary().pnl > 0" [class.text-danger]="vm.reportSummary().pnl < 0">{{ vm.signedMoney(vm.reportSummary().pnl) }}</strong></article>
+      <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Win Rate</span><strong class="block pt-3 text-2xl">{{ vm.reportSummary().winRate }}%</strong><small class="text-muted">{{ vm.reportSummary().wins }} thắng / {{ vm.reportSummary().losses }} thua</small></article>
+      <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Max Drawdown</span><strong class="block pt-3 text-2xl">{{ vm.money(vm.tradeStats()?.max_drawdown?.amount) }}</strong><small class="text-muted">{{ vm.tradeStats()?.max_drawdown?.percent || 0 }}%</small></article>
+      <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Lệnh mở</span><strong class="block pt-3 text-2xl">{{ vm.reportSummary().open }}</strong></article>
+      <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Giữ lệnh TB</span><strong class="block pt-3 text-2xl">{{ vm.reportSummary().averageHolding }}p</strong></article>
+    </div>
+    <article class="card p-4">
+      <h3 class="mb-3 text-lg font-black">Xếp hạng P&L theo symbol</h3>
+      <div *ngFor="let item of vm.symbolRanking()" class="flex justify-between border-t border-border py-2"><span>{{ item.symbol }}</span><b [class.text-normal]="item.pnl > 0" [class.text-danger]="item.pnl < 0">{{ vm.signedMoney(item.pnl) }}</b></div>
+    </article>
+  </div>
+
+  <div *ngIf="vm.tradingView() === 'plans'" class="space-y-3">
+    <div class="flex justify-end"><button class="button-primary" (click)="vm.openLegacyPlan()">+ Thêm plan</button></div>
+    <article *ngFor="let plan of vm.legacyPlans()" class="card p-4">
+      <div class="flex flex-wrap justify-between gap-3">
+        <div><p class="eyebrow">{{ plan.status }} · {{ plan.direction }} · {{ plan.trend }}</p><h3 class="text-xl font-black">{{ plan.title }}</h3><p class="text-sm text-muted">{{ plan.analysis_timeframe }} / {{ plan.entry_timeframe }}</p></div>
+        <div><button class="button-secondary mr-2" (click)="vm.openLegacyPlan(plan)">Sửa</button><button class="button-secondary mr-2" (click)="vm.duplicateLegacyPlan(plan)">Duplicate</button><button class="button-secondary text-danger" (click)="vm.deleteLegacyPlan(plan)">Xóa</button></div>
+      </div>
+      <p class="mt-3 text-sm text-muted">{{ plan.market_context || plan.key_levels || plan.news_notes || "Chưa có ghi chú." }}</p>
+    </article>
+  </div>
+</section>
