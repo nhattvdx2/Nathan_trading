@@ -1,6 +1,6 @@
 export type MarketView = "news" | "calendar" | "summary" | "saved";
 export type MainTab = "system" | "trading" | "market";
-export type TradingView = "overview" | "daily" | "history" | "cash" | "report" | "plans";
+export type TradingView = "daily" | "history" | "report";
 
 export interface AppConfig {
   csrf_token: string;

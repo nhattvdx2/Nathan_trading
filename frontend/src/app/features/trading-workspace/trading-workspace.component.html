@@ -8,11 +8,15 @@
     <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.tradingView() === 'daily'" (click)="vm.setTradingView('daily')">Kế hoạch ngày</button>
     <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.tradingView() === 'history'" (click)="vm.setTradingView('history')">Lịch sử vào lệnh</button>
     <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.tradingView() === 'report'" (click)="vm.setTradingView('report')">Report</button>
-    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.tradingView() === 'plans'" (click)="vm.setTradingView('plans')">Plan cũ</button>
   </div>
 
-  <div *ngIf="vm.tradingView() === 'daily'" class="space-y-5">
-    <form class="daily-plan-shell" [formGroup]="vm.dailyForm" (ngSubmit)="vm.saveDailyPlan()">
+  <div *ngIf="vm.tradingView() === 'daily'" class="daily-view space-y-5">
+    <div class="daily-subtabs">
+      <button type="button" [class.active]="vm.dailyPlanView() === 'day'" (click)="vm.setDailyPlanView('day')">Kế hoạch giao dịch ngày</button>
+      <button type="button" [class.active]="vm.dailyPlanView() === 'month'" (click)="vm.setDailyPlanView('month')">Kế hoạch giao dịch tháng</button>
+    </div>
+
+    <form *ngIf="vm.dailyPlanView() === 'day'" class="daily-plan-shell" [formGroup]="vm.dailyForm" (ngSubmit)="vm.saveDailyPlan()">
       <div class="daily-plan-header">
         <div>
           <p class="eyebrow">Kế hoạch giao dịch tự động</p>
@@ -20,10 +24,39 @@
           <p class="daily-session">Phiên giao dịch 00:00 {{ vm.selectedDateLabel() }} - 00:00 {{ vm.nextDateLabel() }}</p>
         </div>
         <div class="daily-date-tools">
-          <label class="label">Ngày plan<input class="field" type="date" formControlName="date" (change)="vm.onDailyDateChange()" /></label>
-          <div class="flex gap-2">
-            <button type="button" class="button-secondary" (click)="vm.cloneDailyFromPrevious()">Clone</button>
-            <button type="button" class="button-secondary text-danger" (click)="vm.deleteDailyPlan()">Xóa</button>
+          <div class="daily-date-picker">
+            <span>Ngày plan</span>
+            <button type="button" class="daily-date-trigger" (click)="vm.toggleDailyDatePicker()">
+              <strong>{{ vm.selectedDateLabel() }}</strong>
+              <i aria-hidden="true">⌄</i>
+            </button>
+            <div *ngIf="vm.dailyDatePickerOpen()" class="daily-calendar-popover">
+              <div class="daily-calendar-head">
+                <button type="button" (click)="vm.changeDailyCalendarMonth(-1)">‹</button>
+                <strong>{{ vm.dailyCalendarLabel() }}</strong>
+                <button type="button" (click)="vm.changeDailyCalendarMonth(1)">›</button>
+              </div>
+              <div class="daily-calendar-weekdays">
+                <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
+              </div>
+              <div class="daily-calendar-grid">
+                <button
+                  *ngFor="let day of vm.dailyCalendarDays()"
+                  type="button"
+                  [class.outside]="!day.inMonth"
+                  [class.selected]="day.isSelected"
+                  [class.today]="day.isToday"
+                  [class.has-plan]="day.hasPlan"
+                  (click)="vm.pickDailyDate(day.date)"
+                >
+                  {{ day.day }}
+                </button>
+              </div>
+              <div class="daily-calendar-actions">
+                <button type="button" (click)="vm.pickDailyDate(vm.today)">Hôm nay</button>
+                <button type="button" (click)="vm.dailyDatePickerOpen.set(false)">Đóng</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -42,7 +75,7 @@
           <p class="eyebrow">Plan giao dịch theo giờ</p>
           <h3>Các mốc trong ngày</h3>
         </div>
-        <button type="button" class="button-primary" (click)="vm.openHourlyPlan()">+ Tạo plan giờ</button>
+        <button type="button" class="daily-create-button" (click)="vm.openHourlyPlan()">+ Tạo plan giờ</button>
       </div>
 
       <div class="hourly-plan-grid" formArrayName="hourly_plans">
@@ -86,12 +119,91 @@
       </div>
     </form>
 
-    <div class="card p-4">
-      <h3 class="mb-3 font-black">Ngày đã có plan</h3>
-      <div class="flex flex-wrap gap-2">
-        <button *ngFor="let date of (vm.dailyPlans() | keyvalue)" class="button-secondary" (click)="vm.selectedDailyDate.set(date.key); vm.loadDailyIntoForm(date.key)">{{ date.key }}</button>
+    <section *ngIf="vm.dailyPlanView() === 'month'" class="monthly-plan-shell">
+      <div class="monthly-calendar-panel">
+        <div class="monthly-plan-header">
+          <div>
+            <p class="eyebrow">Kế hoạch giao dịch tháng</p>
+            <h3>Kế hoạch giao dịch tháng</h3>
+            <p>Chọn một ngày để xem kế hoạch giao dịch.</p>
+          </div>
+          <div class="monthly-month-control">
+            <button type="button" (click)="vm.changeDailyCalendarMonth(-1)">‹</button>
+            <strong>{{ vm.dailyCalendarMonth() }}</strong>
+            <button type="button" (click)="vm.changeDailyCalendarMonth(1)">›</button>
+          </div>
+        </div>
+        <div class="monthly-weekdays">
+          <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
+        </div>
+        <div class="monthly-day-grid">
+          <button
+            *ngFor="let day of vm.monthlyPlanDays()"
+            type="button"
+            [class.outside]="!day.inMonth"
+            [class.has-plan]="day.hasPlan"
+            [class.selected]="day.isSelected"
+            [disabled]="!day.date"
+            (click)="vm.pickDailyDate(day.date)"
+          >
+            <strong>{{ day.day }}</strong>
+            <span>{{ day.hasPlan ? vm.money(day.target) : "Chưa đặt" }}</span>
+          </button>
+        </div>
       </div>
-    </div>
+
+      <aside class="monthly-detail-card" [class.empty]="!vm.monthlySelectedHasPlan()">
+        <ng-container *ngIf="vm.monthlySelectedHasPlan(); else noMonthlyPlan">
+          <div class="monthly-detail-head">
+            <div>
+              <p class="eyebrow">Kế hoạch giao dịch</p>
+              <h3>{{ vm.monthlyPlanTitle() }}</h3>
+            </div>
+            <button type="button" (click)="vm.openMonthlyPlanForEdit()">Xem/Sửa</button>
+          </div>
+          <dl class="monthly-summary-list">
+            <div>
+              <dt>Tổng Target</dt>
+              <dd>{{ vm.money(vm.monthlyPlanTarget(vm.monthlySelectedPlan())) }}</dd>
+            </div>
+            <div>
+              <dt>Số plan giờ</dt>
+              <dd>{{ vm.monthlySelectedPlan().hourly_plans.length }}</dd>
+            </div>
+            <div>
+              <dt>Max Drawdown</dt>
+              <dd>{{ vm.monthlySelectedPlan().max_drawdown ? vm.money(vm.monthlySelectedPlan().max_drawdown) : "—" }}</dd>
+            </div>
+          </dl>
+          <div class="monthly-hour-list">
+            <article *ngFor="let plan of vm.monthlySelectedPlan().hourly_plans">
+              <span>{{ plan.start_time || "--:--" }} - {{ plan.end_time || "--:--" }}</span>
+              <strong>{{ vm.money(plan.target) }}</strong>
+            </article>
+          </div>
+          <button type="button" class="monthly-delete-button" (click)="vm.deleteSelectedMonthlyPlan()">Xóa kế hoạch</button>
+        </ng-container>
+        <ng-template #noMonthlyPlan>
+          <div>
+            <p class="eyebrow">Chưa có kế hoạch</p>
+            <h3>{{ vm.monthlyPlanTitle() }}</h3>
+          </div>
+          <div class="monthly-empty-copy">
+            <p>Ngày này chưa có kế hoạch giao dịch.</p>
+            <p *ngIf="vm.cloneableDailyPlanDates().length; else noCloneSource">Chọn một ngày đã có plan để clone toàn bộ kế hoạch sang ngày này.</p>
+            <ng-template #noCloneSource><p>Chưa có ngày nào có plan để clone.</p></ng-template>
+          </div>
+          <label *ngIf="vm.cloneableDailyPlanDates().length" class="monthly-clone-source">
+            Ngày clone
+            <select class="field" [value]="vm.monthlyCloneSourceDate()" (change)="vm.monthlyCloneSourceDate.set($any($event.target).value)">
+              <option *ngFor="let date of vm.cloneableDailyPlanDates()" [value]="date">{{ date }}</option>
+            </select>
+          </label>
+          <button *ngIf="vm.cloneableDailyPlanDates().length" type="button" class="monthly-clone-button" (click)="vm.cloneMonthlyPlanFromSource()">Clone kế hoạch</button>
+          <button type="button" class="monthly-create-button" (click)="vm.createMonthlyPlanForSelectedDate()">Tạo kế hoạch giao dịch</button>
+        </ng-template>
+      </aside>
+    </section>
   </div>
 
   <div *ngIf="vm.tradingView() === 'history'" class="space-y-3">
@@ -160,29 +272,107 @@
     </details>
   </div>
 
-  <div *ngIf="vm.tradingView() === 'report'" class="space-y-3">
-    <div class="grid gap-3 md:grid-cols-4">
-      <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Current Cap</span><strong class="block pt-3 text-2xl">{{ vm.money(vm.tradeStats()?.current_cap) }}</strong><small class="text-muted">Cash flow {{ vm.signedMoney(vm.tradeStats()?.cash_flow_net) }}</small></article>
-      <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Total P&L</span><strong class="block pt-3 text-2xl" [class.text-normal]="vm.reportSummary().pnl > 0" [class.text-danger]="vm.reportSummary().pnl < 0">{{ vm.signedMoney(vm.reportSummary().pnl) }}</strong></article>
-      <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Win Rate</span><strong class="block pt-3 text-2xl">{{ vm.reportSummary().winRate }}%</strong><small class="text-muted">{{ vm.reportSummary().wins }} thắng / {{ vm.reportSummary().losses }} thua</small></article>
-      <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Max Drawdown</span><strong class="block pt-3 text-2xl">{{ vm.money(vm.tradeStats()?.max_drawdown?.amount) }}</strong><small class="text-muted">{{ vm.tradeStats()?.max_drawdown?.percent || 0 }}%</small></article>
-      <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Lệnh mở</span><strong class="block pt-3 text-2xl">{{ vm.reportSummary().open }}</strong></article>
-      <article class="card p-5"><span class="text-xs font-black uppercase text-muted">Giữ lệnh TB</span><strong class="block pt-3 text-2xl">{{ vm.reportSummary().averageHolding }}p</strong></article>
+  <div *ngIf="vm.tradingView() === 'report'" class="report-shell">
+    <div class="report-range-tabs">
+      <button *ngFor="let range of [7, 30, 60, 90, 180]" type="button" [class.active]="vm.reportRange() === range" (click)="vm.setReportRange($any(range))">{{ range }}d</button>
+      <button type="button" [class.active]="vm.reportRange() === 'custom'" (click)="vm.setReportRange('custom')">Tùy chỉnh</button>
     </div>
-    <article class="card p-4">
-      <h3 class="mb-3 text-lg font-black">Xếp hạng P&L theo symbol</h3>
-      <div *ngFor="let item of vm.symbolRanking()" class="flex justify-between border-t border-border py-2"><span>{{ item.symbol }}</span><b [class.text-normal]="item.pnl > 0" [class.text-danger]="item.pnl < 0">{{ vm.signedMoney(item.pnl) }}</b></div>
-    </article>
-  </div>
 
-  <div *ngIf="vm.tradingView() === 'plans'" class="space-y-3">
-    <div class="flex justify-end"><button class="button-primary" (click)="vm.openLegacyPlan()">+ Thêm plan</button></div>
-    <article *ngFor="let plan of vm.legacyPlans()" class="card p-4">
-      <div class="flex flex-wrap justify-between gap-3">
-        <div><p class="eyebrow">{{ plan.status }} · {{ plan.direction }} · {{ plan.trend }}</p><h3 class="text-xl font-black">{{ plan.title }}</h3><p class="text-sm text-muted">{{ plan.analysis_timeframe }} / {{ plan.entry_timeframe }}</p></div>
-        <div><button class="button-secondary mr-2" (click)="vm.openLegacyPlan(plan)">Sửa</button><button class="button-secondary mr-2" (click)="vm.duplicateLegacyPlan(plan)">Duplicate</button><button class="button-secondary text-danger" (click)="vm.deleteLegacyPlan(plan)">Xóa</button></div>
+    <section class="report-calendar-layout">
+      <div class="report-calendar">
+        <div class="report-calendar-header">
+          <h3>Lịch P&L</h3>
+          <div class="report-month-control">
+            <button type="button" (click)="vm.changeReportMonth(-1)">‹</button>
+            <strong>{{ vm.reportMonth() }}</strong>
+            <button type="button" (click)="vm.changeReportMonth(1)">›</button>
+          </div>
+        </div>
+        <div class="report-weekdays">
+          <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
+        </div>
+        <div class="report-day-grid">
+          <article *ngFor="let day of vm.reportMonthDays()" class="report-day" [class.day-profit]="day.pnl > 0" [class.day-loss]="day.pnl < 0">
+            <strong>{{ day.day }}</strong>
+            <span>{{ day.pnl.toFixed(2) }}</span>
+          </article>
+        </div>
       </div>
-      <p class="mt-3 text-sm text-muted">{{ plan.market_context || plan.key_levels || plan.news_notes || "Chưa có ghi chú." }}</p>
-    </article>
+
+      <aside class="report-side">
+        <article class="report-summary-card">
+          <div><span>P&L giao dịch tháng ($)</span><strong [class.text-normal]="vm.reportMonthSummary().pnl > 0" [class.text-danger]="vm.reportMonthSummary().pnl < 0">{{ vm.money(vm.reportMonthSummary().pnl) }}</strong></div>
+          <div><span>ROI</span><strong>{{ vm.reportMonthSummary().roi.toFixed(2) }}%</strong></div>
+          <div><span>Tỷ lệ thắng</span><strong>{{ vm.reportMonthSummary().winRate.toFixed(2) }}%</strong></div>
+          <div><span>Tổng vị thế</span><strong>{{ vm.reportMonthSummary().total }}</strong></div>
+          <div><span>Vốn còn lại</span><strong class="text-normal">{{ vm.money(vm.reportMonthSummary().currentCap) }}</strong></div>
+          <div><span>Lệnh đang mở</span><strong>{{ vm.reportMonthSummary().open }}</strong></div>
+        </article>
+
+        <article class="report-ranking-card">
+          <div class="report-card-title">
+            <h3>Xếp hạng P&L</h3>
+            <span>P&L ($)</span>
+          </div>
+          <div *ngFor="let item of vm.reportSymbolRanking()" class="report-rank-row">
+            <strong>{{ item.symbol === 'SP500' ? 'S&P500' : item.symbol }}</strong>
+            <span><i [style.width.%]="item.width"></i></span>
+            <b [class.text-normal]="item.pnl > 0" [class.text-danger]="item.pnl < 0">{{ vm.money(item.pnl) }}</b>
+          </div>
+        </article>
+      </aside>
+    </section>
+
+    <section class="report-detail">
+      <div class="report-detail-header">
+        <h3>Phân tích chi tiết</h3>
+        <label>Khung phân tích
+          <select class="field" [value]="vm.reportInterval()" (change)="vm.reportInterval.set($any($event.target).value)">
+            <option>1 giờ</option>
+            <option>4 giờ</option>
+            <option>1 ngày</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="report-metric-grid">
+        <article *ngFor="let item of vm.reportDetailMetrics()" class="report-metric-card">
+          <span>{{ item.label }}</span>
+          <strong [class.text-normal]="item.tone === 'normal'" [class.text-danger]="item.tone === 'danger'">{{ item.value }}</strong>
+          <small>{{ item.note }}</small>
+        </article>
+      </div>
+
+      <div class="report-chart-grid">
+        <article class="report-chart-card">
+          <h3>Tần suất vào lệnh</h3>
+          <div class="frequency-chart" *ngIf="vm.reportFrequencyBars().length; else noFrequency">
+            <div *ngFor="let bar of vm.reportFrequencyBars()" class="frequency-bar">
+              <span>{{ bar.count }}</span>
+              <i [style.width.%]="bar.width"></i>
+              <small>{{ bar.label }}</small>
+            </div>
+          </div>
+          <ng-template #noFrequency><p class="empty-chart">Chưa có dữ liệu</p></ng-template>
+        </article>
+
+        <article class="report-chart-card">
+          <h3>Thắng / Thua</h3>
+          <div *ngIf="vm.reportSummary().closed; else noWinLoss" class="win-loss-chart">
+            <div><span>Thắng</span><strong class="text-normal">{{ vm.reportSummary().wins }}</strong></div>
+            <div><span>Thua</span><strong class="text-danger">{{ vm.reportSummary().losses }}</strong></div>
+          </div>
+          <ng-template #noWinLoss><p class="empty-chart">Chưa có dữ liệu</p></ng-template>
+        </article>
+      </div>
+
+      <article class="report-chart-card equity-card">
+        <h3>Đường vốn</h3>
+        <div *ngIf="vm.reportEquityPoints().length; else noEquity" class="equity-chart">
+          <span *ngFor="let point of vm.reportEquityPoints()" [style.left.%]="point.left" [style.bottom.%]="point.bottom" [title]="point.label + ' · ' + vm.money(point.value)"></span>
+        </div>
+        <ng-template #noEquity><p class="empty-chart">Chưa có dữ liệu</p></ng-template>
+      </article>
+    </section>
   </div>
 </section>

@@ -1,24 +1,24 @@
 <div class="app-shell">
-  <aside class="main-sidebar" aria-label="Chức năng chính">
-    <div class="sidebar-brand">
+  <header class="app-navbar">
+    <div class="navbar-brand">
       <span>▥</span>
       <strong>Auto Trade</strong>
     </div>
-    <nav class="sidebar-nav">
-      <button class="main-sidebar-item" [class.active]="activeTab === 'system'" (click)="selectTab('system')">
+    <nav class="navbar-nav" aria-label="Chức năng chính">
+      <button class="navbar-item" [class.active]="activeTab === 'system'" (click)="selectTab('system')">
         <span>▥</span>
         <strong>Hiệu năng VPS</strong>
       </button>
-      <button class="main-sidebar-item" [class.active]="activeTab === 'trading'" (click)="selectTab('trading')">
+      <button class="navbar-item" [class.active]="activeTab === 'trading'" (click)="selectTab('trading')">
         <span>▣</span>
         <strong>Trading</strong>
       </button>
-      <button class="main-sidebar-item" [class.active]="activeTab === 'market'" (click)="selectTab('market')">
+      <button class="navbar-item" [class.active]="activeTab === 'market'" (click)="selectTab('market')">
         <span>▤</span>
         <strong>Tin thị trường</strong>
       </button>
     </nav>
-  </aside>
+  </header>
 
   <main class="app-main">
     <ng-content></ng-content>

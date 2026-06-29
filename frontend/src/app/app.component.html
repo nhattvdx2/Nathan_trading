@@ -128,123 +128,94 @@
   </div>
 
   <div
-    *ngIf="editingHourlyIndex() !== null"
+    *ngIf="showHourlyDialog()"
     class="fixed inset-0 z-30 overflow-y-auto bg-black/70 p-6"
   >
     <form
       class="mx-auto max-w-4xl rounded-2xl border border-border bg-surface p-6"
-      [formGroup]="dailyForm"
-      (ngSubmit)="saveDailyPlan()"
+      [formGroup]="hourlyForm"
+      (ngSubmit)="saveHourlyPlan()"
     >
-      <ng-container formArrayName="hourly_plans">
-        <section [formGroupName]="$any(editingHourlyIndex())">
-          <div
-            class="mb-5 flex items-start justify-between border-b border-border pb-4"
-          >
-            <div>
-              <p class="eyebrow">Plan giao dịch theo giờ</p>
-              <h2 class="text-3xl font-black">
-                Chỉnh plan giờ {{ $any(editingHourlyIndex()) + 1 }}
-              </h2>
-            </div>
-            <button
-              type="button"
-              class="button-secondary"
-              (click)="closeHourlyPlan()"
-            >
-              ×
-            </button>
-          </div>
-          <input type="hidden" formControlName="id" />
-          <div class="grid gap-4 md:grid-cols-4">
-            <label class="label"
-              >Bắt đầu<input
-                class="field"
-                type="time"
-                formControlName="start_time"
-            /></label>
-            <label class="label"
-              >Kết thúc<input
-                class="field"
-                type="time"
-                formControlName="end_time"
-            /></label>
-            <label class="label"
-              >Target<input
-                class="field"
-                formControlName="target"
-                inputmode="decimal"
-            /></label>
-            <label class="label"
-              >Max DD<input
-                class="field"
-                formControlName="max_drawdown"
-                inputmode="decimal"
-            /></label>
-            <label class="label"
-              >Max lệnh<input
-                class="field"
-                formControlName="max_trades"
-                inputmode="numeric"
-            /></label>
-            <label class="label"
-              >Max đồng thời<input
-                class="field"
-                formControlName="max_concurrent_trades"
-                inputmode="numeric"
-            /></label>
-            <label class="label"
-              >Giới hạn / giờ<input
-                class="field"
-                formControlName="hourly_trade_limit"
-                inputmode="numeric"
-            /></label>
-            <label class="label"
-              >Pyramiding<select
-                class="field"
-                formControlName="allow_pyramiding"
-              >
-                <option [ngValue]="false">Không</option>
-                <option [ngValue]="true">Có</option>
-              </select></label
-            >
-            <label class="label"
-              >Size XAU<input
-                class="field"
-                formControlName="XAU"
-                inputmode="decimal"
-            /></label>
-            <label class="label"
-              >Size NAS100<input
-                class="field"
-                formControlName="NAS100"
-                inputmode="decimal"
-            /></label>
-            <label class="label"
-              >Size S&P 500<input
-                class="field"
-                formControlName="SP500"
-                inputmode="decimal"
-            /></label>
-            <label class="label md:col-span-4"
-              >Chiến lược giao dịch<textarea
-                class="field min-h-24"
-                formControlName="strategy"
-              ></textarea>
-            </label>
-          </div>
-          <div class="mt-5 flex justify-end gap-3">
-            <button
-              type="button"
-              class="button-secondary"
-              (click)="closeHourlyPlan()"
-            >
-              Hủy
-            </button>
-            <button class="button-primary">Lưu kế hoạch ngày</button>
-          </div>
-        </section>
-      </ng-container>
+      <div class="mb-5 flex items-start justify-between border-b border-border pb-4">
+        <div>
+          <p class="eyebrow">Plan giao dịch theo giờ</p>
+          <h2 class="text-3xl font-black">
+            {{ editingHourlyIndex() == null ? "Tạo plan giờ" : "Chỉnh plan giờ " + ($any(editingHourlyIndex()) + 1) }}
+          </h2>
+        </div>
+        <button type="button" class="button-secondary" (click)="closeHourlyPlan()">
+          ×
+        </button>
+      </div>
+      <input type="hidden" formControlName="id" />
+      <div class="grid gap-4 md:grid-cols-4">
+        <label class="label"
+          >Bắt đầu<input class="field" type="time" formControlName="start_time"
+        /></label>
+        <label class="label"
+          >Kết thúc<input class="field" type="time" formControlName="end_time"
+        /></label>
+        <label class="label"
+          >Target<input class="field" formControlName="target" inputmode="decimal"
+        /></label>
+        <label class="label"
+          >Max DD<input
+            class="field"
+            formControlName="max_drawdown"
+            inputmode="decimal"
+        /></label>
+        <label class="label"
+          >Max lệnh<input
+            class="field"
+            formControlName="max_trades"
+            inputmode="numeric"
+        /></label>
+        <label class="label"
+          >Max đồng thời<input
+            class="field"
+            formControlName="max_concurrent_trades"
+            inputmode="numeric"
+        /></label>
+        <label class="label"
+          >Giới hạn / giờ<input
+            class="field"
+            formControlName="hourly_trade_limit"
+            inputmode="numeric"
+        /></label>
+        <label class="label"
+          >Pyramiding<select class="field" formControlName="allow_pyramiding">
+            <option [ngValue]="false">Không</option>
+            <option [ngValue]="true">Có</option>
+          </select></label
+        >
+        <label class="label"
+          >Size XAU<input class="field" formControlName="XAU" inputmode="decimal"
+        /></label>
+        <label class="label"
+          >Size NAS100<input
+            class="field"
+            formControlName="NAS100"
+            inputmode="decimal"
+        /></label>
+        <label class="label"
+          >Size S&P 500<input
+            class="field"
+            formControlName="SP500"
+            inputmode="decimal"
+        /></label>
+        <label class="label md:col-span-4"
+          >Chiến lược giao dịch<textarea
+            class="field min-h-24"
+            formControlName="strategy"
+          ></textarea>
+        </label>
+      </div>
+      <div class="mt-5 flex justify-end gap-3">
+        <button type="button" class="button-secondary" (click)="closeHourlyPlan()">
+          Hủy
+        </button>
+        <button class="button-primary">Lưu plan giờ</button>
+      </div>
     </form>
   </div>
 
@@ -377,104 +348,6 @@
         >
           Hủy</button
         ><button class="button-primary">Lưu</button>
-      </div>
-    </form>
-  </div>
-
-  <div
-    *ngIf="showLegacyPlanDialog()"
-    class="fixed inset-0 z-30 overflow-y-auto bg-black/70 p-6"
-  >
-    <form
-      class="mx-auto max-w-4xl rounded-2xl border border-border bg-surface p-6"
-      [formGroup]="legacyPlanForm"
-      (ngSubmit)="saveLegacyPlan()"
-    >
-      <div
-        class="mb-5 flex items-start justify-between border-b border-border pb-4"
-      >
-        <h2 class="text-3xl font-black">
-          {{ editingLegacyPlanId() ? "Sửa trading plan" : "Thêm trading plan" }}
-        </h2>
-        <button
-          type="button"
-          class="button-secondary"
-          (click)="closeLegacyPlan()"
-        >
-          ×
-        </button>
-      </div>
-      <div class="grid gap-4 md:grid-cols-4">
-        <label class="label md:col-span-2"
-          >Title<input class="field" formControlName="title"
-        /></label>
-        <label class="label"
-          >Direction<select class="field" formControlName="direction">
-            <option>buy</option>
-            <option>sell</option>
-            <option>both</option>
-            <option>wait</option>
-          </select></label
-        >
-        <label class="label"
-          >Status<select class="field" formControlName="status">
-            <option>draft</option>
-            <option>waiting</option>
-            <option>active</option>
-            <option>completed</option>
-            <option>cancelled</option>
-          </select></label
-        >
-        <label class="label"
-          >Trend<select class="field" formControlName="trend">
-            <option>bullish</option>
-            <option>bearish</option>
-            <option>sideways</option>
-            <option>unclear</option>
-          </select></label
-        >
-        <label class="label"
-          >Analysis TF<input class="field" formControlName="analysis_timeframe"
-        /></label>
-        <label class="label"
-          >Entry TF<input class="field" formControlName="entry_timeframe"
-        /></label>
-        <label class="label"
-          >Risk %<input class="field" formControlName="risk_percent"
-        /></label>
-        <label class="label md:col-span-2"
-          >Market context<textarea
-            class="field min-h-24"
-            formControlName="market_context"
-          ></textarea>
-        </label>
-        <label class="label md:col-span-2"
-          >Key levels<textarea
-            class="field min-h-24"
-            formControlName="key_levels"
-          ></textarea>
-        </label>
-        <label class="label md:col-span-2"
-          >News notes<textarea
-            class="field min-h-24"
-            formControlName="news_notes"
-          ></textarea>
-        </label>
-        <label class="label md:col-span-2"
-          >Lessons<textarea
-            class="field min-h-24"
-            formControlName="lessons"
-          ></textarea>
-        </label>
-      </div>
-      <div class="mt-5 flex justify-end gap-3">
-        <button
-          type="button"
-          class="button-secondary"
-          (click)="closeLegacyPlan()"
-        >
-          Hủy</button
-        ><button class="button-primary">Lưu plan</button>
       </div>
     </form>
   </div>
