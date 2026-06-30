@@ -698,6 +698,7 @@ export class AppComponent implements OnInit {
       hourly_plans: source.hourly_plans.map((plan) => ({
         ...structuredClone(plan),
         id: this.newId(),
+        warnings: [],
       })),
     };
     this.persistDailyPlan(payload, `Đã clone kế hoạch từ ${sourceDate}`);
@@ -811,6 +812,10 @@ export class AppComponent implements OnInit {
           NAS100: this.parseNumber(plan.NAS100),
           SP500: this.parseNumber(plan.SP500),
         },
+        warnings: this.computeHourlyPlanWarnings(
+          plan,
+          value.date || this.selectedDailyDate(),
+        ),
       })),
     };
   }
@@ -1528,6 +1533,23 @@ export class AppComponent implements OnInit {
     low: number;
   } {
     const trades = this.tradesForHourlyPlan(plan);
+    return this.hourlyMetricsForTrades(plan, trades);
+  }
+
+  private hourlyMetricsForTrades(
+    plan: any,
+    trades: any[],
+  ): {
+    pnl: number;
+    wins: number;
+    losses: number;
+    closed: number;
+    open: number;
+    total: number;
+    maxTrades: number;
+    high: number;
+    low: number;
+  } {
     const closed = trades.filter((trade) => trade.pnl != null);
     const pnls = closed.map((trade) => Number(trade.pnl || 0));
     return {
@@ -1544,8 +1566,21 @@ export class AppComponent implements OnInit {
   }
 
   hourlyPlanWarnings(plan: any): Array<{ label: string; detail: string }> {
-    const trades = this.tradesForHourlyPlan(plan);
-    const metrics = this.hourlyMetrics(plan);
+    const savedWarnings = Array.isArray(plan?.warnings) ? plan.warnings : [];
+    return savedWarnings.length
+      ? savedWarnings.map((warning: any) => ({
+          label: String(warning?.label || ''),
+          detail: String(warning?.detail || ''),
+        }))
+      : this.computeHourlyPlanWarnings(plan, this.selectedDailyDate());
+  }
+
+  private computeHourlyPlanWarnings(
+    plan: any,
+    date: string,
+  ): Array<{ label: string; detail: string }> {
+    const trades = this.tradesForHourlyPlan(plan, date);
+    const metrics = this.hourlyMetricsForTrades(plan, trades);
     const warnings: Array<{ label: string; detail: string }> = [];
     const maxDrawdown = this.toFiniteNumber(plan?.max_drawdown);
     const drawdown = Math.abs(Math.min(metrics.low, 0));
@@ -1660,6 +1695,7 @@ export class AppComponent implements OnInit {
       SP500: [
         String(plan?.instruments?.['SP500'] ?? flatPlan?.SP500 ?? '0.1'),
       ],
+      warnings: [Array.isArray(flatPlan?.warnings) ? flatPlan.warnings : []],
     });
   }
 
@@ -1809,8 +1845,11 @@ export class AppComponent implements OnInit {
     );
   }
 
-  private tradesForHourlyPlan(plan: any): any[] {
-    return this.tradesForDate(this.selectedDailyDate()).filter((trade) =>
+  private tradesForHourlyPlan(
+    plan: any,
+    date = this.selectedDailyDate(),
+  ): any[] {
+    return this.tradesForDate(date).filter((trade) =>
       this.timeInRange(
         String(trade.opened_at || '').slice(11, 16),
         plan?.start_time,

@@ -210,9 +210,18 @@ def _normalize_hourly_plan(payload: Any) -> dict[str, Any]:
             value = value.get("size")
         instruments[symbol] = _number(
             value if value not in (None, "") else DEFAULT_SIZES[symbol],
-            0.000001,
+            0,
             required=True,
         )
+    warnings_raw = raw.get("warnings")
+    warnings_raw = warnings_raw if isinstance(warnings_raw, list) else []
+    warnings = []
+    for item in warnings_raw[:20]:
+        item = item if isinstance(item, dict) else {}
+        label = _text(item.get("label"), 120)
+        detail = _text(item.get("detail"), 500)
+        if label or detail:
+            warnings.append({"label": label, "detail": detail})
     return {
         "id": raw_id or str(uuid.uuid4()),
         "start_time": _time(raw.get("start_time", raw.get("entry_start"))),
@@ -229,6 +238,7 @@ def _normalize_hourly_plan(payload: Any) -> dict[str, Any]:
         "allow_pyramiding": bool(raw.get("allow_pyramiding")),
         "strategy": _text(raw.get("strategy"), 1000),
         "instruments": instruments,
+        "warnings": warnings,
     }
 
 
