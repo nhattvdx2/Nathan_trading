@@ -639,6 +639,102 @@
   font-size: 0.95rem;
 }
 
+.current-plan-card {
+  border: 1px solid rgba(217, 255, 91, 0.45);
+  border-radius: 1rem;
+  background: linear-gradient(135deg, rgba(217, 255, 91, 0.08), rgba(16, 22, 29, 0.94));
+  margin-top: 1.25rem;
+  padding: 1.25rem;
+}
+
+.current-plan-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.current-plan-head h3,
+.current-plan-empty h3 {
+  margin: 0.25rem 0 0;
+  color: #f0f3f7;
+  font-size: clamp(1.2rem, 2vw, 1.55rem);
+  font-weight: 720;
+}
+
+.current-plan-head > span {
+  border-radius: 999px;
+  background: #10223b;
+  color: #74b8ff;
+  padding: 0.35rem 0.85rem;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  font-weight: 760;
+}
+
+.current-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.current-plan-grid > div {
+  border: 1px solid #27323e;
+  border-radius: 0.75rem;
+  background: #10161d;
+  padding: 0.9rem;
+}
+
+.current-plan-grid span,
+.current-plan-strategy span {
+  display: block;
+  color: #8f98a7;
+  font-size: 0.8rem;
+  font-weight: 620;
+}
+
+.current-plan-grid strong {
+  display: block;
+  margin-top: 0.45rem;
+  color: #f0f3f7;
+  font-size: 1rem;
+  font-weight: 760;
+}
+
+.current-plan-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  margin: 1rem 0 0;
+  color: #d9dee5;
+  font-size: 0.82rem;
+  font-weight: 660;
+}
+
+.current-plan-sizes b {
+  color: #f0f3f7;
+}
+
+.current-plan-strategy {
+  margin-top: 1rem;
+  border-top: 1px solid #27323e;
+  padding-top: 0.85rem;
+}
+
+.current-plan-strategy p,
+.current-plan-empty p:not(.eyebrow) {
+  margin: 0.45rem 0 0;
+  color: #cbd3dd;
+  font-size: 0.9rem;
+  font-weight: 560;
+}
+
+.current-plan-strategy p,
+.hourly-strategy p {
+  white-space: pre-line;
+}
+
 .daily-section-heading {
   align-items: end;
   margin-top: 2.5rem;
@@ -756,6 +852,9 @@
 }
 
 .hourly-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
   margin: 1rem 0 0;
   color: #d9dee5;
   font-size: 0.8rem;
@@ -763,7 +862,7 @@
 }
 
 .hourly-sizes b {
-  margin-left: 0.7rem;
+  color: #f0f3f7;
 }
 
 .hourly-strategy {
@@ -1159,6 +1258,7 @@
 @media (max-width: 1100px) {
   .daily-kpi-grid,
   .hourly-plan-grid,
+  .current-plan-grid,
   .settings-grid,
   .report-calendar-layout,
   .report-metric-grid,
@@ -1181,7 +1281,8 @@
   }
 
   .daily-plan-header,
-  .daily-section-heading {
+  .daily-section-heading,
+  .current-plan-head {
     display: grid;
   }
 
@@ -1192,6 +1293,7 @@
   .daily-kpi-grid,
   .hourly-plan-grid,
   .hourly-metric-grid,
+  .current-plan-grid,
   .settings-grid,
   .report-metric-grid,
   .report-chart-grid {

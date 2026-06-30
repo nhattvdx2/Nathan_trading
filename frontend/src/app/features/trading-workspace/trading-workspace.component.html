@@ -1,11 +1,6 @@
 <section class="space-y-6">
-  <div>
-    <p class="eyebrow">Kỷ luật trước quyết định</p>
-    <h2 class="text-3xl font-black">Trading</h2>
-  </div>
-
   <div class="flex gap-2 overflow-x-auto border-b border-border">
-    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.tradingView() === 'daily'" (click)="vm.setTradingView('daily')">Kế hoạch ngày</button>
+    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.tradingView() === 'daily'" (click)="vm.setTradingView('daily')">Kế hoạch</button>
     <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.tradingView() === 'history'" (click)="vm.setTradingView('history')">Lịch sử vào lệnh</button>
     <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.tradingView() === 'report'" (click)="vm.setTradingView('report')">Report</button>
   </div>
@@ -17,6 +12,36 @@
     </div>
 
     <form *ngIf="vm.dailyPlanView() === 'day'" class="daily-plan-shell" [formGroup]="vm.dailyForm" (ngSubmit)="vm.saveDailyPlan()">
+      <section class="current-plan-card">
+        <ng-container *ngIf="vm.currentHourlyPlan() as currentPlan; else noCurrentPlan">
+          <div class="current-plan-head">
+            <div>
+              <p class="eyebrow">Kế hoạch giao dịch hiện tại</p>
+              <h3>{{ currentPlan.start_time || "--:--" }} - {{ currentPlan.end_time || "--:--" }}</h3>
+            </div>
+            <span>{{ vm.hourlyStatus(currentPlan).label }}</span>
+          </div>
+          <div class="current-plan-grid">
+            <div><span>Target</span><strong>{{ vm.money(currentPlan.target) }}</strong></div>
+            <div><span>P&L phase</span><strong [class.text-normal]="vm.hourlyMetrics(currentPlan).pnl > 0" [class.text-danger]="vm.hourlyMetrics(currentPlan).pnl < 0">{{ vm.signedMoney(vm.hourlyMetrics(currentPlan).pnl) }}</strong></div>
+            <div><span>Lệnh đang thực hiện/đóng/max</span><strong>{{ vm.hourlyMetrics(currentPlan).open }} / {{ vm.hourlyMetrics(currentPlan).closed }} / {{ vm.hourlyMetrics(currentPlan).maxTrades || "--" }}</strong></div>
+            <div><span>Win / Loss</span><strong>{{ vm.hourlyMetrics(currentPlan).wins }} / {{ vm.hourlyMetrics(currentPlan).losses }}</strong></div>
+          </div>
+          <p class="current-plan-sizes"><span *ngFor="let size of vm.visiblePlanSizes(currentPlan)"><b>{{ size.label }}:</b> {{ size.value }}</span></p>
+          <div class="current-plan-strategy">
+            <span>Chiến lược giao dịch</span>
+            <p>{{ currentPlan.strategy || "—" }}</p>
+          </div>
+        </ng-container>
+        <ng-template #noCurrentPlan>
+          <div class="current-plan-empty">
+            <p class="eyebrow">Kế hoạch giao dịch hiện tại</p>
+            <h3>Chưa có khung giờ đang thực hiện</h3>
+            <p>Hệ thống sẽ tự hiển thị plan tương ứng khi thời gian hiện tại nằm trong một mốc đã tạo.</p>
+          </div>
+        </ng-template>
+      </section>
+
       <div class="daily-plan-header">
         <div>
           <p class="eyebrow">Kế hoạch giao dịch tự động</p>
@@ -99,7 +124,7 @@
               <div><span>Lệnh đang thực hiện/đóng/max</span><strong>{{ vm.hourlyMetrics(plan).open }} / {{ vm.hourlyMetrics(plan).closed }} / {{ vm.hourlyMetrics(plan).maxTrades || "--" }}</strong></div>
               <div><span>Win / Loss</span><strong>{{ vm.hourlyMetrics(plan).wins }} / {{ vm.hourlyMetrics(plan).losses }}</strong></div>
             </div>
-            <p class="hourly-sizes">XAU: {{ plan.XAU || "--" }} <b>NAS100:</b> {{ plan.NAS100 || "--" }} <b>S&P 500:</b> {{ plan.SP500 || "--" }}</p>
+            <p class="hourly-sizes"><span *ngFor="let size of vm.visiblePlanSizes(plan)"><b>{{ size.label }}:</b> {{ size.value }}</span></p>
             <div class="hourly-strategy">
               <span>Chiến lược giao dịch</span>
               <p>{{ plan.strategy || "—" }}</p>

@@ -242,9 +242,39 @@
         </button>
       </div>
       <div class="grid gap-4 md:grid-cols-2">
-        <label class="label"
-          >Ngày mở<input class="field" type="date" formControlName="date"
-        /></label>
+        <div class="app-date-picker">
+          <span>Ngày mở</span>
+          <button type="button" class="app-date-trigger" (click)="toggleTradeDatePicker('date')">
+            <strong>{{ tradeDateLabel('date') }}</strong>
+            <i aria-hidden="true">⌄</i>
+          </button>
+          <div *ngIf="tradeDatePickerOpen() === 'date'" class="app-calendar-popover">
+            <div class="app-calendar-head">
+              <button type="button" (click)="changeTradeCalendarMonth(-1)">‹</button>
+              <strong>{{ tradeCalendarLabel() }}</strong>
+              <button type="button" (click)="changeTradeCalendarMonth(1)">›</button>
+            </div>
+            <div class="app-calendar-weekdays">
+              <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
+            </div>
+            <div class="app-calendar-grid">
+              <button
+                *ngFor="let day of tradeCalendarDays('date')"
+                type="button"
+                [class.outside]="!day.inMonth"
+                [class.selected]="day.isSelected"
+                [class.today]="day.isToday"
+                (click)="pickTradeDate('date', day.date)"
+              >
+                {{ day.day }}
+              </button>
+            </div>
+            <div class="app-calendar-actions">
+              <button type="button" (click)="pickTradeDate('date', today)">Hôm nay</button>
+              <button type="button" (click)="tradeDatePickerOpen.set(null)">Đóng</button>
+            </div>
+          </div>
+        </div>
         <label class="label"
           >Giờ mở<input class="field" type="time" formControlName="open_time"
         /></label>
@@ -267,12 +297,40 @@
         <label class="label"
           >Giá open<input class="field" formControlName="open_price"
         /></label>
-        <label class="label"
-          >Ngày đóng<input
-            class="field"
-            type="date"
-            formControlName="close_date"
-        /></label>
+        <div class="app-date-picker">
+          <span>Ngày đóng</span>
+          <button type="button" class="app-date-trigger" (click)="toggleTradeDatePicker('close_date')">
+            <strong>{{ tradeDateLabel('close_date') }}</strong>
+            <i aria-hidden="true">⌄</i>
+          </button>
+          <div *ngIf="tradeDatePickerOpen() === 'close_date'" class="app-calendar-popover">
+            <div class="app-calendar-head">
+              <button type="button" (click)="changeTradeCalendarMonth(-1)">‹</button>
+              <strong>{{ tradeCalendarLabel() }}</strong>
+              <button type="button" (click)="changeTradeCalendarMonth(1)">›</button>
+            </div>
+            <div class="app-calendar-weekdays">
+              <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
+            </div>
+            <div class="app-calendar-grid">
+              <button
+                *ngFor="let day of tradeCalendarDays('close_date')"
+                type="button"
+                [class.outside]="!day.inMonth"
+                [class.selected]="day.isSelected"
+                [class.today]="day.isToday"
+                (click)="pickTradeDate('close_date', day.date)"
+              >
+                {{ day.day }}
+              </button>
+            </div>
+            <div class="app-calendar-actions">
+              <button type="button" (click)="clearTradeDate('close_date')">Xóa</button>
+              <button type="button" (click)="pickTradeDate('close_date', today)">Hôm nay</button>
+              <button type="button" (click)="tradeDatePickerOpen.set(null)">Đóng</button>
+            </div>
+          </div>
+        </div>
         <label class="label"
           >Giờ đóng<input
             class="field"

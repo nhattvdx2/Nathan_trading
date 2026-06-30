@@ -73,6 +73,8 @@ export class AppComponent implements OnInit {
   readonly showHourlyDialog = signal(false);
   readonly editingHourlyIndex = signal<number | null>(null);
   readonly dailyDatePickerOpen = signal(false);
+  readonly tradeDatePickerOpen = signal<'date' | 'close_date' | null>(null);
+  readonly tradeCalendarMonth = signal(new Date().toISOString().slice(0, 7));
   readonly newsLanguage = signal<'en' | 'vi'>('en');
   readonly newsFilters = signal({
     market: 'all',
@@ -894,11 +896,78 @@ export class AppComponent implements OnInit {
       fee: String(trade?.fee ?? '0'),
       note: trade?.note || '',
     });
+    this.tradeDatePickerOpen.set(null);
+    this.tradeCalendarMonth.set((opened.date || this.today).slice(0, 7));
     this.showTradeDialog.set(true);
   }
 
   closeTrade(): void {
+    this.tradeDatePickerOpen.set(null);
     this.showTradeDialog.set(false);
+  }
+
+  toggleTradeDatePicker(field: 'date' | 'close_date'): void {
+    const current = this.tradeDatePickerOpen();
+    const selected =
+      String(this.tradeForm.get(field)?.value || '') ||
+      String(this.tradeForm.controls.date.value || this.today);
+    this.tradeCalendarMonth.set(selected.slice(0, 7));
+    this.tradeDatePickerOpen.set(current === field ? null : field);
+  }
+
+  changeTradeCalendarMonth(offset: number): void {
+    const date = new Date(`${this.tradeCalendarMonth()}-01T00:00:00`);
+    date.setMonth(date.getMonth() + offset);
+    this.tradeCalendarMonth.set(
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`,
+    );
+  }
+
+  pickTradeDate(field: 'date' | 'close_date', date: string): void {
+    this.tradeForm.patchValue({ [field]: date });
+    this.tradeCalendarMonth.set(date.slice(0, 7));
+    this.tradeDatePickerOpen.set(null);
+  }
+
+  clearTradeDate(field: 'date' | 'close_date'): void {
+    this.tradeForm.patchValue({ [field]: '' });
+    this.tradeDatePickerOpen.set(null);
+  }
+
+  tradeDateLabel(field: 'date' | 'close_date'): string {
+    const value = String(this.tradeForm.get(field)?.value || '');
+    return value ? this.formatDateOnly(value) : 'Chọn ngày';
+  }
+
+  tradeCalendarLabel(): string {
+    const [year, month] = this.tradeCalendarMonth().split('-').map(Number);
+    return `Tháng ${month} ${year}`;
+  }
+
+  tradeCalendarDays(field: 'date' | 'close_date'): Array<{
+    date: string;
+    day: number;
+    inMonth: boolean;
+    isSelected: boolean;
+    isToday: boolean;
+  }> {
+    const selected = String(this.tradeForm.get(field)?.value || '');
+    const [year, month] = this.tradeCalendarMonth().split('-').map(Number);
+    const firstDay = new Date(year, month - 1, 1);
+    const mondayOffset = (firstDay.getDay() + 6) % 7;
+    const start = new Date(year, month - 1, 1 - mondayOffset);
+    return Array.from({ length: 42 }, (_, index) => {
+      const date = new Date(start);
+      date.setDate(start.getDate() + index);
+      const value = this.localDateValue(date);
+      return {
+        date: value,
+        day: date.getDate(),
+        inMonth: date.getMonth() === month - 1,
+        isSelected: value === selected,
+        isToday: value === this.today,
+      };
+    });
   }
 
   saveTrade(): void {
@@ -1383,6 +1452,31 @@ export class AppComponent implements OnInit {
 
   hourlyPlanValue(group: FormGroup): any {
     return group.getRawValue();
+  }
+
+  currentHourlyPlan(): any | null {
+    const now = new Date();
+    if (this.selectedDailyDate() !== this.localDateValue(now)) return null;
+    const currentTime = now.toTimeString().slice(0, 5);
+    return (
+      this.hourlyPlans.controls
+        .map((group) => this.hourlyPlanValue(group))
+        .find((plan) =>
+          this.timeInRange(currentTime, plan.start_time, plan.end_time),
+        ) || null
+    );
+  }
+
+  visiblePlanSizes(plan: any): Array<{ label: string; value: string }> {
+    return [
+      { label: 'XAU', value: String(plan?.XAU ?? '') },
+      { label: 'NAS100', value: String(plan?.NAS100 ?? '') },
+      { label: 'S&P 500', value: String(plan?.SP500 ?? '') },
+    ].filter((item) => {
+      const text = item.value.trim();
+      if (!text) return false;
+      return Number(text.replace(',', '.')) !== 0;
+    });
   }
 
   dailyMetrics(): {
