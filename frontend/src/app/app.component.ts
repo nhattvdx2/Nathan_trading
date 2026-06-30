@@ -1479,6 +1479,10 @@ export class AppComponent implements OnInit {
     });
   }
 
+  hourlyTargetRemaining(plan: any): number {
+    return Number(plan?.target || 0) - this.hourlyMetrics(plan).pnl;
+  }
+
   dailyMetrics(): {
     startCap: number;
     currentCap: number;
@@ -1518,18 +1522,12 @@ export class AppComponent implements OnInit {
     losses: number;
     closed: number;
     open: number;
+    total: number;
     maxTrades: number;
     high: number;
     low: number;
   } {
-    const trades = this.tradesForDate(this.selectedDailyDate()).filter(
-      (trade) =>
-        this.timeInRange(
-          String(trade.opened_at || '').slice(11, 16),
-          plan.start_time,
-          plan.end_time,
-        ),
-    );
+    const trades = this.tradesForHourlyPlan(plan);
     const closed = trades.filter((trade) => trade.pnl != null);
     const pnls = closed.map((trade) => Number(trade.pnl || 0));
     return {
@@ -1538,10 +1536,62 @@ export class AppComponent implements OnInit {
       losses: pnls.filter((value) => value < 0).length,
       closed: closed.length,
       open: trades.filter((trade) => trade.pnl == null).length,
+      total: trades.length,
       maxTrades: Number(plan.max_trades || 0),
       high: pnls.length ? Math.max(...pnls, 0) : 0,
       low: pnls.length ? Math.min(...pnls, 0) : 0,
     };
+  }
+
+  hourlyPlanWarnings(plan: any): Array<{ label: string; detail: string }> {
+    const trades = this.tradesForHourlyPlan(plan);
+    const metrics = this.hourlyMetrics(plan);
+    const warnings: Array<{ label: string; detail: string }> = [];
+    const maxDrawdown = this.toFiniteNumber(plan?.max_drawdown);
+    const drawdown = Math.abs(Math.min(metrics.low, 0));
+    if (maxDrawdown > 0 && drawdown > maxDrawdown) {
+      warnings.push({
+        label: 'Vượt Max Drawdown',
+        detail: `${this.money(drawdown)} / giới hạn ${this.money(maxDrawdown)}`,
+      });
+    }
+
+    const maxTrades = this.toFiniteNumber(plan?.max_trades);
+    if (maxTrades > 0 && trades.length > maxTrades) {
+      warnings.push({
+        label: 'Vượt số lệnh',
+        detail: `${trades.length} / giới hạn ${maxTrades} lệnh`,
+      });
+    }
+
+    const sizeWarnings = this.planSizeWarnings(plan, trades);
+    if (sizeWarnings.length) {
+      warnings.push({
+        label: 'Vượt khối lượng giao dịch',
+        detail: sizeWarnings.join(' · '),
+      });
+    }
+
+    const hourlyLimit = this.toFiniteNumber(plan?.hourly_trade_limit);
+    if (hourlyLimit > 0) {
+      const tradesByHour = trades.reduce<Record<string, number>>((grouped, trade) => {
+        const hour = String(trade.opened_at || '').slice(11, 13);
+        if (!hour) return grouped;
+        grouped[hour] = (grouped[hour] || 0) + 1;
+        return grouped;
+      }, {});
+      const overLimit = Object.entries(tradesByHour)
+        .filter(([, count]) => count > hourlyLimit)
+        .map(([hour, count]) => `${hour}:00 có ${count}/${hourlyLimit} lệnh`);
+      if (overLimit.length) {
+        warnings.push({
+          label: 'Vượt số lệnh trong 1 giờ',
+          detail: overLimit.join(' · '),
+        });
+      }
+    }
+
+    return warnings;
   }
 
   hourlyStatus(plan: any): {
@@ -1757,6 +1807,58 @@ export class AppComponent implements OnInit {
     return this.trades().filter(
       (trade) => String(trade.opened_at || '').slice(0, 10) === date,
     );
+  }
+
+  private tradesForHourlyPlan(plan: any): any[] {
+    return this.tradesForDate(this.selectedDailyDate()).filter((trade) =>
+      this.timeInRange(
+        String(trade.opened_at || '').slice(11, 16),
+        plan?.start_time,
+        plan?.end_time,
+      ),
+    );
+  }
+
+  private planSizeWarnings(plan: any, trades: any[]): string[] {
+    const maxBySymbol = trades.reduce<Record<string, number>>((sizes, trade) => {
+      const symbol = this.normalizePlanSymbol(trade.symbol);
+      const size = this.toFiniteNumber(trade.size);
+      if (!symbol || size <= 0) return sizes;
+      sizes[symbol] = Math.max(sizes[symbol] || 0, size);
+      return sizes;
+    }, {});
+    return Object.entries(maxBySymbol)
+      .map(([symbol, actual]) => {
+        const allowed = this.toFiniteNumber(plan?.[symbol]);
+        if (actual <= allowed) return '';
+        return `${this.planSymbolLabel(symbol)} ${this.formatCompactNumber(actual)}/${this.formatCompactNumber(allowed)}`;
+      })
+      .filter(Boolean);
+  }
+
+  private normalizePlanSymbol(symbol: unknown): string {
+    const value = String(symbol || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (value === 'SP500' || value === 'SNP500' || value === 'US500') return 'SP500';
+    if (value === 'NAS100' || value === 'NASDAQ100' || value === 'USTEC') return 'NAS100';
+    if (value === 'XAU' || value === 'XAUUSD' || value === 'GOLD') return 'XAU';
+    return value;
+  }
+
+  private planSymbolLabel(symbol: string): string {
+    return symbol === 'SP500' ? 'S&P 500' : symbol;
+  }
+
+  private toFiniteNumber(value: unknown): number {
+    const text = String(value ?? '').trim();
+    if (!text) return 0;
+    const number = Number(text.includes(',') && !text.includes('.') ? text.replace(',', '.') : text);
+    return Number.isFinite(number) ? number : 0;
+  }
+
+  private formatCompactNumber(value: number): string {
+    return new Intl.NumberFormat('vi-VN', {
+      maximumFractionDigits: 2,
+    }).format(value);
   }
 
   private timeInRange(time: string, start: string, end: string): boolean {

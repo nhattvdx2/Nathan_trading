@@ -22,12 +22,20 @@
             <span>{{ vm.hourlyStatus(currentPlan).label }}</span>
           </div>
           <div class="current-plan-grid">
-            <div><span>Target</span><strong>{{ vm.money(currentPlan.target) }}</strong></div>
+            <div><span>Target còn lại</span><strong [class.text-normal]="vm.hourlyTargetRemaining(currentPlan) >= 0" [class.text-danger]="vm.hourlyTargetRemaining(currentPlan) < 0">{{ vm.signedMoney(vm.hourlyTargetRemaining(currentPlan)) }}</strong></div>
             <div><span>P&L phase</span><strong [class.text-normal]="vm.hourlyMetrics(currentPlan).pnl > 0" [class.text-danger]="vm.hourlyMetrics(currentPlan).pnl < 0">{{ vm.signedMoney(vm.hourlyMetrics(currentPlan).pnl) }}</strong></div>
             <div><span>Lệnh đang thực hiện/đóng/max</span><strong>{{ vm.hourlyMetrics(currentPlan).open }} / {{ vm.hourlyMetrics(currentPlan).closed }} / {{ vm.hourlyMetrics(currentPlan).maxTrades || "--" }}</strong></div>
             <div><span>Win / Loss</span><strong>{{ vm.hourlyMetrics(currentPlan).wins }} / {{ vm.hourlyMetrics(currentPlan).losses }}</strong></div>
           </div>
           <p class="current-plan-sizes"><span *ngFor="let size of vm.visiblePlanSizes(currentPlan)"><b>{{ size.label }}:</b> {{ size.value }}</span></p>
+          <ng-container *ngIf="vm.hourlyPlanWarnings(currentPlan) as warnings">
+            <div *ngIf="warnings.length" class="current-plan-warnings">
+              <article *ngFor="let warning of warnings">
+                <strong>{{ warning.label }}</strong>
+                <span>{{ warning.detail }}</span>
+              </article>
+            </div>
+          </ng-container>
           <div class="current-plan-strategy">
             <span>Chiến lược giao dịch</span>
             <p>{{ currentPlan.strategy || "—" }}</p>
@@ -44,7 +52,6 @@
 
       <div class="daily-plan-header">
         <div>
-          <p class="eyebrow">Kế hoạch giao dịch tự động</p>
           <h3>Kế hoạch giao dịch ngày</h3>
           <p class="daily-session">Phiên giao dịch 00:00 {{ vm.selectedDateLabel() }} - 00:00 {{ vm.nextDateLabel() }}</p>
         </div>
@@ -125,6 +132,14 @@
               <div><span>Win / Loss</span><strong>{{ vm.hourlyMetrics(plan).wins }} / {{ vm.hourlyMetrics(plan).losses }}</strong></div>
             </div>
             <p class="hourly-sizes"><span *ngFor="let size of vm.visiblePlanSizes(plan)"><b>{{ size.label }}:</b> {{ size.value }}</span></p>
+            <ng-container *ngIf="vm.hourlyPlanWarnings(plan) as warnings">
+              <div *ngIf="warnings.length" class="hourly-warnings">
+                <article *ngFor="let warning of warnings">
+                  <strong>{{ warning.label }}</strong>
+                  <span>{{ warning.detail }}</span>
+                </article>
+              </div>
+            </ng-container>
             <div class="hourly-strategy">
               <span>Chiến lược giao dịch</span>
               <p>{{ plan.strategy || "—" }}</p>

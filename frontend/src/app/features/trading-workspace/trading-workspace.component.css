@@ -716,6 +716,39 @@
   color: #f0f3f7;
 }
 
+.current-plan-warnings,
+.hourly-warnings {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 1rem;
+}
+
+.current-plan-warnings article,
+.hourly-warnings article {
+  border: 1px solid rgba(255, 112, 112, 0.38);
+  border-radius: 0.7rem;
+  background: rgba(90, 28, 31, 0.34);
+  padding: 0.65rem 0.75rem;
+}
+
+.current-plan-warnings strong,
+.hourly-warnings strong {
+  display: block;
+  color: #ff7777;
+  font-size: 0.74rem;
+  font-weight: 760;
+}
+
+.current-plan-warnings span,
+.hourly-warnings span {
+  display: block;
+  margin-top: 0.25rem;
+  color: #d9dee5;
+  font-size: 0.76rem;
+  font-weight: 560;
+  line-height: 1.4;
+}
+
 .current-plan-strategy {
   margin-top: 1rem;
   border-top: 1px solid #27323e;
