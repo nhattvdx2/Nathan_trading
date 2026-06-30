@@ -69,6 +69,15 @@ class MarketNewsStore:
                     PRIMARY KEY (article_id, language),
                     FOREIGN KEY (article_id) REFERENCES market_news(id) ON DELETE CASCADE
                 );
+                CREATE TABLE IF NOT EXISTS youtube_news_summaries (
+                    video_id TEXT NOT NULL,
+                    transcript_hash TEXT NOT NULL,
+                    engine TEXT NOT NULL,
+                    metadata_json TEXT NOT NULL,
+                    summary_json TEXT NOT NULL,
+                    summarized_at INTEGER NOT NULL,
+                    PRIMARY KEY (video_id, transcript_hash, engine)
+                );
                 """
             )
             columns = {
@@ -312,3 +321,57 @@ class MarketNewsStore:
                 return None
             row = connection.execute("SELECT * FROM market_news WHERE id = ?", (article_id,)).fetchone()
         return self._article_from_row(row)
+
+    def get_youtube_summary(
+        self, video_id: str, transcript_hash: str, engine: str
+    ) -> dict[str, Any] | None:
+        with self._lock, self._connect() as connection:
+            row = connection.execute(
+                """
+                SELECT metadata_json, summary_json, summarized_at
+                FROM youtube_news_summaries
+                WHERE video_id = ? AND transcript_hash = ? AND engine = ?
+                """,
+                (video_id, transcript_hash, engine),
+            ).fetchone()
+        if not row:
+            return None
+        try:
+            metadata = json.loads(row["metadata_json"])
+            summary = json.loads(row["summary_json"])
+        except json.JSONDecodeError:
+            return None
+        return {
+            "metadata": metadata if isinstance(metadata, dict) else {},
+            "summary": summary if isinstance(summary, dict) else {},
+            "summarized_at": row["summarized_at"],
+        }
+
+    def save_youtube_summary(
+        self,
+        video_id: str,
+        transcript_hash: str,
+        engine: str,
+        metadata: dict[str, Any],
+        summary: dict[str, Any],
+    ) -> None:
+        with self._lock, self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO youtube_news_summaries (
+                    video_id, transcript_hash, engine, metadata_json, summary_json, summarized_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(video_id, transcript_hash, engine) DO UPDATE SET
+                    metadata_json = excluded.metadata_json,
+                    summary_json = excluded.summary_json,
+                    summarized_at = excluded.summarized_at
+                """,
+                (
+                    video_id,
+                    transcript_hash,
+                    engine,
+                    json.dumps(metadata, ensure_ascii=False),
+                    json.dumps(summary, ensure_ascii=False),
+                    int(time.time()),
+                ),
+            )

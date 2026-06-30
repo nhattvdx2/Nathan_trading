@@ -589,11 +589,14 @@
 .daily-kpi-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 1rem 1.25rem;
   margin-top: 2.25rem;
+  border: 1px solid #27323e;
+  border-radius: 0.85rem;
+  background: #0f151b;
+  padding: 1.2rem 1.4rem;
 }
 
-.daily-kpi-grid article,
 .hourly-metric-grid > div {
   border: 1px solid #27323e;
   border-radius: 0.85rem;
@@ -602,10 +605,22 @@
 }
 
 .daily-kpi-grid article {
-  min-height: 8.25rem;
+  min-height: auto;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: center;
 }
 
-.daily-kpi-grid span,
+.daily-kpi-grid span {
+  display: block;
+  color: #8f98a7;
+  font-size: 0.78rem;
+  font-weight: 680;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .hourly-metric-grid span,
 .hourly-strategy span {
   display: block;
@@ -617,7 +632,8 @@
 .daily-kpi-grid strong {
   display: block;
   margin-top: 0.45rem;
-  font-size: 1.25rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: clamp(1rem, 1.25vw, 1.15rem);
   font-weight: 760;
 }
 
@@ -636,7 +652,24 @@
   padding: 0;
   box-shadow: none;
   color: #8f98a7;
-  font-size: 0.95rem;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.daily-kpi-edit-trigger {
+  display: grid;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  text-align: center;
+}
+
+.daily-kpi-inline-field {
+  margin-top: 0.45rem;
+  color: #f0f3f7 !important;
+  font-size: 1rem !important;
 }
 
 .current-plan-card {
@@ -675,18 +708,30 @@
 .current-plan-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.75rem;
+  gap: 1rem 1.25rem;
   margin-top: 1rem;
+  border: 1px solid #27323e;
+  border-radius: 0.85rem;
+  background: #0f151b;
+  padding: 1.1rem 1.3rem;
 }
 
 .current-plan-grid > div {
-  border: 1px solid #27323e;
-  border-radius: 0.75rem;
-  background: #10161d;
-  padding: 0.9rem;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: center;
 }
 
-.current-plan-grid span,
+.current-plan-grid span {
+  display: block;
+  color: #8f98a7;
+  font-size: 0.78rem;
+  font-weight: 680;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .current-plan-strategy span {
   display: block;
   color: #8f98a7;
@@ -698,7 +743,8 @@
   display: block;
   margin-top: 0.45rem;
   color: #f0f3f7;
-  font-size: 1rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: clamp(1rem, 1.25vw, 1.15rem);
   font-weight: 760;
 }
 
@@ -1016,36 +1062,13 @@
   padding: 1.75rem;
 }
 
-.report-range-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 2rem;
-}
-
-.report-range-tabs button {
-  min-width: 4rem;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: #8f98a7;
-  padding: 0.7rem 1.05rem;
-  font-size: 1rem;
-  font-weight: 680;
-}
-
-.report-range-tabs button.active {
-  background: #2b313c;
-  color: #f1f4f8;
-  box-shadow: inset 0 0 0 1px #3a4351;
-}
-
 .report-calendar-layout {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
   gap: 2rem;
-  border-bottom: 1px solid #252b36;
-  padding-bottom: 2rem;
+  margin-top: 2rem;
+  border-top: 1px solid #252b36;
+  padding-top: 2rem;
 }
 
 .report-calendar-header,
@@ -1200,11 +1223,7 @@
   background: #78952f;
 }
 
-.report-detail {
-  padding-top: 2rem;
-}
-
-.report-detail-header label {
+.report-chart-controls label {
   display: grid;
   grid-template-columns: auto minmax(140px, 180px);
   align-items: center;
@@ -1213,50 +1232,48 @@
   font-weight: 560;
 }
 
-.report-metric-grid {
+.report-metric-strip {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1.15rem 1.5rem;
   margin-top: 1.5rem;
+  border: 1px solid #27323e;
+  border-radius: 0.85rem;
+  background: #0f151b;
+  padding: 1.35rem 1.6rem;
 }
 
 .report-metric-card {
-  position: relative;
-  min-height: 8.2rem;
-  overflow: hidden;
-  padding: 1.25rem;
-}
-
-.report-metric-card::after {
-  position: absolute;
-  right: -2.2rem;
-  bottom: -2.2rem;
-  width: 6rem;
-  height: 6rem;
-  border-radius: 999px;
-  background: rgba(78, 208, 154, 0.13);
-  content: "";
+  min-height: auto;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: center;
 }
 
 .report-metric-card span {
   color: #8f98a7;
-  font-size: 0.85rem;
+  font-size: 0.78rem;
   font-weight: 680;
   text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .report-metric-card strong {
   display: block;
-  margin-top: 1rem;
+  margin-top: 0.4rem;
   color: #f1f4f8;
-  font-size: 1.85rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: clamp(1rem, 1.35vw, 1.2rem);
   font-weight: 700;
 }
 
-.report-metric-card small {
-  display: block;
-  margin-top: 0.5rem;
-  color: #8f98a7;
+.report-chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 1rem 1.5rem;
+  margin-top: 1.2rem;
 }
 
 .report-chart-grid {
@@ -1294,9 +1311,12 @@
   .current-plan-grid,
   .settings-grid,
   .report-calendar-layout,
-  .report-metric-grid,
   .report-chart-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .report-metric-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .report-calendar-layout {
@@ -1328,9 +1348,13 @@
   .hourly-metric-grid,
   .current-plan-grid,
   .settings-grid,
-  .report-metric-grid,
   .report-chart-grid {
     grid-template-columns: 1fr;
+  }
+
+  .report-metric-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 1rem;
   }
 
   .report-shell {
@@ -1346,8 +1370,13 @@
     display: grid;
   }
 
-  .report-detail-header label {
+  .report-chart-controls {
+    justify-content: stretch;
+  }
+
+  .report-chart-controls label {
     grid-template-columns: 1fr;
+    flex: 1 1 100%;
   }
 
   .monthly-plan-shell {

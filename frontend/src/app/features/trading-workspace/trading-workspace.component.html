@@ -1,10 +1,4 @@
 <section class="space-y-6">
-  <div class="flex gap-2 overflow-x-auto border-b border-border">
-    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.tradingView() === 'daily'" (click)="vm.setTradingView('daily')">Kế hoạch</button>
-    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.tradingView() === 'history'" (click)="vm.setTradingView('history')">Lịch sử vào lệnh</button>
-    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.tradingView() === 'report'" (click)="vm.setTradingView('report')">Report</button>
-  </div>
-
   <div *ngIf="vm.tradingView() === 'daily'" class="daily-view space-y-5">
     <div class="daily-subtabs">
       <button type="button" [class.active]="vm.dailyPlanView() === 'day'" (click)="vm.setDailyPlanView('day')">Kế hoạch giao dịch ngày</button>
@@ -99,7 +93,16 @@
         <article><span>Target</span><strong>{{ vm.money(vm.dailyMetrics().target) }}</strong><small>Tổng target các plan giờ</small></article>
         <article><span>P&L từ 00:00</span><strong [class.text-normal]="vm.dailyMetrics().pnl > 0" [class.text-danger]="vm.dailyMetrics().pnl < 0">{{ vm.signedMoney(vm.dailyMetrics().pnl) }}</strong><small>{{ vm.dailyMetrics().closed }} đóng · {{ vm.dailyMetrics().wins }} win · {{ vm.dailyMetrics().losses }} loss</small></article>
         <article><span>Target còn lại</span><strong [class.text-normal]="vm.dailyMetrics().targetRemaining >= 0" [class.text-danger]="vm.dailyMetrics().targetRemaining < 0">{{ vm.signedMoney(vm.dailyMetrics().targetRemaining) }}</strong><small>Target - P&L</small></article>
-        <article><span>Max Drawdown</span><strong>{{ vm.dailyMetrics().maxDrawdown ? vm.money(vm.dailyMetrics().maxDrawdown) : "--" }}</strong><label class="mt-2 block"><input class="field" formControlName="max_drawdown" inputmode="decimal" placeholder="Nhập tay" /></label></article>
+        <article>
+          <span>Max Drawdown</span>
+          <button *ngIf="!vm.editingDailyMaxDrawdown(); else editDailyMaxDrawdown" type="button" class="daily-kpi-edit-trigger" (click)="vm.editingDailyMaxDrawdown.set(true)">
+            <strong>{{ vm.dailyMetrics().maxDrawdown ? vm.money(vm.dailyMetrics().maxDrawdown) : "--" }}</strong>
+            <small>{{ vm.dailyMetrics().maxDrawdownPercent == null ? "--" : vm.dailyMetrics().maxDrawdownPercent.toFixed(2) + "%" }}</small>
+          </button>
+          <ng-template #editDailyMaxDrawdown>
+            <input class="field daily-kpi-inline-field" formControlName="max_drawdown" inputmode="decimal" placeholder="Nhập Max Drawdown" (blur)="vm.editingDailyMaxDrawdown.set(false)" (keydown.enter)="vm.editingDailyMaxDrawdown.set(false)" />
+          </ng-template>
+        </article>
       </div>
 
       <div class="daily-section-heading">
@@ -329,10 +332,62 @@
   </div>
 
   <div *ngIf="vm.tradingView() === 'report'" class="report-shell">
-    <div class="report-range-tabs">
-      <button *ngFor="let range of [7, 30, 60, 90, 180]" type="button" [class.active]="vm.reportRange() === range" (click)="vm.setReportRange($any(range))">{{ range }}d</button>
-      <button type="button" [class.active]="vm.reportRange() === 'custom'" (click)="vm.setReportRange('custom')">Tùy chỉnh</button>
-    </div>
+    <section class="report-detail">
+      <div class="report-detail-header">
+        <h3>Phân tích chi tiết</h3>
+      </div>
+
+      <div class="report-metric-strip">
+        <article *ngFor="let item of vm.reportDetailMetrics()" class="report-metric-card">
+          <span>{{ item.label }}</span>
+          <strong [class.text-normal]="item.tone === 'normal'" [class.text-danger]="item.tone === 'danger'">{{ item.value }}</strong>
+        </article>
+      </div>
+
+      <div class="report-chart-controls">
+        <label>Khung phân tích
+          <select class="field" [value]="vm.reportInterval()" (change)="vm.reportInterval.set($any($event.target).value)">
+            <option>1 giờ</option>
+            <option>4 giờ</option>
+            <option>1 ngày</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="report-chart-grid">
+        <article class="report-chart-card">
+          <h3>Tần suất vào lệnh</h3>
+          <div class="chartjs-box" *ngIf="vm.reportFrequencyBars().length; else noFrequency">
+            <canvas #frequencyChart></canvas>
+          </div>
+          <ng-template #noFrequency><p class="empty-chart">Chưa có dữ liệu</p></ng-template>
+        </article>
+
+        <article class="report-chart-card">
+          <h3>Đường vốn</h3>
+          <div class="chartjs-box" *ngIf="vm.reportEquityPoints().length; else noEquity">
+            <canvas #equityChart></canvas>
+          </div>
+          <ng-template #noEquity><p class="empty-chart">Chưa có dữ liệu</p></ng-template>
+        </article>
+
+        <article class="report-chart-card">
+          <h3>Khối lượng vào lệnh theo mã</h3>
+          <div class="chartjs-box" *ngIf="vm.reportVolumeSeries().labels.length; else noVolume">
+            <canvas #volumeChart></canvas>
+          </div>
+          <ng-template #noVolume><p class="empty-chart">Chưa có dữ liệu</p></ng-template>
+        </article>
+
+        <article class="report-chart-card">
+          <h3>Số lệnh vào theo mã</h3>
+          <div class="chartjs-box" *ngIf="vm.reportSymbolOrderSeries().labels.length; else noSymbolOrders">
+            <canvas #symbolOrdersChart></canvas>
+          </div>
+          <ng-template #noSymbolOrders><p class="empty-chart">Chưa có dữ liệu</p></ng-template>
+        </article>
+      </div>
+    </section>
 
     <section class="report-calendar-layout">
       <div class="report-calendar">
@@ -377,45 +432,6 @@
           </div>
         </article>
       </aside>
-    </section>
-
-    <section class="report-detail">
-      <div class="report-detail-header">
-        <h3>Phân tích chi tiết</h3>
-        <label>Khung phân tích
-          <select class="field" [value]="vm.reportInterval()" (change)="vm.reportInterval.set($any($event.target).value)">
-            <option>1 giờ</option>
-            <option>4 giờ</option>
-            <option>1 ngày</option>
-          </select>
-        </label>
-      </div>
-
-      <div class="report-metric-grid">
-        <article *ngFor="let item of vm.reportDetailMetrics()" class="report-metric-card">
-          <span>{{ item.label }}</span>
-          <strong [class.text-normal]="item.tone === 'normal'" [class.text-danger]="item.tone === 'danger'">{{ item.value }}</strong>
-          <small>{{ item.note }}</small>
-        </article>
-      </div>
-
-      <div class="report-chart-grid">
-        <article class="report-chart-card">
-          <h3>Tần suất vào lệnh</h3>
-          <div class="chartjs-box" *ngIf="vm.reportFrequencyBars().length; else noFrequency">
-            <canvas #frequencyChart></canvas>
-          </div>
-          <ng-template #noFrequency><p class="empty-chart">Chưa có dữ liệu</p></ng-template>
-        </article>
-
-        <article class="report-chart-card">
-          <h3>Đường vốn</h3>
-          <div class="chartjs-box" *ngIf="vm.reportEquityPoints().length; else noEquity">
-            <canvas #equityChart></canvas>
-          </div>
-          <ng-template #noEquity><p class="empty-chart">Chưa có dữ liệu</p></ng-template>
-        </article>
-      </div>
     </section>
   </div>
 </section>

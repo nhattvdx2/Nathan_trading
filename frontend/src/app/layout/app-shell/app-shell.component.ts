@@ -11,6 +11,7 @@ import { MainTab } from "../../core/models";
 })
 export class AppShellComponent {
   @Input({ required: true }) activeTab!: MainTab;
+  @Input() vm: any;
   @Output() tabChange = new EventEmitter<MainTab>();
 
   selectTab(tab: MainTab): void {

@@ -22,6 +22,7 @@ from news_translation import NewsTranslationService
 from trading_plan_store import TradingPlanStore
 from trading_journal_store import TradingJournalStore
 from vps_monitor import allowed_scan_roots, quick_check, scan_directory
+from youtube_summary import YouTubeSummaryService
 
 
 PROJECT_DIR = Path(__file__).resolve().parent
@@ -31,6 +32,7 @@ SCAN_LOCK = threading.Lock()
 NEWS_REFRESH_LOCK = threading.Lock()
 NEWS_TRANSLATION_LOCK = threading.Lock()
 ECONOMIC_CALENDAR_LOCK = threading.Lock()
+YOUTUBE_SUMMARY_LOCK = threading.Lock()
 
 
 class DashboardApp:
@@ -45,6 +47,7 @@ class DashboardApp:
         self.csrf_token = secrets.token_urlsafe(24)
         self.market_news = MarketNewsService()
         self.news_translation = NewsTranslationService()
+        self.youtube_summary = YouTubeSummaryService()
         news_path = Path(os.environ.get("MARKET_NEWS_DB", PROJECT_DIR / "state" / "market_news.sqlite3"))
         self.market_news_store = MarketNewsStore(
             news_path,
@@ -334,6 +337,20 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     self._json(snapshot)
                 finally:
                     NEWS_REFRESH_LOCK.release()
+            elif path == "/api/market/news/youtube/summary":
+                url = str(payload.get("url") or "").strip()
+                if not url:
+                    raise ValueError("Vui lòng nhập link YouTube")
+                if not YOUTUBE_SUMMARY_LOCK.acquire(blocking=False):
+                    self._error("Một lượt tóm tắt YouTube đang chạy", HTTPStatus.CONFLICT)
+                    return
+                try:
+                    try:
+                        self._json(APP.youtube_summary.summarize_url(url, APP.market_news_store))
+                    except RuntimeError as error:
+                        self._error(str(error), HTTPStatus.BAD_REQUEST)
+                finally:
+                    YOUTUBE_SUMMARY_LOCK.release()
             elif path == "/api/system/quick":
                 self._json(quick_check("/"))
             elif path == "/api/system/directories":

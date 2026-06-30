@@ -94,7 +94,8 @@ export class AppComponent implements OnInit {
   readonly dailyCalendarMonth = signal(new Date().toISOString().slice(0, 7));
   readonly dailyPlanView = signal<'day' | 'month'>('day');
   readonly monthlyCloneSourceDate = signal('');
-  readonly reportRange = signal<7 | 30 | 60 | 90 | 180 | 'custom'>(180);
+  readonly editingDailyMaxDrawdown = signal(false);
+  readonly reportRange = signal<7 | 30 | 60 | 90 | 180 | 'custom'>('custom');
   readonly reportMonth = signal(new Date().toISOString().slice(0, 7));
   readonly reportInterval = signal<'1 giờ' | '4 giờ' | '1 ngày'>('1 giờ');
   readonly today = new Date().toISOString().slice(0, 10);
@@ -1367,11 +1368,7 @@ export class AppComponent implements OnInit {
     const trades = this.reportRangeTrades();
     const buckets = new Map<string, number>();
     for (const trade of trades) {
-      const date = new Date(this.tradeTime(trade));
-      const label =
-        this.reportInterval() === '1 ngày'
-          ? `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-          : `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:00`;
+      const label = this.reportBucketLabel(trade);
       buckets.set(label, (buckets.get(label) || 0) + 1);
     }
     const rows = Array.from(buckets.entries()).slice(-8).map(([label, count]) => ({ label, count }));
@@ -1379,20 +1376,66 @@ export class AppComponent implements OnInit {
     return rows.map((row) => ({ ...row, width: Math.max(8, Math.round((row.count / max) * 100)) }));
   }
 
+  reportVolumeSeries(): {
+    labels: string[];
+    series: Array<{ symbol: string; values: number[]; color: string }>;
+  } {
+    const buckets = this.reportSymbolBuckets((trade) => Number(trade.size || 0));
+    return this.reportBucketSeries(buckets);
+  }
+
+  reportSymbolOrderSeries(): {
+    labels: string[];
+    series: Array<{ symbol: string; values: number[]; color: string }>;
+  } {
+    const buckets = this.reportSymbolBuckets(() => 1);
+    return this.reportBucketSeries(buckets);
+  }
+
   reportEquityPoints(): Array<{ label: string; value: number; left: number; bottom: number }> {
     const initialCap = Number(this.settings()?.initial_cap || 0);
     let cap = initialCap;
-    const closed = this.reportRangeTrades()
-      .filter((trade) => trade.pnl != null)
-      .sort((a, b) => this.tradeTime(a) - this.tradeTime(b));
-    const points = closed.map((trade, index) => {
-      cap += Number(trade.pnl || 0);
-      return { label: String(trade.opened_at || '').slice(5, 10), value: cap, left: 0, bottom: 0, index };
-    });
-    if (!points.length) return [];
+    const startTime = this.reportRangeStartTime();
+    const events = [
+      ...this.trades()
+        .filter((trade) => trade.pnl != null && trade.closed_at)
+        .map((trade) => ({
+          label: String(trade.closed_at || '').slice(5, 16).replace('T', ' '),
+          time: this.tradeCloseTime(trade),
+          amount: Number(trade.pnl || 0),
+        })),
+      ...this.cashFlows().map((item) => ({
+        label: String(item.occurred_at || '').slice(5, 16).replace('T', ' '),
+        time: new Date(item.occurred_at || 0).getTime() || 0,
+        amount:
+          item.direction === 'deposit'
+            ? Number(item.amount || 0)
+            : -Number(item.amount || 0),
+      })),
+    ].sort((a, b) => a.time - b.time);
+    for (const event of events) {
+      if (startTime != null && event.time < startTime) {
+        cap += event.amount;
+      }
+    }
+    const visibleEvents =
+      startTime == null ? events : events.filter((event) => event.time >= startTime);
+    const points = [
+      { label: 'Vốn đầu', value: cap, left: 0, bottom: 0, index: 0 },
+      ...visibleEvents.map((event, index) => {
+        cap += event.amount;
+        return {
+          label: event.label,
+          value: cap,
+          left: 0,
+          bottom: 0,
+          index: index + 1,
+        };
+      }),
+    ];
     const values = points.map((point) => point.value);
-    const min = Math.min(...values, initialCap);
-    const max = Math.max(...values, initialCap);
+    const min = Math.max(0, Math.min(...values, initialCap));
+    const max = Math.max(...values, initialCap, 1);
     const range = Math.max(max - min, 1);
     return points.map((point, index) => ({
       label: point.label,
@@ -1404,6 +1447,70 @@ export class AppComponent implements OnInit {
 
   private tradeTime(trade: any): number {
     return new Date(trade.opened_at || trade.closed_at || 0).getTime() || 0;
+  }
+
+  private tradeCloseTime(trade: any): number {
+    return new Date(trade.closed_at || trade.opened_at || 0).getTime() || 0;
+  }
+
+  private reportRangeStartTime(): number | null {
+    const range = this.reportRange();
+    if (range === 'custom') return null;
+    const start = new Date();
+    start.setDate(start.getDate() - Number(range) + 1);
+    start.setHours(0, 0, 0, 0);
+    return start.getTime();
+  }
+
+  private reportBucketLabel(trade: any): string {
+    const date = new Date(this.tradeTime(trade));
+    const day = `${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+      date.getDate(),
+    ).padStart(2, '0')}`;
+    if (this.reportInterval() === '1 ngày') return day;
+    const hour =
+      this.reportInterval() === '4 giờ'
+        ? Math.floor(date.getHours() / 4) * 4
+        : date.getHours();
+    return `${day} ${String(hour).padStart(2, '0')}:00`;
+  }
+
+  private reportSymbolBuckets(
+    valueOf: (trade: any) => number,
+  ): Map<string, Map<string, number>> {
+    const buckets = new Map<string, Map<string, number>>();
+    for (const trade of this.reportRangeTrades()) {
+      const symbol = this.normalizePlanSymbol(trade.symbol);
+      if (!this.symbols.includes(symbol as any)) continue;
+      const label = this.reportBucketLabel(trade);
+      const values = buckets.get(label) || new Map<string, number>();
+      values.set(symbol, (values.get(symbol) || 0) + valueOf(trade));
+      buckets.set(label, values);
+    }
+    return buckets;
+  }
+
+  private reportBucketSeries(
+    buckets: Map<string, Map<string, number>>,
+  ): {
+    labels: string[];
+    series: Array<{ symbol: string; values: number[]; color: string }>;
+  } {
+    const labels = Array.from(buckets.keys()).slice(-12);
+    return {
+      labels,
+      series: this.symbols.map((symbol) => ({
+        symbol,
+        values: labels.map((label) => buckets.get(label)?.get(symbol) || 0),
+        color: this.reportSymbolColor(symbol),
+      })),
+    };
+  }
+
+  private reportSymbolColor(symbol: string): string {
+    if (symbol === 'NAS100') return '#74b8ff';
+    if (symbol === 'SP500') return '#ff8a1f';
+    return '#d9ff5b';
   }
 
   private addHoursToTime(value: unknown, hours: number): string {
@@ -1498,12 +1605,15 @@ export class AppComponent implements OnInit {
     losses: number;
     closed: number;
     maxDrawdown: unknown;
+    maxDrawdownPercent: number | null;
   } {
     const dayTrades = this.tradesForDate(this.selectedDailyDate());
     const closed = dayTrades.filter((trade) => trade.pnl != null);
     const pnl = closed.reduce((sum, trade) => sum + Number(trade.pnl || 0), 0);
     const startCap = Number(this.settings()?.initial_cap ?? 0);
     const currentCap = Number(this.tradeStats()?.current_cap ?? startCap + pnl);
+    const drawdownBase = startCap || currentCap;
+    const maxDrawdown = this.toFiniteNumber(this.dailyForm.controls.max_drawdown.value);
     const target = this.hourlyPlans.controls.reduce(
       (sum, group) => sum + Number(this.hourlyPlanValue(group).target || 0),
       0,
@@ -1518,6 +1628,10 @@ export class AppComponent implements OnInit {
       losses: closed.filter((trade) => Number(trade.pnl) < 0).length,
       closed: closed.length,
       maxDrawdown: this.dailyForm.controls.max_drawdown.value,
+      maxDrawdownPercent:
+        drawdownBase && maxDrawdown
+          ? (maxDrawdown / drawdownBase) * 100
+          : null,
     };
   }
 

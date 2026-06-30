@@ -36,7 +36,7 @@
 
 .navbar-nav {
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   justify-content: flex-start;
   gap: 0.35rem;
@@ -81,6 +81,42 @@
   font-weight: 620;
 }
 
+.navbar-subnav {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  min-width: 18rem;
+}
+
+.navbar-subitem {
+  display: inline-flex;
+  min-height: 2.35rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: #8f98a7;
+  padding: 0 0.85rem;
+  font-size: 0.88rem;
+  font-weight: 560;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.navbar-subitem:hover,
+.navbar-subitem.active {
+  background: rgba(249, 115, 22, 0.13);
+  color: #eef1f4;
+}
+
+.navbar-subitem.active {
+  border-color: rgba(249, 115, 22, 0.28);
+  color: #ff8a1f;
+  font-weight: 680;
+}
+
 .app-main {
   min-width: 0;
   padding: 2rem 2.25rem;
@@ -95,6 +131,13 @@
 
   .navbar-nav {
     justify-content: stretch;
+  }
+
+  .navbar-subnav {
+    min-width: 0;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding-bottom: 0.1rem;
   }
 
   .navbar-item {

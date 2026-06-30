@@ -18,6 +18,17 @@
         <strong>Tin thị trường</strong>
       </button>
     </nav>
+    <nav *ngIf="activeTab === 'trading' && vm" class="navbar-subnav" aria-label="Trading tabs">
+      <button class="navbar-subitem" [class.active]="vm.tradingView() === 'daily'" (click)="vm.setTradingView('daily')">Kế hoạch</button>
+      <button class="navbar-subitem" [class.active]="vm.tradingView() === 'history'" (click)="vm.setTradingView('history')">Lịch sử vào lệnh</button>
+      <button class="navbar-subitem" [class.active]="vm.tradingView() === 'report'" (click)="vm.setTradingView('report')">Report</button>
+    </nav>
+    <nav *ngIf="activeTab === 'market' && vm" class="navbar-subnav" aria-label="Market tabs">
+      <button class="navbar-subitem" [class.active]="vm.marketView() === 'news'" (click)="vm.setMarketView('news')">Luồng tin</button>
+      <button class="navbar-subitem" [class.active]="vm.marketView() === 'calendar'" (click)="vm.setMarketView('calendar')">Lịch kinh tế</button>
+      <button class="navbar-subitem" [class.active]="vm.marketView() === 'summary'" (click)="vm.setMarketView('summary')">Tóm tắt tin tức</button>
+      <button class="navbar-subitem" [class.active]="vm.marketView() === 'saved'" (click)="vm.setMarketView('saved')">Đã lưu</button>
+    </nav>
   </header>
 
   <main class="app-main">

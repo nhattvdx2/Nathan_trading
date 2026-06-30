@@ -119,6 +119,22 @@ class MarketNewsStoreTests(unittest.TestCase):
             second = MarketNewsStore(path, translation_engine="deepseek:model-b:v1")
             self.assertEqual({}, second.get_translations(["news-1"], "vi"))
 
+    def test_youtube_summary_cache_is_scoped_to_transcript_and_engine(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = MarketNewsStore(Path(directory) / "market_news.sqlite3")
+            metadata = {"title": "Market video", "channel_title": "News"}
+            summary = {
+                "summary": "Tóm tắt video",
+                "key_points": ["Ý chính"],
+                "market_impact": "Theo dõi USD",
+            }
+            store.save_youtube_summary("IrCjZt-BaJM", "hash-a", "engine-a", metadata, summary)
+            cached = store.get_youtube_summary("IrCjZt-BaJM", "hash-a", "engine-a")
+            self.assertEqual(summary, cached["summary"])
+            self.assertEqual(metadata, cached["metadata"])
+            self.assertIsNone(store.get_youtube_summary("IrCjZt-BaJM", "hash-b", "engine-a"))
+            self.assertIsNone(store.get_youtube_summary("IrCjZt-BaJM", "hash-a", "engine-b"))
+
 
 if __name__ == "__main__":
     unittest.main()

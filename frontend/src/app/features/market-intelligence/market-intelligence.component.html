@@ -3,12 +3,6 @@
     <p class="eyebrow">Market Intelligence</p>
     <h2 class="text-3xl font-black">Tin thị trường</h2>
   </div>
-  <div class="flex gap-2 overflow-x-auto border-b border-border">
-    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.marketView() === 'news'" (click)="vm.setMarketView('news')">Luồng tin</button>
-    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.marketView() === 'calendar'" (click)="vm.setMarketView('calendar')">Lịch kinh tế</button>
-    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.marketView() === 'summary'" (click)="vm.setMarketView('summary')">Tóm tắt tin tức</button>
-    <button class="px-4 py-3 font-extrabold text-muted" [class.text-accent]="vm.marketView() === 'saved'" (click)="vm.setMarketView('saved')">Đã lưu</button>
-  </div>
 
   <div *ngIf="vm.marketView() === 'news'" class="space-y-3">
     <div class="card grid gap-3 p-4 md:grid-cols-6">
@@ -72,6 +66,14 @@
       <div class="grid gap-3 md:grid-cols-2">
         <div class="rounded-lg border border-border bg-bg p-3"><strong>Điểm chính</strong><ul class="mt-2 list-disc pl-5 text-sm text-muted"><li *ngFor="let point of result.summary?.key_points">{{ point }}</li></ul></div>
         <div class="rounded-lg border border-border bg-bg p-3"><strong>Tác động thị trường</strong><p class="mt-2 text-sm text-muted">{{ result.summary?.market_impact || "--" }}</p></div>
+      </div>
+      <div class="flex flex-wrap gap-2 text-sm">
+        <span *ngIf="result.summary?.sentiment" class="rounded-full border border-border px-3 py-1 text-muted">Sentiment: {{ result.summary?.sentiment }}</span>
+        <span *ngFor="let asset of result.summary?.assets" class="rounded-full border border-accent/40 bg-accent/10 px-3 py-1 font-bold text-accent">{{ asset }}</span>
+      </div>
+      <div *ngIf="result.summary?.risks?.length" class="rounded-lg border border-border bg-bg p-3">
+        <strong>Rủi ro cần lưu ý</strong>
+        <ul class="mt-2 list-disc pl-5 text-sm text-muted"><li *ngFor="let risk of result.summary?.risks">{{ risk }}</li></ul>
       </div>
     </article>
   </div>

@@ -1,5 +1,5 @@
 <div class="min-h-screen bg-bg">
-  <app-shell [activeTab]="mainTab()" (tabChange)="setMainTab($event)">
+  <app-shell [activeTab]="mainTab()" [vm]="this" (tabChange)="setMainTab($event)">
     <app-system-health
       *ngIf="mainTab() === 'system'"
       [vm]="this"
