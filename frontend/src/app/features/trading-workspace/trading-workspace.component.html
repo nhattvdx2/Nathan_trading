@@ -135,6 +135,10 @@
               <div><span>Win / Loss</span><strong>{{ vm.hourlyMetrics(plan).wins }} / {{ vm.hourlyMetrics(plan).losses }}</strong></div>
             </div>
             <p class="hourly-sizes"><span *ngFor="let size of vm.visiblePlanSizes(plan)"><b>{{ size.label }}:</b> {{ size.value }}</span></p>
+            <div class="hourly-strategy">
+              <span>Chiến lược giao dịch</span>
+              <p>{{ plan.strategy || "—" }}</p>
+            </div>
             <ng-container *ngIf="vm.hourlyPlanWarnings(plan) as warnings">
               <div *ngIf="warnings.length" class="hourly-warnings">
                 <article *ngFor="let warning of warnings">
@@ -143,10 +147,6 @@
                 </article>
               </div>
             </ng-container>
-            <div class="hourly-strategy">
-              <span>Chiến lược giao dịch</span>
-              <p>{{ plan.strategy || "—" }}</p>
-            </div>
             <div class="hourly-actions">
               <button type="button" class="icon-button" (click)="vm.openHourlyPlan(i)" title="Sửa plan giờ">✎</button>
               <button type="button" class="icon-button" (click)="vm.removeHourlyPlan(i)" title="Xóa plan giờ">×</button>
