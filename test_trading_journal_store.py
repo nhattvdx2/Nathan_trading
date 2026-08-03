@@ -24,6 +24,29 @@ def trade_payload(**overrides):
 
 
 class TradingJournalStoreTests(unittest.TestCase):
+    def test_trading_stages_are_validated_and_persisted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            stages = store.update_trading_stages([{
+                "name": "P1", "cap_from": 0, "cap_to": 300,
+                "steps": [{"name": "P1.1", "orders": [
+                    {"size": 0.01, "take_profit": 30, "stop_loss": 5},
+                    {"size": 0.01, "take_profit": 20, "stop_loss": 3},
+                ]}],
+            }])
+            self.assertEqual(stages, TradingJournalStore(Path(directory) / "journal.json").get_trading_stages())
+            self.assertEqual(50, stages[0]["steps"][0]["total_take_profit"])
+            self.assertEqual(5, stages[0]["steps"][0]["max_stop_loss"])
+            self.assertEqual(2, len(stages[0]["steps"][0]["orders"]))
+            with self.assertRaises(ValueError):
+                store.update_trading_stages([{
+                    "name": "P2", "cap_from": 1000, "cap_to": 300,
+                    "steps": [{"orders": [
+                        {"size": 0.02, "take_profit": 60, "stop_loss": 10},
+                        {"size": 0.02, "take_profit": 40, "stop_loss": 8},
+                    ]}],
+                }])
+
     def test_daily_profit_plan_supports_create_update_and_delete(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TradingJournalStore(Path(directory) / "journal.json")

@@ -316,6 +316,67 @@ def normalize_cash_flow(payload: dict[str, Any], existing: dict[str, Any] | None
     }
 
 
+def normalize_trading_stages(payload: Any) -> list[dict[str, Any]]:
+    """Validate the capital stages used by the monthly planning screen."""
+    if not isinstance(payload, list):
+        raise ValueError("Danh sách giai đoạn phải là một array")
+    stages: list[dict[str, Any]] = []
+    for stage_index, raw in enumerate(payload[:100]):
+        if not isinstance(raw, dict):
+            continue
+        stage_label = _text(raw.get("name"), 40) or f"P{stage_index + 1}"
+        try:
+            cap_from = _number(raw.get("cap_from"), required=True)
+            cap_to = _number(raw.get("cap_to"), required=True)
+        except ValueError as error:
+            raise ValueError(f"{stage_label} - Min cap/Max cap: {error}") from error
+        if cap_from is not None and cap_to is not None and cap_from >= cap_to:
+            raise ValueError("Vốn kết thúc phải lớn hơn vốn bắt đầu")
+        raw_steps = raw.get("steps")
+        if not isinstance(raw_steps, list) or not raw_steps:
+            raise ValueError("Mỗi giai đoạn phải có ít nhất một chặng")
+        steps = []
+        for step_index, step_raw in enumerate(raw_steps[:100]):
+            if not isinstance(step_raw, dict):
+                continue
+            raw_orders = step_raw.get("orders")
+            if not isinstance(raw_orders, list):
+                # Migrate the first version, where one step was also one order.
+                raw_orders = [{
+                    "size": step_raw.get("size", 0.01),
+                    "take_profit": step_raw.get("target", step_raw.get("take_profit")),
+                    "stop_loss": step_raw.get("stop_loss", 0),
+                }, {"size": 0.01, "take_profit": 0, "stop_loss": 0}]
+            orders = []
+            step_label = _text(step_raw.get("name"), 40) or f"{stage_label}.{step_index + 1}"
+            for order_index, order_raw in enumerate((raw_orders + [{"size": 0.01, "take_profit": 0, "stop_loss": 0}] * 2)[:2]):
+                order_raw = order_raw if isinstance(order_raw, dict) else {}
+                try:
+                    orders.append({
+                        "id": _text(order_raw.get("id"), 80) or str(uuid.uuid4()),
+                        "size": _number(order_raw.get("size"), 0.000001, required=True),
+                        "take_profit": _number(order_raw.get("take_profit"), required=True),
+                        "stop_loss": _number(order_raw.get("stop_loss"), required=True),
+                    })
+                except ValueError as error:
+                    raise ValueError(f"{step_label} - Lệnh {order_index + 1}: {error}") from error
+            steps.append({
+                "id": _text(step_raw.get("id"), 80) or str(uuid.uuid4()),
+                "name": _text(step_raw.get("name"), 40) or f"P{stage_index + 1}.{step_index + 1}",
+                "orders": orders,
+                "total_take_profit": sum(order["take_profit"] for order in orders),
+                "max_stop_loss": max(order["stop_loss"] for order in orders),
+            })
+        stages.append({
+            "id": _text(raw.get("id"), 80) or str(uuid.uuid4()),
+            "name": _text(raw.get("name"), 40) or f"P{stage_index + 1}",
+            "cap_from": cap_from,
+            "cap_to": cap_to,
+            "steps": steps,
+        })
+    return stages
+
+
 def enrich_trades(trades: list[dict[str, Any]], initial_cap: float, cash_flows: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     result = deepcopy(trades)
     by_id = {trade["id"]: trade for trade in result}
@@ -380,6 +441,7 @@ class TradingJournalStore:
             "trades": [],
             "cash_flows": [],
             "daily_plans": {},
+            "trading_stages": [],
         }
 
     def _read(self) -> dict[str, Any]:
@@ -396,6 +458,7 @@ class TradingJournalStore:
         value.setdefault("trades", [])
         value.setdefault("cash_flows", [])
         value.setdefault("daily_plans", {})
+        value.setdefault("trading_stages", [])
         return value
 
     def _write(self, value: dict[str, Any]) -> None:
@@ -417,6 +480,18 @@ class TradingJournalStore:
     def get_levels(self) -> list[dict[str, Any]]:
         with self._lock:
             return deepcopy(self._read()["levels"])
+
+    def get_trading_stages(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return deepcopy(self._read()["trading_stages"])
+
+    def update_trading_stages(self, payload: Any) -> list[dict[str, Any]]:
+        stages = normalize_trading_stages(payload)
+        with self._lock:
+            data = self._read()
+            data["trading_stages"] = stages
+            self._write(data)
+            return deepcopy(stages)
 
     def list_daily_plans(self) -> dict[str, dict[str, Any]]:
         with self._lock:

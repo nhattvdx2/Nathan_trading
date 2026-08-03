@@ -297,6 +297,85 @@
   font-weight: 780;
 }
 
+.trading-stages-card {
+  grid-column: 1 / -1;
+  border-top: 1px solid #27323e;
+  padding-top: 1.75rem;
+}
+
+.trading-stages-head,
+.trading-stage-title,
+.trading-stages-save {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.trading-stages-head h3 { margin: 0.3rem 0 0; color: #f0f3f7; font-size: 1.45rem; }
+.trading-stages-head p:not(.eyebrow) { margin: 0.35rem 0 0; color: #8f98a7; }
+.stage-add-button { min-height: 2.8rem; border: 0; border-radius: 0.75rem; background: var(--daily-accent); color: #08100d; padding: 0 1rem; font-weight: 760; }
+.trading-stage-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.4rem; }
+.trading-stage { border: 1px solid #27323e; border-radius: 0.85rem; background: #10161d; padding: 1rem; }
+.trading-stage-compact { min-width: 0; }
+.stage-card-head, .stage-card-actions, .stage-cap-range, .stage-card-step-head, .stage-card-order { display: flex; align-items: center; }
+.stage-card-head { justify-content: space-between; gap: 0.75rem; }
+.stage-card-head span { color: #778292; font-size: 0.7rem; font-weight: 650; text-transform: uppercase; }
+.stage-card-head h4 { margin: 0.2rem 0 0; color: #f0f3f7; font-size: 1.25rem; }
+.stage-card-actions { gap: 0.35rem; }
+.stage-card-actions button { display: grid; width: 2rem; height: 2rem; place-items: center; border: 1px solid #27323e; border-radius: 0.5rem; background: #151c24; color: var(--daily-accent); }
+.stage-card-actions button.danger { color: #ff6b68; }
+.stage-cap-range { justify-content: space-between; gap: 0.55rem; margin-top: 0.85rem; border-radius: 0.65rem; background: #0b1015; padding: 0.7rem; }
+.stage-cap-range span { display: grid; gap: 0.15rem; color: #778292; font-size: 0.68rem; }
+.stage-cap-range strong { color: #f0f3f7; font-size: 0.9rem; }
+.stage-cap-range i { color: var(--daily-accent); font-style: normal; }
+.stage-card-steps { display: grid; gap: 0.65rem; margin-top: 0.75rem; }
+.stage-card-steps section { border-top: 1px solid #27323e; padding-top: 0.65rem; }
+.stage-card-step-head { justify-content: space-between; gap: 0.5rem; color: #f0f3f7; font-size: 1rem; }
+.stage-card-step-head span { color: var(--daily-accent); font-size: 0.88rem; font-weight: 750; }
+.stage-card-order { justify-content: space-between; gap: 0.35rem; margin-top: 0.5rem; color: #aeb7c3; font-size: 0.86rem; }
+.stage-card-order b { color: #f0f3f7; }
+.trading-stage-title { justify-content: flex-start; }
+.trading-stage-title label { display: grid; gap: 0.35rem; color: #8f98a7; font-size: 0.75rem; font-weight: 650; }
+.trading-stage-title label:first-child { margin-right: auto; }
+.trading-stage-title .field { width: 8.5rem; }
+.stage-range-arrow { color: var(--daily-accent); margin-top: 1.3rem; }
+.stage-remove-button, .step-remove-button { border: 0; background: transparent; color: #ff6b68; font-size: 1.45rem; }
+.stage-step-table { margin-top: 1rem; overflow-x: auto; }
+.stage-step-header, .stage-step-row { display: grid; grid-template-columns: 1.1fr repeat(4, minmax(100px, 1fr)) 34px; gap: 0.65rem; min-width: 680px; align-items: center; }
+.stage-step-header { padding: 0 0.2rem 0.45rem; color: #778292; font-size: 0.72rem; font-weight: 720; text-transform: uppercase; }
+.stage-step-row { border-top: 1px solid #27323e; padding: 0.65rem 0; }
+.stage-step-card { border-top: 1px solid #27323e; padding: 0.9rem 0; }
+.stage-step-summary { display: grid; grid-template-columns: minmax(130px, 1fr) auto auto 34px; gap: 1rem; align-items: center; }
+.stage-step-summary span { color: #8f98a7; font-size: 0.82rem; font-weight: 650; }
+.stage-step-summary span strong { color: var(--daily-accent); margin-left: 0.35rem; font-size: 1rem; }
+.stage-orders { display: grid; gap: 0.6rem; margin-top: 0.75rem; }
+.stage-order-row { display: grid; grid-template-columns: 70px repeat(3, minmax(100px, 1fr)); gap: 0.65rem; align-items: end; }
+.stage-order-row > strong { align-self: center; color: #f0f3f7; font-size: 0.85rem; }
+.stage-order-row label { display: grid; gap: 0.3rem; color: #778292; font-size: 0.72rem; font-weight: 650; }
+.step-add-button { margin-top: 0.5rem; border: 0; background: transparent; color: var(--daily-accent); font-weight: 700; }
+.stage-empty { margin-top: 1.3rem; border: 1px dashed #354250; border-radius: 0.8rem; color: #8f98a7; padding: 2rem; text-align: center; }
+.trading-stages-save { justify-content: flex-end; margin-top: 1.25rem; }
+
+@media (max-width: 720px) {
+  .trading-stages-head, .trading-stage-title { align-items: stretch; flex-direction: column; }
+  .trading-stage-title label:first-child { margin-right: 0; }
+  .trading-stage-title .field { width: 100%; }
+  .stage-range-arrow { display: none; }
+  .stage-step-summary, .stage-order-row { grid-template-columns: 1fr; }
+  .trading-stage-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  .trading-stage { padding: 0.75rem; }
+  .stage-card-order { align-items: flex-start; flex-direction: column; }
+}
+
+@media (min-width: 1200px) {
+  .trading-stage-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 2200px) {
+  .trading-stage-list { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
 .monthly-clone-source {
   display: grid;
   gap: 0.45rem;

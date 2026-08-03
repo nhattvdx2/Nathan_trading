@@ -56,6 +56,29 @@ export interface DailyPlan {
   hourly_plans: HourlyPlan[];
 }
 
+export interface TradingStageStep {
+  id: string;
+  name: string;
+  orders: TradingStageOrder[];
+  total_take_profit?: number;
+  max_stop_loss?: number;
+}
+
+export interface TradingStageOrder {
+  id: string;
+  size: number | string | null;
+  take_profit: number | string | null;
+  stop_loss: number | string | null;
+}
+
+export interface TradingStage {
+  id: string;
+  name: string;
+  cap_from: number | string | null;
+  cap_to: number | string | null;
+  steps: TradingStageStep[];
+}
+
 export interface MarketNewsItem {
   id: string;
   source: string;

@@ -246,6 +246,40 @@
           <button type="button" class="monthly-create-button" (click)="vm.createMonthlyPlanForSelectedDate()">Tạo kế hoạch giao dịch</button>
         </ng-template>
       </aside>
+
+      <section class="trading-stages-card">
+        <div class="trading-stages-head">
+          <div>
+            <p class="eyebrow">Lộ trình tăng vốn</p>
+            <h3>Giai đoạn giao dịch</h3>
+            <p>Tạo P1, P2… theo khoảng vốn và chia thành các chặng P1.1, P1.2…</p>
+          </div>
+          <button type="button" class="stage-add-button" (click)="vm.openTradingStageDialog()">+ Tạo giai đoạn</button>
+        </div>
+
+        <div class="trading-stage-list">
+          <article *ngFor="let stage of vm.tradingStagesForm.controls; let stageIndex = index" class="trading-stage trading-stage-compact">
+            <div class="stage-card-head">
+              <div><span>Giai đoạn</span><h4>{{ stage.get('name')?.value }}</h4></div>
+              <div class="stage-card-actions">
+                <button type="button" (click)="vm.editTradingStage(stageIndex)" title="Sửa giai đoạn" aria-label="Sửa giai đoạn">✎</button>
+                <button type="button" class="danger" (click)="vm.removeTradingStage(stageIndex)" title="Xóa giai đoạn" aria-label="Xóa giai đoạn">×</button>
+              </div>
+            </div>
+            <div class="stage-cap-range"><span>Min cap <strong>{{ stage.get('cap_from')?.value }}</strong></span><i>→</i><span>Max cap <strong>{{ stage.get('cap_to')?.value }}</strong></span></div>
+            <div class="stage-card-steps">
+              <section *ngFor="let step of vm.tradingStageSteps(stage).controls">
+                <div class="stage-card-step-head"><strong>{{ step.get('name')?.value }}</strong><span>TP {{ vm.tradingStageStepTotalTp(step) }} · SL {{ vm.tradingStageStepMaxSl(step) }}</span></div>
+                <div *ngFor="let order of vm.tradingStageOrders(step).controls; let orderIndex = index" class="stage-card-order">
+                  <b>L{{ orderIndex + 1 }}</b><span>Size {{ order.get('size')?.value }}</span><span>TP {{ order.get('take_profit')?.value }}</span><span>SL {{ order.get('stop_loss')?.value }}</span>
+                </div>
+              </section>
+            </div>
+          </article>
+        </div>
+
+        <div *ngIf="!vm.tradingStagesForm.length" class="stage-empty">Chưa có giai đoạn. Bấm “+ Tạo giai đoạn” để bắt đầu.</div>
+      </section>
     </section>
   </div>
 

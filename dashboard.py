@@ -198,6 +198,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(APP.journal.get_settings())
             elif path == "/api/trading/levels":
                 self._json({"levels": APP.journal.get_levels()})
+            elif path == "/api/trading/stages":
+                self._json({"stages": APP.journal.get_trading_stages()})
             elif path == "/api/trading/daily-plans":
                 self._json({"daily_plans": APP.journal.list_daily_plans()})
             elif path == "/api/trading/trades":
@@ -410,6 +412,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
             try:
                 payload = self._read_json()
                 self._json({"levels": APP.journal.update_levels(payload.get("levels"))})
+            except ValueError as error:
+                self._error(str(error))
+            except RuntimeError as error:
+                self._error(str(error), HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
+        if path == "/api/trading/stages":
+            try:
+                payload = self._read_json()
+                self._json({"stages": APP.journal.update_trading_stages(payload.get("stages"))})
             except ValueError as error:
                 self._error(str(error))
             except RuntimeError as error:

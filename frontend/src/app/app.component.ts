@@ -20,6 +20,7 @@ import {
   MarketView,
   PhaseConfig,
   TradingView,
+  TradingStage,
 } from './core/models';
 import { AppShellComponent } from './layout/app-shell/app-shell.component';
 import { MarketIntelligenceComponent } from './features/market-intelligence/market-intelligence.component';
@@ -53,6 +54,7 @@ export class AppComponent implements OnInit {
   readonly directoryScan = signal<any | null>(null);
   readonly levels = signal<LevelConfig[]>([]);
   readonly dailyPlans = signal<Record<string, DailyPlan>>({});
+  readonly tradingStages = signal<TradingStage[]>([]);
   readonly trades = signal<any[]>([]);
   readonly tradeStats = signal<any | null>(null);
   readonly cashFlows = signal<any[]>([]);
@@ -71,6 +73,8 @@ export class AppComponent implements OnInit {
   readonly showTradeDialog = signal(false);
   readonly showCashDialog = signal(false);
   readonly showHourlyDialog = signal(false);
+  readonly showTradingStageDialog = signal(false);
+  readonly editingTradingStageIndex = signal<number | null>(null);
   readonly editingHourlyIndex = signal<number | null>(null);
   readonly dailyDatePickerOpen = signal(false);
   readonly tradeDatePickerOpen = signal<'date' | 'close_date' | null>(null);
@@ -233,6 +237,13 @@ export class AppComponent implements OnInit {
     max_drawdown: [''],
     hourly_plans: this.fb.array<FormGroup>([]),
   });
+  readonly tradingStagesForm = this.fb.array<FormGroup>([]);
+  readonly tradingStageDraftForm = this.fb.group({
+    name: ['P1', Validators.required],
+    cap_from: ['', Validators.required],
+    cap_to: ['', Validators.required],
+    steps: this.fb.array<FormGroup>([]),
+  });
   readonly hourlyForm = this.hourlyPlanGroup({
     start_time: '08:00',
     end_time: '12:00',
@@ -283,6 +294,214 @@ export class AppComponent implements OnInit {
     return this.dailyForm.controls.hourly_plans;
   }
 
+  tradingStageSteps(stage: FormGroup): FormArray<FormGroup> {
+    return stage.get('steps') as FormArray<FormGroup>;
+  }
+
+  tradingStageOrders(step: FormGroup): FormArray<FormGroup> {
+    return step.get('orders') as FormArray<FormGroup>;
+  }
+
+  tradingStageStepTotalTp(step: FormGroup): number {
+    return this.tradingStageOrders(step).controls.reduce(
+      (sum, order) => sum + Number(order.get('take_profit')?.value || 0), 0,
+    );
+  }
+
+  tradingStageStepMaxSl(step: FormGroup): number {
+    return Math.max(0, ...this.tradingStageOrders(step).controls.map(
+      (order) => Number(order.get('stop_loss')?.value || 0),
+    ));
+  }
+
+  get tradingStageDraftSteps(): FormArray<FormGroup> {
+    return this.tradingStageDraftForm.controls.steps;
+  }
+
+  openTradingStageDialog(): void {
+    const number = this.tradingStagesForm.length + 1;
+    this.tradingStageDraftForm.reset({
+      name: `P${number}`,
+      cap_from: '',
+      cap_to: '',
+    });
+    this.tradingStageDraftSteps.clear();
+    this.addTradingStageDraftStep();
+    this.editingTradingStageIndex.set(null);
+    this.showTradingStageDialog.set(true);
+  }
+
+  editTradingStage(index: number): void {
+    const stage = this.tradingStagesForm.at(index).getRawValue();
+    this.tradingStageDraftForm.reset({
+      name: stage.name,
+      cap_from: stage.cap_from,
+      cap_to: stage.cap_to,
+    });
+    this.tradingStageDraftSteps.clear();
+    stage.steps.forEach((step: any) => this.tradingStageDraftSteps.push(this.tradingStageStepGroup(step)));
+    this.editingTradingStageIndex.set(index);
+    this.showTradingStageDialog.set(true);
+  }
+
+  closeTradingStageDialog(): void {
+    this.showTradingStageDialog.set(false);
+    this.editingTradingStageIndex.set(null);
+  }
+
+  addTradingStageDraftStep(): void {
+    const stageName = this.tradingStageDraftForm.controls.name.value || `P${this.tradingStagesForm.length + 1}`;
+    this.tradingStageDraftSteps.push(this.tradingStageStepGroup({
+      name: `${stageName}.${this.tradingStageDraftSteps.length + 1}`,
+    }));
+  }
+
+  removeTradingStageDraftStep(index: number): void {
+    if (this.tradingStageDraftSteps.length > 1) this.tradingStageDraftSteps.removeAt(index);
+  }
+
+  confirmTradingStage(): void {
+    if (this.tradingStageDraftForm.invalid) {
+      this.tradingStageDraftForm.markAllAsTouched();
+      this.showToast('Vui lòng nhập đủ min/max cap và thông tin của 2 lệnh', true);
+      return;
+    }
+    const value = this.tradingStageDraftForm.getRawValue();
+    if (Number(value.cap_from) >= Number(value.cap_to)) {
+      this.showToast('Vốn kết thúc phải lớn hơn vốn bắt đầu', true);
+      return;
+    }
+    const stage: Partial<TradingStage> = {
+      name: value.name || '',
+      cap_from: value.cap_from,
+      cap_to: value.cap_to,
+      steps: value.steps as any,
+    };
+    const previousStages = structuredClone(this.tradingStagesForm.getRawValue());
+    const editingIndex = this.editingTradingStageIndex();
+    if (editingIndex == null) {
+      this.addTradingStage(stage);
+    } else {
+      const id = this.tradingStagesForm.at(editingIndex).get('id')?.value;
+      this.tradingStagesForm.removeAt(editingIndex);
+      this.tradingStagesForm.insert(editingIndex, this.tradingStageGroup({ ...stage, id }));
+    }
+    this.saveTradingStages(
+      () => this.closeTradingStageDialog(),
+      () => this.restoreTradingStageForms(previousStages as TradingStage[]),
+    );
+  }
+
+  addTradingStage(stage?: Partial<TradingStage>): void {
+    this.tradingStagesForm.push(this.tradingStageGroup(stage));
+  }
+
+  private tradingStageGroup(stage?: Partial<TradingStage>): FormGroup {
+    const number = this.tradingStagesForm.length + 1;
+    const group = this.fb.group({
+      id: [stage?.id || this.newId()],
+      name: [stage?.name || `P${number}`, Validators.required],
+      cap_from: [String(stage?.cap_from ?? ''), Validators.required],
+      cap_to: [String(stage?.cap_to ?? ''), Validators.required],
+      steps: this.fb.array<FormGroup>([]),
+    });
+    const steps = stage?.steps?.length ? stage.steps : [{}];
+    steps.forEach((step) => this.addTradingStageStep(group, step));
+    return group;
+  }
+
+  addTradingStageStep(stage: FormGroup, step: any = {}): void {
+    const steps = this.tradingStageSteps(stage);
+    const stageName = String(stage.get('name')?.value || `P${this.tradingStagesForm.controls.indexOf(stage) + 1}`);
+    steps.push(this.tradingStageStepGroup({
+      ...step,
+      name: step.name || `${stageName}.${steps.length + 1}`,
+    }));
+  }
+
+  private tradingStageStepGroup(step: any = {}): FormGroup {
+    const group = this.fb.group({
+      id: [step.id || this.newId()],
+      name: [step.name || '', Validators.required],
+      orders: this.fb.array<FormGroup>([]),
+    });
+    const orders = Array.isArray(step.orders) ? step.orders : [
+      { size: step.size, take_profit: step.target ?? step.take_profit, stop_loss: step.stop_loss },
+      {},
+    ];
+    for (let index = 0; index < 2; index += 1) {
+      const order = orders[index] || {};
+      (group.controls.orders as FormArray<FormGroup>).push(this.fb.group({
+        id: [order.id || this.newId()],
+        size: [String(order.size ?? ''), Validators.required],
+        take_profit: [String(order.take_profit ?? ''), Validators.required],
+        stop_loss: [String(order.stop_loss ?? ''), Validators.required],
+      }));
+    }
+    return group;
+  }
+
+  removeTradingStage(index: number): void {
+    const previousStages = structuredClone(this.tradingStagesForm.getRawValue());
+    this.tradingStagesForm.removeAt(index);
+    this.saveTradingStages(undefined, () => this.restoreTradingStageForms(previousStages as TradingStage[]));
+  }
+
+  removeTradingStageStep(stage: FormGroup, index: number): void {
+    const steps = this.tradingStageSteps(stage);
+    if (steps.length > 1) steps.removeAt(index);
+  }
+
+  saveTradingStages(onSuccess?: () => void, onError?: () => void): void {
+    if (this.tradingStagesForm.invalid) {
+      this.tradingStagesForm.markAllAsTouched();
+      this.showToast('Vui lòng nhập đủ min/max cap và thông tin của 2 lệnh', true);
+      return;
+    }
+    const stages = this.tradingStagesForm.getRawValue().map((stage: any) => ({
+      ...stage,
+      cap_from: this.parseNumber(stage.cap_from),
+      cap_to: this.parseNumber(stage.cap_to),
+      steps: stage.steps.map((step: any) => ({
+        ...step,
+        orders: step.orders.map((order: any) => ({
+          ...order,
+          size: this.parseNumber(order.size),
+          take_profit: this.parseNumber(order.take_profit),
+          stop_loss: this.parseNumber(order.stop_loss),
+        })),
+      })),
+    }));
+    this.api.put<{ stages: TradingStage[] }>('/api/trading/stages', { stages }).subscribe({
+      next: (result) => {
+        this.loadTradingStages(result.stages || []);
+        this.showToast('Đã lưu các giai đoạn giao dịch');
+        onSuccess?.();
+      },
+      error: (error) => {
+        onError?.();
+        const message = String(error?.message || '');
+        this.showToast(
+          message.includes('Giá trị số là bắt buộc')
+            ? 'Backend đang dùng cấu trúc giai đoạn cũ. Vui lòng khởi động lại dashboard rồi thử lại.'
+            : message || 'Không lưu được giai đoạn',
+          true,
+        );
+      },
+    });
+  }
+
+  private restoreTradingStageForms(stages: TradingStage[]): void {
+    this.tradingStagesForm.clear();
+    stages.forEach((stage) => this.addTradingStage(stage));
+  }
+
+  private loadTradingStages(stages: TradingStage[]): void {
+    this.tradingStages.set(stages);
+    this.tradingStagesForm.clear();
+    stages.forEach((stage) => this.addTradingStage(stage));
+  }
+
   setMainTab(tab: MainTab): void {
     this.mainTab.set(tab);
   }
@@ -309,6 +528,7 @@ export class AppComponent implements OnInit {
       dailyPlans: this.api.get<{ daily_plans: Record<string, DailyPlan> }>(
         '/api/trading/daily-plans',
       ),
+      tradingStages: this.api.get<{ stages: TradingStage[] }>('/api/trading/stages'),
       trades: this.api.get<any>('/api/trading/trades'),
       cashFlows: this.api.get<{ cash_flows: any[] }>('/api/trading/cash-flows'),
       news: this.api.get<any>('/api/market/news'),
@@ -318,6 +538,7 @@ export class AppComponent implements OnInit {
         settings,
         levels,
         dailyPlans,
+        tradingStages,
         trades,
         cashFlows,
         news,
@@ -332,6 +553,7 @@ export class AppComponent implements OnInit {
         });
         this.levels.set(levels.levels || []);
         this.dailyPlans.set(dailyPlans.daily_plans || {});
+        this.loadTradingStages(tradingStages.stages || []);
         this.loadDailyIntoForm(this.selectedDailyDate());
         this.trades.set(trades.trades || []);
         this.tradeStats.set(trades);

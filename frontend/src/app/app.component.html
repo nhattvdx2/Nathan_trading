@@ -220,6 +220,60 @@
   </div>
 
   <div
+    *ngIf="showTradingStageDialog()"
+    class="fixed inset-0 z-30 overflow-y-auto bg-black/70 p-6"
+  >
+    <form
+      class="mx-auto max-w-4xl rounded-2xl border border-border bg-surface p-6"
+      [formGroup]="tradingStageDraftForm"
+      (ngSubmit)="confirmTradingStage()"
+    >
+      <div class="mb-5 flex items-start justify-between border-b border-border pb-4">
+        <div>
+          <p class="eyebrow">Lộ trình tăng vốn</p>
+          <h2 class="text-3xl font-black">{{ editingTradingStageIndex() == null ? "Tạo giai đoạn giao dịch" : "Sửa giai đoạn giao dịch" }}</h2>
+        </div>
+        <button type="button" class="button-secondary" (click)="closeTradingStageDialog()">×</button>
+      </div>
+      <div class="grid gap-4 md:grid-cols-3">
+        <label class="label">Tên giai đoạn<input class="field" formControlName="name" placeholder="P1" /></label>
+        <label class="label">Min cap<input class="field" formControlName="cap_from" inputmode="decimal" /></label>
+        <label class="label">Max cap<input class="field" formControlName="cap_to" inputmode="decimal" /></label>
+      </div>
+      <div class="mt-6" formArrayName="steps">
+        <div class="mb-3 flex items-center justify-between">
+          <h3 class="text-xl font-black">Các chặng giao dịch</h3>
+          <button type="button" class="button-secondary" (click)="addTradingStageDraftStep()">+ Thêm chặng</button>
+        </div>
+        <div
+          *ngFor="let step of tradingStageDraftSteps.controls; let i = index"
+          class="mb-3 rounded-xl border border-border p-4"
+          [formGroupName]="i"
+        >
+          <div class="mb-4 grid items-end gap-3 md:grid-cols-[1fr_auto_auto_auto]">
+            <label class="label">Tên chặng<input class="field" formControlName="name" placeholder="P1.1" /></label>
+            <div class="label">TP chặng<strong class="field flex items-center">{{ tradingStageStepTotalTp(step) }}</strong></div>
+            <div class="label">SL chặng<strong class="field flex items-center">{{ tradingStageStepMaxSl(step) }}</strong></div>
+            <button type="button" class="button-secondary" [disabled]="tradingStageDraftSteps.length === 1" (click)="removeTradingStageDraftStep(i)">×</button>
+          </div>
+          <div class="grid gap-3" formArrayName="orders">
+            <div *ngFor="let order of tradingStageOrders(step).controls; let orderIndex = index" class="grid gap-3 md:grid-cols-[80px_1fr_1fr_1fr]" [formGroupName]="orderIndex">
+              <strong class="self-center">Lệnh {{ orderIndex + 1 }}</strong>
+              <label class="label">Size<input class="field" formControlName="size" inputmode="decimal" /></label>
+              <label class="label">TP<input class="field" formControlName="take_profit" inputmode="decimal" /></label>
+              <label class="label">SL<input class="field" formControlName="stop_loss" inputmode="decimal" /></label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end gap-3">
+        <button type="button" class="button-secondary" (click)="closeTradingStageDialog()">Hủy</button>
+        <button class="button-primary">{{ editingTradingStageIndex() == null ? "Thêm giai đoạn" : "Cập nhật giai đoạn" }}</button>
+      </div>
+    </form>
+  </div>
+
+  <div
     *ngIf="showTradeDialog()"
     class="fixed inset-0 z-30 overflow-y-auto bg-black/70 p-6"
   >
