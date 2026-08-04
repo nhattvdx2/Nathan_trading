@@ -393,7 +393,7 @@ def enrich_trades(trades: list[dict[str, Any]], initial_cap: float, cash_flows: 
         trade = item
         sign = 1 if trade["direction"] == "buy" else -1
         gross = (trade["close_price"] - trade["open_price"]) * sign * trade["size"] * trade["contract_size"]
-        pnl = gross - trade["fee"]
+        pnl = gross + trade["fee"]
         cap += pnl
         current = by_id[trade["id"]]
         current["pnl"] = round(pnl, 10)

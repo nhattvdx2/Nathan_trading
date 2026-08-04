@@ -164,10 +164,10 @@ class TradingJournalStoreTests(unittest.TestCase):
             ))
             result = store.list_trades()["trades"]
             chronological = sorted(result, key=lambda item: item["closed_at"])
-            self.assertEqual(9, chronological[0]["pnl"])
-            self.assertEqual(1009, chronological[0]["cap_after"])
+            self.assertEqual(11, chronological[0]["pnl"])
+            self.assertEqual(1011, chronological[0]["cap_after"])
             self.assertEqual(10, chronological[1]["pnl"])
-            self.assertEqual(1019, chronological[1]["cap_after"])
+            self.assertEqual(1021, chronological[1]["cap_after"])
             self.assertEqual(120, chronological[0]["holding_minutes"])
             self.assertEqual("Short", chronological[1]["note"])
 
@@ -182,7 +182,7 @@ class TradingJournalStoreTests(unittest.TestCase):
             payload = trade_payload(note="Updated note")
             updated = store.update_trade(created["id"], payload)
             self.assertEqual(100, updated["contract_size"])
-            self.assertEqual(9, store.list_trades()["trades"][0]["pnl"])
+            self.assertEqual(11, store.list_trades()["trades"][0]["pnl"])
 
     def test_open_trade_has_no_derived_values(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -204,8 +204,8 @@ class TradingJournalStoreTests(unittest.TestCase):
             self.assertEqual(1, len(rows))
             self.assertNotIn("id", rows[0])
             self.assertEqual("XAU", rows[0]["symbol"])
-            self.assertEqual(9, float(rows[0]["pnl"]))
-            self.assertEqual(1009, float(rows[0]["cap_after"]))
+            self.assertEqual(11, float(rows[0]["pnl"]))
+            self.assertEqual(1011, float(rows[0]["cap_after"]))
 
     def test_import_trades_csv_creates_and_updates_by_id(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -223,7 +223,7 @@ class TradingJournalStoreTests(unittest.TestCase):
             self.assertEqual({"imported": 1, "updated": 1}, result)
             self.assertEqual(2, len(trades))
             updated = next(item for item in trades if item["id"] == first["id"])
-            self.assertEqual(19, updated["pnl"])
+            self.assertEqual(21, updated["pnl"])
             self.assertEqual("Updated ignored-derived", updated["note"])
 
     def test_import_trades_csv_does_not_require_id_column(self):
@@ -358,7 +358,7 @@ class TradingJournalStoreTests(unittest.TestCase):
             first = store.create_trade(trade_payload())
             store.create_trade(trade_payload(opened_at="2026-06-20T11:00", closed_at="2026-06-20T12:00"))
             store.delete_trade(first["id"])
-            self.assertEqual(1009, store.list_trades()["trades"][0]["cap_after"])
+            self.assertEqual(1011, store.list_trades()["trades"][0]["cap_after"])
 
     def test_delete_all_trades_clears_history_and_returns_count(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -381,17 +381,17 @@ class TradingJournalStoreTests(unittest.TestCase):
             store.create_trade(trade_payload())
 
             result = store.list_trades()
-            self.assertEqual(1209, result["trades"][0]["cap_after"])
-            self.assertEqual(1159, result["current_cap"])
+            self.assertEqual(1211, result["trades"][0]["cap_after"])
+            self.assertEqual(1161, result["current_cap"])
             self.assertEqual(150, result["cash_flow_net"])
 
             updated = store.update_cash_flow(withdrawal["id"], {"occurred_at": "2026-06-20T11:00", "direction": "withdraw", "amount": 25})
             self.assertEqual(25, updated["amount"])
-            self.assertEqual(1184, store.list_trades()["current_cap"])
+            self.assertEqual(1186, store.list_trades()["current_cap"])
             self.assertEqual(2, len(store.list_cash_flows()))
 
             self.assertTrue(store.delete_cash_flow(deposit["id"]))
-            self.assertEqual(984, store.list_trades()["current_cap"])
+            self.assertEqual(986, store.list_trades()["current_cap"])
 
 
 if __name__ == "__main__":
