@@ -105,6 +105,7 @@ export class AppComponent implements OnInit {
   readonly today = new Date().toISOString().slice(0, 10);
   readonly phaseNames = ['p1', 'p2', 'p3'] as const;
   readonly symbols = ['XAU', 'NAS100', 'SP500'] as const;
+  readonly time24Pattern = /^([01]\d|2[0-3]):[0-5]\d$/;
 
   readonly savedNews = computed(() =>
     this.marketNews().filter((item) => item.saved),
@@ -262,13 +263,16 @@ export class AppComponent implements OnInit {
 
   readonly tradeForm = this.fb.group({
     date: [this.today, Validators.required],
-    open_time: ['08:00', Validators.required],
+    open_time: [
+      '08:00',
+      [Validators.required, Validators.pattern(this.time24Pattern)],
+    ],
     symbol: ['XAU', Validators.required],
     direction: ['buy', Validators.required],
     size: ['0.01', Validators.required],
     open_price: ['', Validators.required],
     close_date: [''],
-    close_time: [''],
+    close_time: ['', Validators.pattern(this.time24Pattern)],
     close_price: [''],
     fee: ['0', Validators.required],
     note: [''],
@@ -276,7 +280,10 @@ export class AppComponent implements OnInit {
 
   readonly cashForm = this.fb.group({
     date: [this.today, Validators.required],
-    time: ['08:00', Validators.required],
+    time: [
+      '08:00',
+      [Validators.required, Validators.pattern(this.time24Pattern)],
+    ],
     direction: ['deposit', Validators.required],
     amount: ['', Validators.required],
   });
@@ -1845,7 +1852,7 @@ export class AppComponent implements OnInit {
       currentCap,
       target,
       pnl,
-      targetRemaining: target - pnl,
+      targetRemaining: Math.max(0, target - pnl),
       wins: closed.filter((trade) => Number(trade.pnl) > 0).length,
       losses: closed.filter((trade) => Number(trade.pnl) < 0).length,
       closed: closed.length,
@@ -2015,8 +2022,14 @@ export class AppComponent implements OnInit {
     const flatPlan = plan as any;
     return this.fb.group({
       id: [plan?.id || this.newId()],
-      start_time: [plan?.start_time || ''],
-      end_time: [plan?.end_time || ''],
+      start_time: [
+        plan?.start_time || '',
+        [Validators.required, Validators.pattern(this.time24Pattern)],
+      ],
+      end_time: [
+        plan?.end_time || '',
+        [Validators.required, Validators.pattern(this.time24Pattern)],
+      ],
       target: [String(plan?.target ?? '')],
       max_drawdown: [String(plan?.max_drawdown ?? '')],
       max_trades: [String(plan?.max_trades ?? '')],
@@ -2037,8 +2050,8 @@ export class AppComponent implements OnInit {
 
   private phaseGroup() {
     return this.fb.group({
-      entry_start: [''],
-      entry_end: [''],
+      entry_start: ['', Validators.pattern(this.time24Pattern)],
+      entry_end: ['', Validators.pattern(this.time24Pattern)],
       target_expect_from: [''],
       target_expect_to: [''],
       max_drawdown: [''],

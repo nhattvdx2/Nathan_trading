@@ -74,10 +74,10 @@
           </h3>
           <div class="grid gap-3 md:grid-cols-2">
             <label class="label"
-              >Từ<input class="field" type="time" formControlName="entry_start"
+              >Từ<input class="field" type="text" maxlength="5" placeholder="HH:mm" title="Định dạng 24 giờ: HH:mm" formControlName="entry_start"
             /></label>
             <label class="label"
-              >Đến<input class="field" type="time" formControlName="entry_end"
+              >Đến<input class="field" type="text" maxlength="5" placeholder="HH:mm" title="Định dạng 24 giờ: HH:mm" formControlName="entry_end"
             /></label>
             <label class="label"
               >Target From<input
@@ -150,10 +150,10 @@
       <input type="hidden" formControlName="id" />
       <div class="grid gap-4 md:grid-cols-4">
         <label class="label"
-          >Bắt đầu<input class="field" type="time" formControlName="start_time"
+          >Bắt đầu<input class="field" type="text" maxlength="5" placeholder="HH:mm" title="Định dạng 24 giờ: HH:mm" formControlName="start_time"
         /></label>
         <label class="label"
-          >Kết thúc<input class="field" type="time" formControlName="end_time"
+          >Kết thúc<input class="field" type="text" maxlength="5" placeholder="HH:mm" title="Định dạng 24 giờ: HH:mm" formControlName="end_time"
         /></label>
         <label class="label"
           >Target<input class="field" formControlName="target" inputmode="decimal"
@@ -330,7 +330,7 @@
           </div>
         </div>
         <label class="label"
-          >Giờ mở<input class="field" type="time" formControlName="open_time"
+          >Giờ mở<input class="field" type="text" maxlength="5" placeholder="HH:mm" title="Định dạng 24 giờ: HH:mm" formControlName="open_time"
         /></label>
         <label class="label"
           >Cặp<select class="field" formControlName="symbol">
@@ -388,7 +388,10 @@
         <label class="label"
           >Giờ đóng<input
             class="field"
-            type="time"
+            type="text"
+            maxlength="5"
+            placeholder="HH:mm"
+            title="Định dạng 24 giờ: HH:mm"
             formControlName="close_time"
         /></label>
         <label class="label"
@@ -444,7 +447,7 @@
           >Ngày<input class="field" type="date" formControlName="date"
         /></label>
         <label class="label"
-          >Giờ<input class="field" type="time" formControlName="time"
+          >Giờ<input class="field" type="text" maxlength="5" placeholder="HH:mm" title="Định dạng 24 giờ: HH:mm" formControlName="time"
         /></label>
         <label class="label"
           >Loại<select class="field" formControlName="direction">
