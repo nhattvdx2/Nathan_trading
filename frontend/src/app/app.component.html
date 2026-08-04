@@ -395,7 +395,11 @@
           >Giá closed<input class="field" formControlName="close_price"
         /></label>
         <label class="label"
-          >Fee ($)<input class="field" formControlName="fee"
+          >Fee ($)<input
+            class="field"
+            type="number"
+            step="any"
+            formControlName="fee"
         /></label>
         <label class="label md:col-span-2"
           >Chú thích<textarea

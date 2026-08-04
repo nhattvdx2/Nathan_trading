@@ -292,7 +292,7 @@ def normalize_trade(
         "opened_at": opened_at,
         "closed_at": closed_at,
         "close_price": close_price,
-        "fee": _number(payload.get("fee", 0), required=True),
+        "fee": _number(payload.get("fee", 0), -1_000_000_000, required=True),
         "note": _text(payload.get("note"), 2000),
         "contract_size": existing.get("contract_size") if existing and existing.get("symbol") == symbol else settings["contract_sizes"][symbol],
         "created_at": created_at,

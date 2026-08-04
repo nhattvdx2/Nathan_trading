@@ -24,6 +24,12 @@ def trade_payload(**overrides):
 
 
 class TradingJournalStoreTests(unittest.TestCase):
+    def test_trade_accepts_negative_fee(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            trade = store.create_trade(trade_payload(fee=-2.5))
+            self.assertEqual(-2.5, trade["fee"])
+
     def test_trading_stages_are_validated_and_persisted(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TradingJournalStore(Path(directory) / "journal.json")
