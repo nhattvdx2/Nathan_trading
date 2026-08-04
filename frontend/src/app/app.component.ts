@@ -995,6 +995,9 @@ export class AppComponent implements OnInit {
         hourly_trade_limit: '4',
         allow_pyramiding: false,
         strategy: '',
+        XAU_enabled: true,
+        NAS100_enabled: true,
+        SP500_enabled: true,
         XAU: '0.01',
         NAS100: '0.1',
         SP500: '0.1',
@@ -1038,9 +1041,13 @@ export class AppComponent implements OnInit {
         allow_pyramiding: Boolean(plan.allow_pyramiding),
         strategy: plan.strategy || '',
         instruments: {
-          XAU: this.parseNumber(plan.XAU),
-          NAS100: this.parseNumber(plan.NAS100),
-          SP500: this.parseNumber(plan.SP500),
+          ...(plan.XAU_enabled ? { XAU: this.parseNumber(plan.XAU) } : {}),
+          ...(plan.NAS100_enabled
+            ? { NAS100: this.parseNumber(plan.NAS100) }
+            : {}),
+          ...(plan.SP500_enabled
+            ? { SP500: this.parseNumber(plan.SP500) }
+            : {}),
         },
         warnings: this.computeHourlyPlanWarnings(
           plan,
@@ -1810,10 +1817,11 @@ export class AppComponent implements OnInit {
 
   visiblePlanSizes(plan: any): Array<{ label: string; value: string }> {
     return [
-      { label: 'XAU', value: String(plan?.XAU ?? '') },
-      { label: 'NAS100', value: String(plan?.NAS100 ?? '') },
-      { label: 'S&P 500', value: String(plan?.SP500 ?? '') },
+      { label: 'XAU', value: String(plan?.XAU ?? ''), enabled: plan?.XAU_enabled !== false },
+      { label: 'NAS100', value: String(plan?.NAS100 ?? ''), enabled: plan?.NAS100_enabled !== false },
+      { label: 'S&P 500', value: String(plan?.SP500 ?? ''), enabled: plan?.SP500_enabled !== false },
     ].filter((item) => {
+      if (!item.enabled) return false;
       const text = item.value.trim();
       if (!text) return false;
       return Number(text.replace(',', '.')) !== 0;
@@ -2020,6 +2028,10 @@ export class AppComponent implements OnInit {
 
   private hourlyPlanGroup(plan?: Partial<HourlyPlan>): FormGroup {
     const flatPlan = plan as any;
+    const hasInstrument = (symbol: string): boolean =>
+      !plan ||
+      Object.prototype.hasOwnProperty.call(plan.instruments || {}, symbol) ||
+      Object.prototype.hasOwnProperty.call(flatPlan, symbol);
     return this.fb.group({
       id: [plan?.id || this.newId()],
       start_time: [
@@ -2037,6 +2049,9 @@ export class AppComponent implements OnInit {
       hourly_trade_limit: [String(plan?.hourly_trade_limit ?? '')],
       allow_pyramiding: [Boolean(plan?.allow_pyramiding)],
       strategy: [plan?.strategy || ''],
+      XAU_enabled: [hasInstrument('XAU')],
+      NAS100_enabled: [hasInstrument('NAS100')],
+      SP500_enabled: [hasInstrument('SP500')],
       XAU: [String(plan?.instruments?.['XAU'] ?? flatPlan?.XAU ?? '0.01')],
       NAS100: [
         String(plan?.instruments?.['NAS100'] ?? flatPlan?.NAS100 ?? '0.1'),

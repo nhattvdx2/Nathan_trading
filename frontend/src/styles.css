@@ -144,3 +144,86 @@ b {
 .text-xs.font-bold {
   font-weight: 520;
 }
+
+@media (max-width: 760px) {
+  html {
+    font-size: 14px;
+  }
+
+  body {
+    font-size: 14px;
+    line-height: 1.45;
+    font-weight: 400;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-black {
+    font-weight: 600 !important;
+  }
+
+  h1,
+  .text-3xl,
+  .text-3xl.font-black {
+    font-size: 1.55rem !important;
+    line-height: 1.2 !important;
+  }
+
+  h2,
+  .text-2xl,
+  .text-2xl.font-black {
+    font-size: 1.3rem !important;
+    line-height: 1.25 !important;
+  }
+
+  h3,
+  .text-xl {
+    font-size: 1.12rem !important;
+  }
+
+  strong,
+  b {
+    font-weight: 580 !important;
+  }
+
+  button,
+  .font-bold,
+  .font-semibold,
+  .font-extrabold {
+    font-weight: 540 !important;
+  }
+
+  small,
+  p,
+  td,
+  th,
+  label,
+  select,
+  input,
+  textarea {
+    font-weight: 400;
+  }
+
+  .button,
+  .field {
+    font-size: 0.82rem;
+  }
+
+  .label {
+    font-size: 0.74rem;
+    font-weight: 440;
+  }
+
+  .eyebrow {
+    font-size: 0.82rem;
+    font-weight: 500;
+  }
+}
+
+@media (max-width: 390px) {
+  html {
+    font-size: 13.5px;
+  }
+}

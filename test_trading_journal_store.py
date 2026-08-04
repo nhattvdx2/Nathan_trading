@@ -101,6 +101,22 @@ class TradingJournalStoreTests(unittest.TestCase):
             self.assertTrue(store.delete_daily_plan("2026-06-22"))
             self.assertEqual({}, store.list_daily_plans())
 
+    def test_hourly_plan_only_persists_selected_instruments(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TradingJournalStore(Path(directory) / "journal.json")
+            selected_only = store.set_daily_plan({
+                "date": "2026-06-23",
+                "hourly_plans": [{
+                    "start_time": "08:00",
+                    "end_time": "12:00",
+                    "instruments": {"XAU": 0.02},
+                }],
+            })
+            self.assertEqual(
+                {"XAU": 0.02},
+                selected_only["hourly_plans"][0]["instruments"],
+            )
+
     def test_daily_profit_plan_rejects_invalid_values(self):
         with tempfile.TemporaryDirectory() as directory:
             store = TradingJournalStore(Path(directory) / "journal.json")

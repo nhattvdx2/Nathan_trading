@@ -205,14 +205,12 @@ def _normalize_hourly_plan(payload: Any) -> dict[str, Any]:
     instruments_raw = instruments_raw if isinstance(instruments_raw, dict) else {}
     instruments = {}
     for symbol in SYMBOLS:
+        if symbol not in instruments_raw:
+            continue
         value = instruments_raw.get(symbol)
         if isinstance(value, dict):
             value = value.get("size")
-        instruments[symbol] = _number(
-            value if value not in (None, "") else DEFAULT_SIZES[symbol],
-            0,
-            required=True,
-        )
+        instruments[symbol] = _number(value, 0, required=True)
     warnings_raw = raw.get("warnings")
     warnings_raw = warnings_raw if isinstance(warnings_raw, list) else []
     warnings = []

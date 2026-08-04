@@ -188,21 +188,24 @@
             <option [ngValue]="true">Có</option>
           </select></label
         >
-        <label class="label"
-          >Size XAU<input class="field" formControlName="XAU" inputmode="decimal"
-        /></label>
-        <label class="label"
-          >Size NAS100<input
-            class="field"
-            formControlName="NAS100"
-            inputmode="decimal"
-        /></label>
-        <label class="label"
-          >Size S&P 500<input
-            class="field"
-            formControlName="SP500"
-            inputmode="decimal"
-        /></label>
+        <label class="label content-start self-start">
+          <span class="flex items-center gap-2">
+            <input type="checkbox" formControlName="XAU_enabled" /> Size XAU
+          </span>
+          <input *ngIf="hourlyForm.controls['XAU_enabled'].value" class="field" formControlName="XAU" inputmode="decimal" />
+        </label>
+        <label class="label content-start self-start">
+          <span class="flex items-center gap-2">
+            <input type="checkbox" formControlName="NAS100_enabled" /> Size NAS100
+          </span>
+          <input *ngIf="hourlyForm.controls['NAS100_enabled'].value" class="field" formControlName="NAS100" inputmode="decimal" />
+        </label>
+        <label class="label content-start self-start">
+          <span class="flex items-center gap-2">
+            <input type="checkbox" formControlName="SP500_enabled" /> Size S&P 500
+          </span>
+          <input *ngIf="hourlyForm.controls['SP500_enabled'].value" class="field" formControlName="SP500" inputmode="decimal" />
+        </label>
         <label class="label md:col-span-4"
           >Chiến lược giao dịch<textarea
             class="field min-h-24"
