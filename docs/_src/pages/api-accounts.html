@@ -1,0 +1,204 @@
+<header class="masthead">
+  <div class="eyebrow">Thiết kế API · nhóm chức năng</div>
+  <h1>Tài khoản và dòng vốn</h1>
+  <p class="standfirst">Vốn hiện có là con số quan trọng nhất của toàn ứng dụng, và nó không được lưu ở đâu cả. Bốn thành phần, một truy vấn, một hàm — tài liệu này viết ra chỗ duy nhất được phép tính nó.</p>
+  <div class="facts">
+    <div>Router<b>app/api/v1/accounts.py</b></div>
+    <div>Service<b>account_service</b></div>
+    <div>Bảng<b>accounts · cash_flows · trades · quotes</b></div>
+    <div>Màn hình<b>Tổng quan · Báo cáo</b></div>
+  </div>
+</header>
+
+<section id="tong-quat">
+  <div class="sec-head">
+    <div class="sec-route">tổng quát</div>
+    <h2>Bốn endpoint</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Phương thức</th><th>Đường dẫn</th><th>Trả về</th></tr></thead>
+      <tbody>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/account</td><td>200 — thông tin tài khoản và vốn hiện có</td></tr>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/cash-flows</td><td>200 — danh sách nạp rút, có phân trang</td></tr>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/cash-flows</td><td>201 — bản ghi vừa tạo</td></tr>
+        <tr><td><span class="chip c-del">DELETE</span></td><td class="k m">/api/v1/cash-flows/{id}</td><td>204</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Không có màn hình nào cho nhóm này — và nó vẫn phải có</div>
+    <p>Bản thiết kế bảy màn hình không có chỗ nào nạp rút vốn. Nhưng <code>cash_flows</code> nằm trong lược đồ và là một trong bốn thành phần của vốn hiện có, nên <strong>không có endpoint nghĩa là không có cách nào nhập dữ liệu vào đó</strong> ngoài sửa cơ sở dữ liệu bằng tay. Bốn endpoint ở đây là mức tối thiểu để bảng đó dùng được, chờ tới khi có màn hình.</p>
+    <p><code>GET /account</code> thì ngược lại — nó gần như trùng với <code>cards.equity</code> ở <code>/overview</code>. Giữ riêng vì hai lý do: màn hình Báo cáo cần vốn hiện có mà không cần năm khối kia, và nó là chỗ để kiểm chứng con số khi hai màn hình hiện lệch nhau.</p>
+  </div>
+</section>
+
+<section id="von">
+  <div class="sec-head">
+    <div class="sec-route">GET /account</div>
+    <h2>Vốn hiện có</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/account</span></div>
+  <pre><span class="cm">// nhận về 200</span>
+{
+  "id": "a_01",
+  "name": "Tài khoản chính",
+  "baseCurrency": "USD",
+  "initialCapital": 50000.00,
+  "createdAt": "2026-01-04T00:00:00Z",
+  "equity": 52035.00,
+  "breakdown": {
+    "initialCapital": 50000.00,
+    "netCashFlow": 0.00,        <span class="cm">// nạp trừ rút</span>
+    "realizedPnl": 1866.00,     <span class="cm">// ĐÃ trừ phí</span>
+    "floatingPnl": 169.00       <span class="cm">// từ lệnh đang mở, tính theo quotes.mid</span>
+  },
+  "quotesStale": false,
+  "asOf": "2026-08-22T04:12:00Z"
+}</pre>
+
+  <h3>Bốn thành phần</h3>
+  <pre>equity = initial_capital
+       + Σ(cash_flows: deposit − withdraw)
+       + Σ(trades đã đóng: pnl − fee)
+       + Σ(trades đang mở: floating theo quotes.mid)</pre>
+
+  <pre>SELECT
+  a.initial_capital
+  + COALESCE((SELECT SUM(CASE WHEN direction = 'deposit' THEN amount ELSE -amount END)
+                FROM cash_flows WHERE account_id = a.id), 0)
+  + COALESCE((SELECT SUM(pnl - fee)
+                FROM trades WHERE account_id = a.id AND closed_at IS NOT NULL), 0)
+  + COALESCE((SELECT SUM(
+                CASE WHEN t.direction = 'buy'
+                     THEN (q.mid - t.open_price)
+                     ELSE (t.open_price - q.mid) END
+                * t.size * t.contract_size)
+                FROM trades t JOIN quotes q ON q.symbol_code = t.symbol_code
+               WHERE t.account_id = a.id AND t.closed_at IS NULL), 0)
+  AS equity
+FROM accounts a
+WHERE a.id = :account_id;</pre>
+
+  <div class="note warn">
+    <div class="note-label">Vốn hiện có không bao giờ là một cột</div>
+    <p>Một cột tổng sẽ lệch ngay lần đầu có ai đó ghi vào <code>trades</code> mà quên cập nhật nó — và “ai đó” gồm cả script chuyển dữ liệu, cả câu <code>UPDATE</code> chạy tay lúc sửa lỗi. Tính khi truy vấn thì con số luôn đúng theo định nghĩa, và bốn thành phần luôn cộng lại đúng bằng tổng.</p>
+    <p>Vì thế <strong><code>breakdown</code> đi kèm trong response</strong>. Khi người dùng hỏi “sao vốn của tôi lại là con số này”, câu trả lời nằm ngay trong cùng một response chứ không phải trong log của server.</p>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">JOIN quotes làm biến mất lệnh chưa có báo giá</div>
+    <p><code>JOIN quotes</code> ở nhánh thứ tư là <strong>inner join</strong>: lệnh đang mở của một mã chưa từng có báo giá sẽ bị bỏ khỏi tổng, im lặng. Đó là hành vi đúng — không có giá thì không tính được P&amp;L trôi, và đoán bằng giá vào lệnh nghĩa là báo cáo lãi lỗ bằng 0 cho một vị thế đang lỗ.</p>
+    <p>Nhưng nó phải <em>hiện ra</em>, không được im lặng. Service đếm số lệnh mở không khớp báo giá; lớn hơn 0 thì đặt <code>quotesStale: true</code> — cùng cờ mà báo giá quá hạn dùng. Giao diện đã biết cách hiển thị cờ đó.</p>
+  </div>
+</section>
+
+<section id="dong-von">
+  <div class="sec-head">
+    <div class="sec-route">/cash-flows</div>
+    <h2>Nạp và rút vốn</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/cash-flows?from=&amp;to=&amp;page=1&amp;pageSize=50</span></div>
+  <pre><span class="cm">// nhận về 200</span>
+{
+  "items": [
+    { "id": "cf_03", "occurredAt": "2026-06-01T02:00:00Z",
+      "direction": "deposit", "amount": 5000.00,
+      "note": "Nạp thêm sau tháng 5" }
+  ],
+  "summary": { "deposits": 55000.00, "withdrawals": 5000.00, "net": 50000.00 },
+  "page": 1, "pageSize": 50, "total": 3
+}</pre>
+
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/cash-flows</span></div>
+  <pre><span class="cm">// gửi đi</span>
+{
+  "occurredAt": "2026-06-01T02:00:00Z",
+  "direction": "deposit",
+  "amount": 5000,
+  "note": "Nạp thêm sau tháng 5"
+}
+
+<span class="cm">// nhận về 201 — bản ghi hoàn chỉnh</span></pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Trường</th><th>Kiểu</th><th>Ràng buộc</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">occurredAt</td><td class="m">ISO 8601 UTC</td><td>Bắt buộc. Được phép nằm trong quá khứ; <strong>không được ở tương lai</strong> quá <code>ctx.now</code>.</td></tr>
+        <tr><td class="k m">direction</td><td class="m">deposit · withdraw</td><td>Bắt buộc</td></tr>
+        <tr><td class="k m">amount</td><td class="m">number</td><td>Bắt buộc, <strong>luôn dương</strong> — dấu nằm ở <code>direction</code></td></tr>
+        <tr><td class="k m">note</td><td class="m">string</td><td>Tuỳ chọn, ≤ 200 ký tự</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Số dương cộng với hướng, không phải số có dấu</div>
+    <p>Lưu <code>-5000</code> cho khoản rút thì mọi truy vấn phải nhớ dấu, và một khoản rút ghi nhầm thành số dương sẽ im lặng biến thành khoản nạp. Với <code>direction</code> tách riêng, ghi sai hướng vẫn là ghi sai — nhưng nó là một giá trị enum nhìn thấy được, không phải một dấu trừ dễ rơi.</p>
+    <p>Ràng buộc <code>CHECK (amount &gt; 0)</code> trong lược đồ chốt lại điều đó ở tầng cuối cùng.</p>
+  </div>
+
+  <h3>Xoá</h3>
+  <div class="ep"><span class="chip c-del">DELETE</span><span class="path">/api/v1/cash-flows/{id}</span></div>
+  <p>Trả 204. Không tìm thấy hoặc thuộc tài khoản khác → 404. Không có nhánh 409 nào: dòng vốn không bị bản ghi nào tham chiếu tới, xoá nó chỉ làm vốn hiện có tính lại.</p>
+
+  <div class="note warn">
+    <div class="note-label">Xoá dòng vốn đổi mọi báo cáo trong quá khứ</div>
+    <p>Xoá một khoản nạp năm tháng trước làm đường cong vốn ở màn hình Báo cáo dịch xuống từ điểm đó trở đi. Đây không phải lỗi — số liệu mới đúng hơn — nhưng nó là thao tác không hoàn tác được và không có màn hình xác nhận nào ở phía backend. Khi có giao diện cho nhóm này, <strong>hộp xác nhận phải nêu ngày và số tiền</strong>, không chỉ hỏi “bạn có chắc không”.</p>
+  </div>
+</section>
+
+<section id="nhat-quan">
+  <div class="sec-head">
+    <div class="sec-route">nhất quán</div>
+    <h2>Ba màn hình cùng hiện vốn, một hàm tính</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Nơi hiện</th><th>Trường</th><th>Gọi hàm</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Tổng quan · thẻ Vốn hiện có</td><td class="m">cards.equity.amount</td><td class="m">account_service.equity(ctx)</td></tr>
+        <tr><td class="k">Báo cáo · đường cong vốn</td><td class="m">equity[].balance</td><td class="m">account_service.equity_series(ctx, …)</td></tr>
+        <tr><td class="k">Tài khoản</td><td class="m">equity</td><td class="m">account_service.equity(ctx)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Điểm cuối cùng của chuỗi <code>equity_series</code> phải bằng đúng giá trị mà <code>equity()</code> trả về, tới từng xu. Hai hàm khác nhau nên chúng có thể trôi khỏi nhau — <strong>viết một test khẳng định điều này</strong> và để nó chạy trên dữ liệu có đủ cả bốn thành phần.</p>
+
+  <div class="note">
+    <div class="note-label">Một khác biệt có chủ ý</div>
+    <p>Đường cong vốn ở Báo cáo là chuỗi <em>lịch sử</em>, dựng từ các sự kiện đã chốt: khoản nạp rút và lệnh đã đóng. Nó <strong>không cộng P&amp;L trôi</strong> vào các điểm trong quá khứ, vì P&amp;L trôi của một thời điểm đã qua không tồn tại — báo giá lúc đó không được lưu lại.</p>
+    <p>Nghĩa là điểm cuối của đường cong bằng <code>equity()</code> chỉ khi không có lệnh nào đang mở. Có lệnh mở thì hai số lệch nhau đúng bằng <code>floatingPnl</code>, và test phải khẳng định đúng như vậy chứ không phải khẳng định chúng bằng nhau.</p>
+  </div>
+</section>
+
+<section id="kiem-thu">
+  <div class="sec-head">
+    <div class="sec-route">kiểm thử</div>
+    <h2>Những gì test_accounts.py phải phủ</h2>
+  </div>
+
+  <ul>
+    <li>Tài khoản mới, chưa có lệnh nào → <code>equity</code> bằng đúng <code>initialCapital</code>, cả bốn thành phần trong <code>breakdown</code> đều đúng.</li>
+    <li>Một khoản nạp và một khoản rút → <code>netCashFlow</code> đúng bằng hiệu hai số.</li>
+    <li>Một lệnh đã đóng lãi 100 với phí 5 → <code>realizedPnl</code> bằng 95, không phải 100.</li>
+    <li>Một lệnh đang mở + báo giá → <code>floatingPnl</code> khác 0; xoá hàng báo giá → lệnh biến khỏi tổng và <code>quotesStale</code> bật lên <code>true</code>.</li>
+    <li><code>breakdown</code> cộng lại đúng bằng <code>equity</code> — kiểm với sai số 0.01.</li>
+    <li><code>amount</code> âm hoặc bằng 0 → 422.</li>
+    <li><code>occurredAt</code> ở tương lai → 422.</li>
+    <li>Xoá dòng vốn của tài khoản khác → 404, và hàng đó vẫn còn nguyên.</li>
+  </ul>
+</section>
+
+<footer>
+  <div>Meridian Journal · Tài khoản và dòng vốn</div>
+  <div>Màn hình: Tổng quan · Báo cáo</div>
+  <div>23/08/2026</div>
+</footer>

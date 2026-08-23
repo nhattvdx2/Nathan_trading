@@ -1,0 +1,494 @@
+<title>Cài đặt người dùng · Backend Meridian Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+
+<style>
+:root{
+  --bg:#070A11;
+  --surface:#101828;
+  --alt:#0C1120;
+  --border:#1E293B;
+  --ink:#E7E8EE;
+  --muted:#8B96AD;
+  --faint:#5E7488;
+  --accent:#2F6BFF;
+  --accent-tint:#101F3D;
+  --pos:#3DD9A4;
+  --pos-tint:#0F2A20;
+  --neg:#E8402C;
+  --neg-tint:#3A1620;
+  --warn:#E0942F;
+  --warn-tint:#2E2213;
+  --violet:#9B8CFF;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#F5F6FA;
+    --surface:#FFFFFF;
+    --alt:#F1F3F8;
+    --border:#E3E7F0;
+    --ink:#111827;
+    --muted:#6B7280;
+    --faint:#8A93A5;
+    --accent:#2453D6;
+    --accent-tint:#E7EDFD;
+    --pos:#0F9D74;
+    --pos-tint:#DCFCE9;
+    --neg:#D6331E;
+    --neg-tint:#FDE4E1;
+    --warn:#A9691A;
+    --warn-tint:#FBEEDA;
+    --violet:#6A57DE;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#F5F6FA;
+  --surface:#FFFFFF;
+  --alt:#F1F3F8;
+  --border:#E3E7F0;
+  --ink:#111827;
+  --muted:#6B7280;
+  --faint:#8A93A5;
+  --accent:#2453D6;
+  --accent-tint:#E7EDFD;
+  --pos:#0F9D74;
+  --pos-tint:#DCFCE9;
+  --neg:#D6331E;
+  --neg-tint:#FDE4E1;
+  --warn:#A9691A;
+  --warn-tint:#FBEEDA;
+  --violet:#6A57DE;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:"Manrope","Segoe UI",system-ui,sans-serif;
+  font-size:15px;
+  line-height:1.62;
+  -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+
+/* ---------- shell ---------- */
+.shell{
+  display:grid;
+  grid-template-columns:250px minmax(0,1fr);
+  max-width:1360px;
+  margin:0 auto;
+}
+.rail{
+  position:sticky;top:0;align-self:start;
+  height:100vh;overflow-y:auto;
+  padding:34px 22px 40px 28px;
+  border-right:1px solid var(--border);
+}
+.rail-brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.rail-mark{
+  width:26px;height:26px;border-radius:7px;background:var(--accent);color:#fff;
+  font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none;
+}
+.rail-name{font-size:13.5px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.rail-name span{display:block;color:var(--faint);font-weight:500;font-size:11px}
+.rail-group{
+  font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--faint);margin:24px 0 9px;
+}
+.rail a{
+  display:flex;align-items:baseline;gap:8px;
+  padding:5px 0;color:var(--muted);text-decoration:none;font-size:13px;font-weight:500;
+}
+.rail a:hover{color:var(--ink)}
+.rail a.here{color:var(--ink);font-weight:700}
+.rail a .r{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--faint);flex:none;
+}
+.rail a.here .r{color:var(--accent)}
+.rail .back{
+  display:inline-flex;align-items:center;gap:7px;margin-bottom:22px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;
+  color:var(--accent);text-decoration:none;
+}
+.rail .back:hover{text-decoration:underline}
+.main{padding:34px 40px 120px 44px;min-width:0}
+
+/* ---------- masthead ---------- */
+.masthead{border-bottom:1px solid var(--border);padding-bottom:26px;margin-bottom:8px}
+.eyebrow{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);
+  margin-bottom:14px;
+}
+h1{
+  font-size:clamp(1.65rem,3.2vw,2.25rem);font-weight:800;letter-spacing:-.028em;
+  line-height:1.1;margin:0 0 14px;text-wrap:balance;max-width:24ch;
+}
+.standfirst{color:var(--muted);font-size:16px;max-width:66ch;margin:0}
+.facts{
+  display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:20px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;color:var(--faint);
+}
+.facts b{display:block;color:var(--ink);font-weight:500;font-size:11.5px;margin-top:2px}
+
+/* ---------- sections ---------- */
+section{margin-top:52px;scroll-margin-top:24px}
+.sec-head{border-bottom:2px solid var(--ink);padding-bottom:9px;margin-bottom:20px}
+.sec-route{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:11px;color:var(--accent);letter-spacing:.04em;margin-bottom:5px;
+}
+h2{font-size:1.38rem;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.2;text-wrap:balance}
+h3{font-size:1.02rem;font-weight:700;letter-spacing:-.008em;margin:32px 0 10px;text-wrap:balance}
+h4{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--muted);margin:26px 0 9px;
+}
+p{margin:0 0 12px;max-width:74ch}
+ul,ol{margin:0 0 14px;padding-left:20px;max-width:74ch}
+li{margin-bottom:5px}
+li::marker{color:var(--faint)}
+strong{font-weight:700}
+a{color:var(--accent)}
+code{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.855em;
+  background:var(--alt);border:1px solid var(--border);
+  padding:.06em .34em;border-radius:5px;
+}
+
+/* ---------- chips ---------- */
+.chip{
+  display:inline-block;font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;
+  padding:2px 7px;border-radius:5px;white-space:nowrap;
+}
+.c-get{background:var(--pos-tint);color:var(--pos)}
+.c-post{background:var(--accent-tint);color:var(--accent)}
+.c-put{background:var(--warn-tint);color:var(--warn)}
+.c-del{background:var(--neg-tint);color:var(--neg)}
+.c-nav{background:var(--alt);color:var(--muted);border:1px solid var(--border)}
+.c-local{background:var(--alt);color:var(--faint);border:1px solid var(--border)}
+.c-api{background:var(--accent-tint);color:var(--accent)}
+
+/* ---------- endpoint ---------- */
+.ep{
+  display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;
+  background:var(--surface);border:1px solid var(--border);border-radius:9px;
+  padding:9px 13px;margin:16px 0 10px;
+}
+.ep .path{font-weight:500}
+
+/* ---------- code ---------- */
+pre{
+  margin:10px 0 16px;padding:14px 16px;overflow-x:auto;
+  background:var(--alt);border:1px solid var(--border);border-radius:9px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.4px;line-height:1.6;
+  color:var(--ink);
+}
+pre .cm{color:var(--faint)}
+
+/* ---------- tables ---------- */
+.tw{
+  overflow-x:auto;margin:14px 0 18px;
+  border:1px solid var(--border);border-radius:9px;background:var(--surface);
+}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+thead th{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-weight:600;font-size:10px;letter-spacing:.11em;text-transform:uppercase;
+  color:var(--muted);background:var(--alt);white-space:nowrap;
+}
+tbody tr:last-child td{border-bottom:0}
+td.m{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;font-variant-numeric:tabular-nums}
+td.k{white-space:nowrap;font-weight:600}
+.dim{color:var(--muted)}
+
+/* ---------- flow steps ---------- */
+ol.flow{counter-reset:s;list-style:none;padding-left:0;margin:14px 0 18px;max-width:76ch}
+ol.flow li{counter-increment:s;position:relative;padding:0 0 12px 34px;margin:0}
+ol.flow li::before{
+  content:counter(s,decimal-leading-zero);
+  position:absolute;left:0;top:.24em;
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;font-weight:600;color:var(--accent);
+}
+
+/* ---------- severity ---------- */
+.sev{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.sev i{width:7px;height:7px;border-radius:50%;flex:none;display:block}
+.sev-field i{background:var(--warn)}
+.sev-block i{background:var(--accent)}
+.sev-session i{background:var(--neg)}
+
+/* ---------- note ---------- */
+.note{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:9px;padding:15px 18px;margin:18px 0;max-width:78ch;
+}
+.note-label{
+  display:inline-block;font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:9.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--violet);border:1px solid var(--violet);border-radius:4px;
+  padding:1px 6px;margin-bottom:9px;
+}
+.note.warn .note-label{color:var(--warn);border-color:var(--warn)}
+.note.i18n .note-label{color:var(--pos);border-color:var(--pos)}
+.note p:last-child,.note ul:last-child{margin-bottom:0}
+
+/* ---------- doc cards (hub) ---------- */
+.cards{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));
+  gap:14px;margin:18px 0 8px;
+}
+.card{
+  display:block;text-decoration:none;color:inherit;
+  background:var(--surface);border:1px solid var(--border);border-radius:11px;
+  padding:16px 18px;
+}
+.card:hover{border-color:var(--accent)}
+.card .r{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--accent);letter-spacing:.04em;
+}
+.card .t{font-size:14.5px;font-weight:700;margin-top:5px}
+.card .d{font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.5}
+.card .ab{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--faint);margin-top:9px;
+}
+
+hr{border:0;border-top:1px solid var(--border);margin:44px 0}
+
+footer{
+  margin-top:80px;padding-top:22px;border-top:1px solid var(--border);
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;color:var(--faint);
+  display:flex;flex-wrap:wrap;gap:8px 26px;justify-content:space-between;
+}
+
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+@media (max-width:1080px){
+  .shell{grid-template-columns:1fr}
+  .rail{position:static;height:auto;border-right:0;border-bottom:1px solid var(--border);padding:26px 24px}
+  .main{padding:30px 24px 100px}
+}
+
+/* ---------- bổ sung cho tài liệu backend ---------- */
+.c-patch{background:var(--warn-tint);color:var(--warn)}
+.c-svc{background:var(--alt);color:var(--violet);border:1px solid var(--border)}
+.c-db{background:var(--alt);color:var(--pos);border:1px solid var(--border)}
+.c-ext{background:var(--neg-tint);color:var(--neg)}
+.c-off{background:var(--alt);color:var(--faint);border:1px solid var(--border)}
+.tree{
+  margin:10px 0 16px;padding:14px 16px;overflow-x:auto;
+  background:var(--alt);border:1px solid var(--border);border-radius:9px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.4px;line-height:1.72;
+  color:var(--ink);
+}
+.tree .cm{color:var(--faint)}
+.tree b{color:var(--accent);font-weight:600}
+</style>
+
+<div class="shell">
+
+<nav class="rail">
+  <a class="back" href="./tong-quan-backend.html">&#8592; Tổng quan backend</a>
+  <div class="rail-brand">
+    <div class="rail-mark">M</div>
+    <div class="rail-name">Cài đặt người dùng<span>/settings</span></div>
+  </div>
+  <div class="rail-group">Trong trang</div>
+  <a href="#tong-quat"><span class="r">§</span> Hai endpoint, sáu khoá</a>
+  <a href="#doc"><span class="r">§</span> Đọc cài đặt</a>
+  <a href="#ghi"><span class="r">§</span> Cập nhật từng phần</a>
+  <a href="#lien-quan"><span class="r">§</span> Cài đặt ảnh hưởng tới phần còn lại thế nào</a>
+  <a href="#kiem-thu"><span class="r">§</span> Những gì test_settings.py phải phủ</a>
+</nav>
+
+<main class="main">
+<header class="masthead">
+  <div class="eyebrow">Thiết kế API · nhóm chức năng</div>
+  <h1>Cài đặt người dùng</h1>
+  <p class="standfirst">Hai endpoint đọc và ghi sáu khoá tuỳ chọn nằm trong một bảng key-value. Nhóm nhỏ nhất trong hệ thống, nhưng là nơi duy nhất cơ sở dữ liệu không kiểm được kiểu — nên tầng service phải kiểm thay.</p>
+  <div class="facts">
+    <div>Router<b>app/api/v1/settings.py</b></div>
+    <div>Service<b>settings_service</b></div>
+    <div>Bảng<b>settings</b></div>
+    <div>Màn hình<b>Lớp phủ · mọi màn hình</b></div>
+  </div>
+</header>
+
+<section id="tong-quat">
+  <div class="sec-head">
+    <div class="sec-route">tổng quát</div>
+    <h2>Hai endpoint, sáu khoá</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Phương thức</th><th>Đường dẫn</th><th>Trả về</th></tr></thead>
+      <tbody>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/settings</td><td>200 — toàn bộ sáu khoá</td></tr>
+        <tr><td><span class="chip c-put">PUT</span></td><td class="k m">/api/v1/settings</td><td>200 — toàn bộ sáu khoá sau khi cập nhật</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Khoá</th><th>Kiểu</th><th>Giá trị hợp lệ</th><th>Mặc định</th><th>Dùng ở đâu</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">locale</td><td class="m">string</td><td class="m">vi · en</td><td class="m">vi</td><td>Ngôn ngữ giao diện và nội dung server sinh</td></tr>
+        <tr><td class="k m">timezone</td><td class="m">string</td><td>Tên vùng IANA hợp lệ</td><td class="m">Asia/Ho_Chi_Minh</td><td>Header <code>X-Timezone</code>, quy đổi mọi mốc thời gian khi hiển thị</td></tr>
+        <tr><td class="k m">theme</td><td class="m">string</td><td class="m">dark · light</td><td class="m">dark</td><td>Công tắc trong menu người dùng</td></tr>
+        <tr><td class="k m">accent</td><td class="m">string</td><td>Mã màu <code>#RRGGBB</code> thuộc bốn lựa chọn</td><td class="m">#2F6BFF</td><td>Màu nhấn của giao diện</td></tr>
+        <tr><td class="k m">riskPerTrade</td><td class="m">number</td><td class="m">0 &lt; x ≤ 0.1</td><td class="m">0.015</td><td>Khối Chiến lược ở bảng phải</td></tr>
+        <tr><td class="k m">targetRr</td><td class="m">number</td><td class="m">0 &lt; x ≤ 20</td><td class="m">2</td><td>Khối Chiến lược ở bảng phải</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><strong>Cài đặt thuộc về người dùng, không thuộc tài khoản.</strong> Khoá chính là <code>(user_id, key)</code>. Đây là ngoại lệ duy nhất của luật “mọi truy vấn lọc theo <code>account_id</code>” — ở đây lọc theo <code>user_id</code>.</p>
+</section>
+
+<section id="doc">
+  <div class="sec-head">
+    <div class="sec-route">GET /settings</div>
+    <h2>Đọc cài đặt</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/settings</span></div>
+  <pre><span class="cm">// nhận về 200 — LUÔN đủ sáu khoá</span>
+{
+  "locale": "vi",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "theme": "dark",
+  "accent": "#2F6BFF",
+  "riskPerTrade": 0.015,
+  "targetRr": 2
+}</pre>
+
+  <div class="note">
+    <div class="note-label">Khoá thiếu trong bảng vẫn phải có trong response</div>
+    <p>Bảng <code>settings</code> chỉ chứa những khoá người dùng đã từng đổi. Service <strong>trộn giá trị đọc được lên trên bộ mặc định</strong> và luôn trả đủ sáu khoá. Không bao giờ trả <code>null</code> cho một khoá tuỳ chọn — client sẽ phải viết sáu nhánh phòng hờ, và chỉ cần quên một nhánh là giao diện hiện màu nhấn <code>undefined</code>.</p>
+    <p>Bộ mặc định nằm ở đúng một chỗ: <code>settings_service.DEFAULTS</code>. Không nhân bản nó vào schema Pydantic, vào migration hay vào seed.</p>
+  </div>
+
+  <p>Endpoint này được gọi ở bước khởi động ứng dụng, sau <code>POST /auth/refresh</code>. Response của đăng nhập và làm mới token đã kèm sẵn <code>settings</code>, nên trong luồng bình thường client hiếm khi cần gọi riêng — nhưng nó vẫn phải tồn tại để đồng bộ lại sau khi đổi cài đặt ở tab khác.</p>
+</section>
+
+<section id="ghi">
+  <div class="sec-head">
+    <div class="sec-route">PUT /settings</div>
+    <h2>Cập nhật từng phần</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-put">PUT</span><span class="path">/api/v1/settings</span></div>
+  <pre><span class="cm">// gửi đi — CHỈ trường thay đổi</span>
+{ "theme": "light" }
+
+<span class="cm">// nhận về 200 — toàn bộ settings sau khi cập nhật</span>
+{
+  "locale": "vi", "timezone": "Asia/Ho_Chi_Minh",
+  "theme": "light", "accent": "#2F6BFF",
+  "riskPerTrade": 0.015, "targetRr": 2
+}</pre>
+
+  <div class="note">
+    <div class="note-label">Vì sao PUT mà lại cập nhật từng phần</div>
+    <p>Đúng ra đây là ngữ nghĩa của <code>PATCH</code>. Hợp đồng trong tài liệu front-end đã viết <code>PUT</code> và front-end đã gọi <code>PUT</code>, nên tài liệu này giữ nguyên thay vì đổi cho đúng sách vở rồi phải sửa cả hai bên. <strong>Trường vắng mặt nghĩa là không đổi</strong>, không phải xoá về mặc định — Pydantic phân biệt hai trường hợp đó bằng <code>model_dump(exclude_unset=True)</code>.</p>
+    <p>Muốn đặt lại về mặc định thì gửi thẳng giá trị mặc định. Không có <code>null</code> để xoá — nó thêm một trạng thái thứ ba mà không màn hình nào cần.</p>
+  </div>
+
+  <h3>Server làm gì</h3>
+  <ol class="flow">
+    <li><strong>Pydantic kiểm hình dạng</strong> từng trường có mặt: <code>Literal</code> cho <code>locale</code> và <code>theme</code>, biểu thức chính quy cho <code>accent</code>, khoảng giá trị cho hai số.</li>
+    <li><strong>Service kiểm <code>timezone</code></strong> bằng <code>ZoneInfo(value)</code>. Ném ngoại lệ → 422 <code>validation_failed</code> với <code>field: "timezone"</code>. Đây là kiểm mà biểu thức chính quy không làm được.</li>
+    <li><strong>Ghi <code>UPSERT</code> từng khoá</strong> đã có mặt, tất cả trong một câu lệnh mỗi khoá — không cần transaction vì mỗi khoá độc lập với nhau.</li>
+    <li><strong>Đọc lại toàn bộ</strong> và trả về đủ sáu khoá.</li>
+  </ol>
+
+  <pre>INSERT INTO settings (user_id, key, value_json, updated_at)
+VALUES (?, ?, ?, ?)
+ON CONFLICT (user_id, key)
+DO UPDATE SET value_json = excluded.value_json,
+              updated_at = excluded.updated_at;</pre>
+
+  <div class="note warn">
+    <div class="note-label">Cơ sở dữ liệu không kiểm được kiểu ở đây</div>
+    <p><code>value_json</code> là <code>TEXT</code>, nên <code>riskPerTrade = "rất cao"</code> vẫn ghi được nếu service quên kiểm. Đó là cái giá của mô hình key-value, và cái giá đó chỉ chấp nhận được khi <strong>danh sách khoá hợp lệ nằm ở đúng một chỗ trong mã</strong> — <code>settings_service.SPEC</code>, gồm kiểu, khoảng giá trị và giá trị mặc định của từng khoá. Thêm khoá mới nghĩa là thêm một dòng ở đó, không phải rải điều kiện khắp service.</p>
+    <p>Khoá lạ trong body bị <strong>từ chối</strong>, không phải bỏ qua im lặng: <code>model_config = ConfigDict(extra="forbid")</code>. Bỏ qua im lặng thì một lỗi gõ sai tên trường ở client trở thành “nút không hoạt động” mà không ai hiểu vì sao.</p>
+  </div>
+
+  <h3>Nhánh lỗi</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tình huống</th><th>HTTP</th><th>code</th><th>field</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Giá trị ngoài danh sách cho phép</td><td class="m">422</td><td class="m">validation_failed</td><td class="m">tên khoá</td></tr>
+        <tr><td class="k">Tên vùng thời gian không tồn tại</td><td class="m">422</td><td class="m">validation_failed</td><td class="m">timezone</td></tr>
+        <tr><td class="k">Khoá không nằm trong sáu khoá hợp lệ</td><td class="m">422</td><td class="m">validation_failed</td><td class="m">tên khoá lạ</td></tr>
+        <tr><td class="k">Body rỗng</td><td class="m">200</td><td class="dim">không lỗi</td><td class="dim">—</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Body rỗng trả 200 với cài đặt hiện tại. Nó vô hại và biến endpoint thành một cách đọc thứ hai — rẻ hơn nhiều so với một nhánh lỗi mà không ai gặp.</p>
+</section>
+
+<section id="lien-quan">
+  <div class="sec-head">
+    <div class="sec-route">liên hệ</div>
+    <h2>Cài đặt ảnh hưởng tới phần còn lại thế nào</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Khoá</th><th>Server dùng để</th><th>Đổi khoá này thì</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">locale</td><td class="dim">không dùng trực tiếp</td><td>Client đổi header <code>Accept-Language</code> ở request kế tiếp; các khối nội dung server sinh phải tải lại</td></tr>
+        <tr><td class="k m">timezone</td><td class="dim">không dùng trực tiếp</td><td>Client đổi header <code>X-Timezone</code>; Tổng quan và Báo cáo sẽ ra số khác</td></tr>
+        <tr><td class="k m">theme · accent</td><td class="dim">không dùng</td><td>Thuần giao diện</td></tr>
+        <tr><td class="k m">riskPerTrade · targetRr</td><td>Sinh hướng dẫn chiến lược ở <code>/overview</code></td><td>Hướng dẫn ở lần sinh kế tiếp sẽ khác</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">Server đọc header, không đọc bảng</div>
+    <p>Ngôn ngữ và múi giờ của một request lấy từ <code>Accept-Language</code> và <code>X-Timezone</code>, <strong>không phải từ bảng <code>settings</code></strong>. Bảng chỉ để client khôi phục tuỳ chọn giữa các phiên. Nếu service đọc bảng, mỗi request phải thêm một truy vấn, và tệ hơn: hai nguồn sự thật sẽ lệch nhau ngay khi ghi lạc quan phía client thất bại.</p>
+    <p>Front-end ghi lạc quan — đổi giao diện ngay rồi mới gọi API, và <em>không</em> quay ngược khi ghi hỏng. Nghĩa là hai bên có thể lệch nhau tới lần tải trang sau. Đó là quyết định có ý thức của bản thiết kế, không phải lỗi cần backend bù.</p>
+  </div>
+</section>
+
+<section id="kiem-thu">
+  <div class="sec-head">
+    <div class="sec-route">kiểm thử</div>
+    <h2>Những gì test_settings.py phải phủ</h2>
+  </div>
+
+  <ul>
+    <li>Người dùng chưa từng đổi gì → <code>GET</code> trả đủ sáu khoá bằng bộ mặc định.</li>
+    <li>Ghi một khoá → năm khoá còn lại không đổi giá trị.</li>
+    <li>Ghi <code>timezone</code> không hợp lệ → 422 với <code>field: "timezone"</code>, và giá trị cũ trong bảng <strong>không bị ghi đè</strong>.</li>
+    <li>Ghi khoá lạ → 422, không có hàng mới nào trong bảng.</li>
+    <li><code>riskPerTrade</code> bằng 0 hoặc âm → 422.</li>
+    <li>Ghi rồi đọc lại → hai response giống hệt nhau.</li>
+    <li>Cài đặt của người dùng A không lộ sang người dùng B.</li>
+  </ul>
+</section>
+
+<footer>
+  <div>Meridian Journal · Cài đặt người dùng</div>
+  <div>Màn hình: Lớp phủ</div>
+  <div>23/08/2026</div>
+</footer>
+</main>
+</div>

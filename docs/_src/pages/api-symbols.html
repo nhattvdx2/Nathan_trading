@@ -1,0 +1,186 @@
+<header class="masthead">
+  <div class="eyebrow">Thiết kế API · nhóm chức năng</div>
+  <h1>Danh mục và báo giá</h1>
+  <p class="standfirst">Bảy mã giao dịch dùng chung cho mọi tài khoản, tên hiển thị theo ngôn ngữ, và một bảng báo giá giữ đúng một hàng mỗi mã. Ở giai đoạn chưa nối nhà cung cấp, giá vào bằng tay — nhưng cờ báo giá cũ đã có sẵn trong hợp đồng từ ngày đầu.</p>
+  <div class="facts">
+    <div>Router<b>app/api/v1/symbols.py</b></div>
+    <div>Service<b>symbol_service · quote_service</b></div>
+    <div>Bảng<b>symbols · symbol_names · quotes</b></div>
+    <div>Màn hình<b>Form kế hoạch · Tổng quan</b></div>
+    <div>Phạm vi<b>dùng chung, không theo tài khoản</b></div>
+  </div>
+</header>
+
+<section id="tong-quat">
+  <div class="sec-head">
+    <div class="sec-route">tổng quát</div>
+    <h2>Ba endpoint</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Phương thức</th><th>Đường dẫn</th><th>Dùng ở</th></tr></thead>
+      <tbody>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/symbols</td><td>Dropdown mã giao dịch ở Form kế hoạch và form mở lệnh</td></tr>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/quotes</td><td>Màn hình nhập giá tay; không dùng ở bảy màn hình chính</td></tr>
+        <tr><td><span class="chip c-put">PUT</span></td><td class="k m">/api/v1/quotes/{symbolCode}</td><td>Nhập giá hiện tại bằng tay — giai đoạn 1–4</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">Danh mục là dữ liệu dùng chung, không thuộc tài khoản nào</div>
+    <p><code>symbols</code> và <code>quotes</code> không có cột <code>account_id</code>. Đây là ngoại lệ thứ hai của luật lọc theo tài khoản, và là ngoại lệ có chủ ý: hai người dùng nhìn cùng một giá vàng. Nhưng nghĩa là <strong>ghi vào <code>quotes</code> ảnh hưởng tới mọi người dùng</strong> — nếu về sau có nhiều người dùng thật, nhập giá tay phải chuyển thành quyền quản trị, không để ai cũng ghi.</p>
+  </div>
+</section>
+
+<section id="danh-muc">
+  <div class="sec-head">
+    <div class="sec-route">GET /symbols</div>
+    <h2>Danh mục mã giao dịch</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/symbols?active=true</span></div>
+  <pre><span class="cm">// nhận về 200 — displayName theo Accept-Language</span>
+{
+  "items": [
+    { "code": "XAU/USD", "displayName": "Vàng / Đô la Mỹ",
+      "kind": "metal", "priceDigits": 1, "contractSize": 100,
+      "quoteCurrency": "USD", "isActive": true }
+  ]
+}</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tham số</th><th>Giá trị</th><th>Mặc định</th><th>Ghi chú</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">active</td><td class="m">true · false · bỏ trống</td><td class="m">true</td><td>Bỏ trống hoặc <code>true</code> → chỉ mã còn giao dịch được</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Danh mục ban đầu</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>code</th><th>kind</th><th>priceDigits</th><th>contractSize</th><th>quoteCurrency</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">XAU/USD</td><td class="m">metal</td><td class="m">1</td><td class="m">100</td><td class="m">USD</td></tr>
+        <tr><td class="k m">XAG/USD</td><td class="m">metal</td><td class="m">3</td><td class="m">5000</td><td class="m">USD</td></tr>
+        <tr><td class="k m">EUR/USD</td><td class="m">forex</td><td class="m">4</td><td class="m">100000</td><td class="m">USD</td></tr>
+        <tr><td class="k m">GBP/USD</td><td class="m">forex</td><td class="m">4</td><td class="m">100000</td><td class="m">USD</td></tr>
+        <tr><td class="k m">NAS100</td><td class="m">index</td><td class="m">0</td><td class="m">1</td><td class="m">USD</td></tr>
+        <tr><td class="k m">SPX500</td><td class="m">index</td><td class="m">1</td><td class="m">1</td><td class="m">USD</td></tr>
+        <tr><td class="k m">USOIL</td><td class="m">energy</td><td class="m">2</td><td class="m">1000</td><td class="m">USD</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Danh mục nạp bằng <code>app/db/seed.py</code>, không phải bằng migration. Nó là dữ liệu, không phải lược đồ — và sửa một dòng dữ liệu không nên cần một file migration mới.</p>
+
+  <div class="note warn">
+    <div class="note-label">Bảy mã đều báo giá bằng USD — và đó là điều kiện ngầm của mọi công thức P&amp;L</div>
+    <p>Công thức <code>(giá ra − giá vào) × khối lượng × contract_size</code> ra kết quả tính bằng <strong>đồng tiền định giá của mã đó</strong>. Bảy mã trên đều định giá bằng USD và tài khoản cũng dùng USD, nên không cần quy đổi.</p>
+    <p>Thêm một mã như <code>USD/JPY</code> phá vỡ điều đó: P&amp;L ra bằng JPY và cần một tỷ giá <em>tại thời điểm đóng lệnh</em> để đổi về USD. Việc đó cần thêm một bảng tỷ giá, một cột lưu tỷ giá đã dùng trong <code>trades</code>, và một quyết định về việc lấy tỷ giá ở đâu. <strong>Không thêm mã định giá khác USD cho tới khi ba thứ đó có mặt.</strong> Đặt kiểm tra ngay trong <code>seed.py</code>: mã có <code>quote_currency</code> khác đồng tiền tài khoản thì dừng lại.</p>
+  </div>
+
+  <div class="note i18n">
+    <div class="note-label">code không dịch, displayName thì có</div>
+    <p><code>code</code> là định danh: bảng và lưới hiện nó nguyên văn ở mọi ngôn ngữ. <code>displayName</code> đọc từ <code>symbol_names</code> theo locale và chỉ dùng trong dropdown với tooltip. Thiếu bản dịch cho locale đang dùng thì <code>LEFT JOIN</code> rơi về hàng <code>vi</code>; thiếu cả hàng đó thì trả chính <code>code</code>. <strong>Không bao giờ trả <code>null</code></strong> — dropdown rỗng khó hiểu hơn nhiều so với dropdown hiện mã.</p>
+  </div>
+
+  <h3>Bật tắt một mã</h3>
+  <p><code>is_active = 0</code> nghĩa là <strong>không tạo kế hoạch hay mở lệnh mới</strong> với mã đó. Không có nghĩa là mã biến mất: lệnh cũ, kế hoạch cũ và báo cáo vẫn hiện nó bình thường. Vì thế <code>GET /symbols?active=false</code> tồn tại — màn hình quản trị cần thấy cả danh mục, còn dropdown thì không.</p>
+  <p>Endpoint tạo kế hoạch và mở lệnh kiểm cờ này và trả 422 <code>symbol_inactive</code>. Xoá hẳn một hàng <code>symbols</code> thì <code>REFERENCES</code> chặn lại — đúng như mong muốn, vì xoá được nghĩa là lịch sử giao dịch mất mã.</p>
+</section>
+
+<section id="bao-gia">
+  <div class="sec-head">
+    <div class="sec-route">/quotes</div>
+    <h2>Báo giá mới nhất</h2>
+  </div>
+
+  <p><code>quotes</code> giữ <strong>đúng một hàng mỗi mã</strong> — báo giá mới nhất. Không phải bảng lịch sử giá. Nếu sau này cần chuỗi giá tick-level thì đó là bảng khác, và cũng chính là lúc nên chuyển sang PostgreSQL.</p>
+
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/quotes</span></div>
+  <pre><span class="cm">// nhận về 200</span>
+{
+  "items": [
+    { "symbolCode": "XAU/USD", "priceDigits": 1,
+      "bid": 2388.9, "ask": 2389.3, "mid": 2389.1,
+      "source": "manual",
+      "updatedAt": "2026-08-22T04:11:40Z",
+      "ageSeconds": 20, "isStale": false }
+  ],
+  "asOf": "2026-08-22T04:12:00Z"
+}</pre>
+
+  <div class="ep"><span class="chip c-put">PUT</span><span class="path">/api/v1/quotes/{symbolCode}</span></div>
+  <pre><span class="cm">// gửi đi — bid và ask tuỳ chọn; thiếu cả hai thì mid là bắt buộc</span>
+{ "mid": 2389.1, "bid": 2388.9, "ask": 2389.3 }
+
+<span class="cm">// nhận về 200 — hàng báo giá sau khi ghi</span>
+{ "symbolCode": "XAU/USD", "priceDigits": 1,
+  "bid": 2388.9, "ask": 2389.3, "mid": 2389.1,
+  "source": "manual", "updatedAt": "2026-08-22T04:12:00Z",
+  "ageSeconds": 0, "isStale": false }</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Luật</th><th>Chi tiết</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Mã phải tồn tại</td><td>Không có trong <code>symbols</code> → 404 <code>symbol_not_found</code></td></tr>
+        <tr><td class="k">Giá phải dương</td><td><code>mid &gt; 0</code>; <code>bid</code> và <code>ask</code> nếu có cũng phải dương</td></tr>
+        <tr><td class="k">Thứ tự bid–ask</td><td>Có cả hai thì <code>ask ≥ bid</code>; vi phạm → 422 <code>validation_failed</code></td></tr>
+        <tr><td class="k">Suy ra mid</td><td>Gửi <code>bid</code> và <code>ask</code> mà không gửi <code>mid</code> → server tự tính trung bình cộng</td></tr>
+        <tr><td class="k">updated_at</td><td>Luôn là <code>ctx.now</code> của server, <strong>không nhận từ client</strong></td></tr>
+        <tr><td class="k">source</td><td>Server đặt <code>'manual'</code> cho endpoint này. Client không gửi được trường này.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">Client không được đặt thời điểm báo giá</div>
+    <p>Nếu <code>updatedAt</code> nhận từ body, một client có đồng hồ sai sẽ ghi báo giá “của tương lai” và cờ <code>isStale</code> vĩnh viễn không bao giờ bật. Cờ đó là thứ duy nhất cho người dùng biết P&amp;L trôi đang hiển thị có đáng tin không — nó phải dựa trên đồng hồ mà server kiểm soát.</p>
+  </div>
+
+  <h3>Cờ báo giá cũ</h3>
+  <pre><span class="cm"># app/services/quote_service.py</span>
+STALE_AFTER_SECONDS = 120
+
+age = int((ctx.now - parse_iso(row["updated_at"])).total_seconds())
+is_stale = age &gt; STALE_AFTER_SECONDS</pre>
+
+  <p>Ngưỡng 120 giây khớp với hợp đồng ở màn hình Tổng quan: <code>quotesStale: true</code> khi báo giá cũ hơn hai phút. Giao diện đổi cột giá sang màu mờ và gắn pill đỏ “Giá cũ {n} phút” — <strong>dữ liệu vẫn hiện</strong>, chỉ báo là không còn đáng tin để ra quyết định.</p>
+
+  <p>Ba trường <code>ageSeconds</code>, <code>isStale</code> và <code>asOf</code> được tính lại mỗi lần đọc, không lưu. Cùng lý do với P&amp;L trôi: chúng thay đổi theo từng giây và không phải sự kiện lịch sử.</p>
+
+  <div class="note">
+    <div class="note-label">Chỗ nối nhà cung cấp thật</div>
+    <p>Khi có nhà cung cấp, thêm <code>providers/quotes.py</code> với đúng một hàm: <code>fetch(codes) -&gt; dict[str, Quote]</code>, và một tác vụ nền gọi nó rồi ghi vào cùng bảng <code>quotes</code> với <code>source = '&lt;tên nhà cung cấp&gt;'</code>. <strong>Không endpoint nào khác phải đổi</strong> — <code>/trades?status=open</code> vẫn đọc <code>quotes.mid</code> như cũ, cờ <code>isStale</code> vẫn tính như cũ, và <code>PUT /quotes/{code}</code> giữ lại làm cửa ghi đè tay khi nhà cung cấp chết.</p>
+    <p>Đó là toàn bộ lý do bảng <code>quotes</code> tồn tại ngay từ giai đoạn nhập tay, thay vì để client tự nhập giá mỗi lần xem.</p>
+  </div>
+</section>
+
+<section id="kiem-thu">
+  <div class="sec-head">
+    <div class="sec-route">kiểm thử</div>
+    <h2>Những gì test_symbols.py phải phủ</h2>
+  </div>
+
+  <ul>
+    <li><code>GET /symbols</code> với <code>Accept-Language: en</code> → <code>displayName</code> tiếng Anh, <code>code</code> không đổi.</li>
+    <li>Mã chưa có bản dịch cho locale đang dùng → trả bản <code>vi</code>, không trả <code>null</code>.</li>
+    <li>Mặc định chỉ trả mã đang hoạt động; <code>active=false</code> trả cả mã đã tắt.</li>
+    <li>Ghi báo giá cho mã không tồn tại → 404 <code>symbol_not_found</code>.</li>
+    <li>Ghi <code>bid</code> lớn hơn <code>ask</code> → 422.</li>
+    <li>Chỉ gửi <code>bid</code> và <code>ask</code> → <code>mid</code> bằng trung bình cộng.</li>
+    <li>Báo giá ghi cách đây 121 giây → <code>isStale = true</code>; 119 giây → <code>false</code>. Dùng đồng hồ giả, không dùng <code>sleep</code>.</li>
+    <li>Ghi hai lần liên tiếp cho cùng một mã → bảng vẫn đúng <strong>một hàng</strong>.</li>
+  </ul>
+</section>
+
+<footer>
+  <div>Meridian Journal · Danh mục và báo giá</div>
+  <div>Màn hình: Form kế hoạch · Tổng quan</div>
+  <div>23/08/2026</div>
+</footer>

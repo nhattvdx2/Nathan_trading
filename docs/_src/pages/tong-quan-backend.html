@@ -1,0 +1,612 @@
+<header class="masthead">
+  <div class="eyebrow">Thiết kế backend · phần chung</div>
+  <h1>Những gì đúng ở mọi endpoint</h1>
+  <p class="standfirst">Kiến trúc bốn tầng, quy ước request và response, envelope lỗi, quy tắc đa ngôn ngữ, múi giờ và bảng mã lỗi. Chín tài liệu API còn lại giả định phần này đã đúng và chỉ nói về khác biệt của riêng chúng.</p>
+  <div class="facts">
+    <div>Nguồn thiết kế<b>FE_Trade_journal/docs</b></div>
+    <div>Nền tảng<b>FastAPI · Pydantic v2 · sqlite3</b></div>
+    <div>API<b>/api/v1 · JWT Bearer</b></div>
+    <div>Ngôn ngữ<b>vi (mặc định) · en</b></div>
+    <div>Ngày lập<b>23/08/2026</b></div>
+  </div>
+</header>
+
+<section id="ban-do">
+  <div class="sec-head">
+    <div class="sec-route">bản đồ tài liệu</div>
+    <h2>Mười hai tài liệu, một nguồn sự thật</h2>
+  </div>
+
+  <p>Mỗi nhóm chức năng có đúng một tài liệu thiết kế. Tài liệu này giữ phần chung; hai tài liệu nền tảng giữ những thứ xuyên suốt nhưng không thuộc về một endpoint nào; chín tài liệu còn lại mô tả từng nhóm API — đường dẫn, tham số, hình dạng response, luật nghiệp vụ và mọi nhánh lỗi.</p>
+
+  <h4>Nền tảng</h4>
+  <div class="cards">
+    <a class="card" href="./nen-tang-du-lieu.html">
+      <div class="r">§ lược đồ</div>
+      <div class="t">Lược đồ và tầng dữ liệu</div>
+      <div class="d">Mười tám bảng, vòng đời kết nối, luật transaction, khuôn mẫu repository, chuyển dữ liệu cũ.</div>
+    </a>
+    <a class="card" href="./van-hanh.html">
+      <div class="r">§ vận hành</div>
+      <div class="t">Vận hành và kiểm thử</div>
+      <div class="d">Biến môi trường, cách chạy, chiến lược test, dữ liệu demo, triển khai, dọn code cũ.</div>
+    </a>
+  </div>
+
+  <h4>Theo nhóm chức năng</h4>
+  <div class="cards">
+    <a class="card" href="./api-auth.html">
+      <div class="r">/auth</div>
+      <div class="t">Xác thực và phiên</div>
+      <div class="d">Đăng nhập, làm mới token, đăng xuất, đổi mật khẩu. Xoay vòng refresh token và thu hồi phiên.</div>
+      <div class="ab">Màn hình: Đăng nhập · Lớp phủ</div>
+    </a>
+    <a class="card" href="./api-settings.html">
+      <div class="r">/settings</div>
+      <div class="t">Cài đặt người dùng</div>
+      <div class="d">Sáu khoá tuỳ chọn trong bảng key-value, cập nhật từng phần, kiểm kiểu ở một chỗ.</div>
+      <div class="ab">Màn hình: Lớp phủ</div>
+    </a>
+    <a class="card" href="./api-symbols.html">
+      <div class="r">/symbols · /quotes</div>
+      <div class="t">Danh mục và báo giá</div>
+      <div class="d">Bảy mã giao dịch, tên hiển thị theo ngôn ngữ, báo giá nhập tay ở giai đoạn 1–4.</div>
+      <div class="ab">Màn hình: Form kế hoạch · Tổng quan</div>
+    </a>
+    <a class="card" href="./api-accounts.html">
+      <div class="r">/account · /cash-flows</div>
+      <div class="t">Tài khoản và dòng vốn</div>
+      <div class="d">Vốn hiện có tính từ bốn thành phần, nạp rút vốn, không lưu cột tổng nào.</div>
+      <div class="ab">Màn hình: Tổng quan · Báo cáo</div>
+    </a>
+    <a class="card" href="./api-plans.html">
+      <div class="r">/plans</div>
+      <div class="t">Kế hoạch giao dịch</div>
+      <div class="d">Hai khung thời gian, mười tám trường, kích hoạt trong một transaction, ba nhánh 409 khi xoá.</div>
+      <div class="ab">Màn hình: Kế hoạch · Form kế hoạch</div>
+    </a>
+    <a class="card" href="./api-trades.html">
+      <div class="r">/trades</div>
+      <div class="t">Lệnh giao dịch</div>
+      <div class="d">Một bản ghi cho cả hai trạng thái, công thức P&amp;L, phân trang, thống kê trên toàn tập lọc.</div>
+      <div class="ab">Màn hình: Lịch sử · Tổng quan</div>
+    </a>
+    <a class="card" href="./api-overview.html">
+      <div class="r">/overview</div>
+      <div class="t">Tổng quan phiên</div>
+      <div class="d">Một request gom bốn thẻ tổng hợp, kế hoạch đang chạy và hướng dẫn chiến lược.</div>
+      <div class="ab">Màn hình: Tổng quan</div>
+    </a>
+    <a class="card" href="./api-reports.html">
+      <div class="r">/reports</div>
+      <div class="t">Báo cáo hiệu suất</div>
+      <div class="d">Một tham số khung thời gian, năm chuỗi số liệu, gom nhóm theo múi giờ người dùng.</div>
+      <div class="ab">Màn hình: Báo cáo</div>
+    </a>
+    <a class="card" href="./api-market.html">
+      <div class="r">/market</div>
+      <div class="t">Dữ liệu thị trường</div>
+      <div class="d">Phân tích AI, tin tức, lịch kinh tế. Đọc cache, chỉ gọi nhà cung cấp khi người dùng bấm.</div>
+      <div class="ab">Màn hình: Tổng quan</div>
+    </a>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Quan hệ với tài liệu front-end</div>
+    <p>Bộ tài liệu này là <strong>phía đối diện</strong> của <code>FE_Trade_journal/docs</code>. Ở đó mô tả màn hình gọi gì và phản ứng ra sao; ở đây mô tả server nhận gì, kiểm gì, đọc bảng nào và trả về gì. Khi hai bên mâu thuẫn, hình dạng response trong tài liệu front-end là hợp đồng đã chốt — backend sửa theo, không sửa ngược.</p>
+  </div>
+</section>
+
+<section id="kien-truc">
+  <div class="sec-head">
+    <div class="sec-route">kiến trúc</div>
+    <h2>Bốn tầng, phụ thuộc một chiều</h2>
+  </div>
+
+  <p>Router không bao giờ viết SQL. Repository không bao giờ biết HTTP. Giữa hai tầng đó là service — nơi duy nhất chứa luật nghiệp vụ và cũng là nơi duy nhất mở transaction.</p>
+
+  <pre><b>Router</b>  auth · settings · symbols · accounts · plans · trades · overview · reports · market
+  <span class="cm">↓ nhận Pydantic request model, gọi service, trả Pydantic response model</span>
+<b>Service</b>  luật nghiệp vụ, transaction, sinh mã lỗi nghiệp vụ
+  <span class="cm">↓ gọi repository, gọi provider</span>
+<b>Repository</b>  SQL thuần, mỗi nhóm bảng một lớp, trả dict hoặc dataclass
+  <span class="cm">↓ sqlite3.Connection</span>
+<b>Core</b>  security · errors · i18n · request_ctx · ratelimit · money · db.connection
+<b>Provider</b>  news · calendar · ai · quotes — cổng duy nhất ra thế giới bên ngoài</pre>
+
+  <h3>Cấu trúc thư mục</h3>
+  <div class="tree">app/
+  main.py            <span class="cm"># tạo FastAPI app, gắn middleware, gắn router, sự kiện startup</span>
+  config.py          <span class="cm"># Settings (pydantic-settings) — đọc biến môi trường một lần</span>
+  api/
+    deps.py          <span class="cm"># Depends dùng chung: db, current_user, current_account, locale, tz</span>
+    v1/
+      router.py      <span class="cm"># gom mọi router con dưới tiền tố /api/v1</span>
+      auth.py  settings.py  symbols.py  accounts.py
+      plans.py  trades.py  overview.py  reports.py  market.py
+  schemas/           <span class="cm"># Pydantic model của request và response — không chứa logic</span>
+    common.py  auth.py  plans.py  trades.py  reports.py  market.py …
+  services/          <span class="cm"># luật nghiệp vụ, một file một nhóm chức năng</span>
+    auth_service.py  plan_service.py  trade_service.py
+    overview_service.py  report_service.py  market_service.py …
+  repositories/      <span class="cm"># SQL thuần</span>
+    user_repo.py  plan_repo.py  trade_repo.py  quote_repo.py
+    settings_repo.py  news_repo.py  calendar_repo.py  ai_repo.py …
+  db/
+    connection.py    <span class="cm"># mở kết nối, bật PRAGMA, context manager transaction</span>
+    schema.sql       <span class="cm"># DDL mười tám bảng</span>
+    migrations/      <span class="cm"># 0001_init.sql, 0002_…sql — chạy theo thứ tự</span>
+    seed.py          <span class="cm"># danh mục mã giao dịch, tài khoản demo</span>
+  core/
+    security.py      <span class="cm"># băm mật khẩu, ký và giải JWT, sinh refresh token</span>
+    errors.py        <span class="cm"># AppError, danh mục mã lỗi, exception handler</span>
+    i18n.py          <span class="cm"># đọc Accept-Language, chọn bản dịch, cờ isFallbackLang</span>
+    request_ctx.py   <span class="cm"># middleware X-Request-Id, gắn vào log và vào envelope lỗi</span>
+    ratelimit.py     <span class="cm"># bộ đếm trong bộ nhớ cho đăng nhập và làm mới phân tích AI</span>
+    money.py         <span class="cm"># làm tròn tiền, công thức P&amp;L — một chỗ duy nhất</span>
+  providers/
+    news.py  calendar.py  translation.py  ai.py  quotes.py
+tests/
+  conftest.py        <span class="cm"># app test + cơ sở dữ liệu tạm + client đã đăng nhập</span>
+  test_auth.py  test_plans.py  test_trades.py … <span class="cm"># một file một nhóm API</span></div>
+
+  <h3>Khuôn mẫu một endpoint</h3>
+  <pre><span class="cm"># app/api/v1/plans.py</span>
+@router.post("", response_model=PlanOut, status_code=201)
+def create_plan(
+    body: PlanCreate,
+    ctx: RequestContext = Depends(get_context),
+) -&gt; PlanOut:
+    plan = plan_service.create(ctx, body)
+    return PlanOut.model_validate(plan)</pre>
+
+  <p>Router chỉ làm bốn việc: khai báo đường dẫn, khai báo kiểu vào, gọi service, khai báo kiểu ra. Có <code>if</code> nghiệp vụ trong router nghĩa là luật đã rò rỉ lên nhầm tầng.</p>
+
+  <h4>RequestContext — thứ mọi service đều nhận</h4>
+  <pre>@dataclass(frozen=True)
+class RequestContext:
+    db: sqlite3.Connection
+    user_id: str
+    account_id: str
+    locale: str          <span class="cm"># 'vi' | 'en' — từ Accept-Language</span>
+    tz: ZoneInfo         <span class="cm"># từ X-Timezone, mặc định UTC</span>
+    request_id: str      <span class="cm"># từ X-Request-Id hoặc sinh mới</span>
+    now: datetime        <span class="cm"># UTC, cố định trong suốt một request</span></pre>
+
+  <div class="note">
+    <div class="note-label">Vì sao đóng gói thành một tham số</div>
+    <p>Bảy giá trị này cần ở gần như mọi service. Truyền rời thì mỗi chữ ký hàm dài bảy tham số, và thêm một thứ xuyên suốt là sửa cả trăm chỗ. Đóng băng (<code>frozen=True</code>) để không service nào lén đổi <code>account_id</code> giữa chừng.</p>
+    <p><code>now</code> cố định trong một request để mọi mốc thời gian ghi ra trong cùng một thao tác trùng khớp nhau — hai câu <code>INSERT</code> gọi <code>datetime.now()</code> riêng sẽ lệch vài mili giây và làm hỏng phép sắp xếp theo thời gian tạo.</p>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">Luật không được vi phạm</div>
+    <p><strong>Mọi truy vấn chạm dữ liệu người dùng phải có <code>account_id = :account_id</code> trong mệnh đề <code>WHERE</code>.</strong> Không có ngoại lệ, kể cả khi đã tra bản ghi theo khoá chính. Lấy kế hoạch theo <code>id</code> mà quên lọc tài khoản là lỗ hổng đọc chéo dữ liệu, và nó sẽ không lộ ra ở môi trường một người dùng.</p>
+    <p>Repository nhận <code>account_id</code> làm tham số bắt buộc và đặt trước mọi tham số khác. Chữ ký hàm ép người viết phải nghĩ tới nó.</p>
+  </div>
+</section>
+
+<section id="hop-dong">
+  <div class="sec-head">
+    <div class="sec-route">hợp đồng chung</div>
+    <h2>Quy ước request và response</h2>
+  </div>
+
+  <h3>Header đọc ở mọi request</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Header</th><th>Giá trị</th><th>Server làm gì</th><th>Thiếu thì sao</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">Authorization</td><td class="m">Bearer &lt;accessToken&gt;</td><td>Giải JWT, lấy <code>userId</code> và <code>accountId</code></td><td>401 <code>token_missing</code> — trừ bốn endpoint công khai</td></tr>
+        <tr><td class="k m">Accept-Language</td><td class="m">vi-VN · en-US</td><td>Chọn bản dịch cho nội dung server sinh</td><td>Rơi về <code>vi</code></td></tr>
+        <tr><td class="k m">X-Timezone</td><td class="m">Asia/Ho_Chi_Minh</td><td>Quy đổi ngày địa phương khi gom nhóm và khi lọc theo ngày</td><td>Rơi về <code>UTC</code></td></tr>
+        <tr><td class="k m">X-Request-Id</td><td class="m">UUID v4</td><td>Gắn vào mọi dòng log và vào envelope lỗi</td><td>Server sinh mới</td></tr>
+        <tr><td class="k m">Content-Type</td><td class="m">application/json</td><td>—</td><td>415 khi có body</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Bốn endpoint không cần <code>Authorization</code>: <code>POST /auth/login</code>, <code>POST /auth/refresh</code>, <code>POST /auth/logout</code> và <code>GET /health</code>. Mọi endpoint còn lại đi qua <code>Depends(get_context)</code>, và chính dependency đó là nơi duy nhất sinh 401.</p>
+
+  <h3>Kiểu chữ trong JSON</h3>
+  <p>Cột trong cơ sở dữ liệu dùng <code>snake_case</code>; JSON trả về dùng <code>camelCase</code>. Chuyển đổi xảy ra ở đúng một chỗ — lớp cha của mọi schema.</p>
+
+  <pre><span class="cm"># app/schemas/common.py</span>
+def to_camel(s: str) -&gt; str:
+    head, *rest = s.split("_")
+    return head + "".join(w.capitalize() for w in rest)
+
+class ApiModel(BaseModel):
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,      <span class="cm"># nhận cả hai kiểu chữ khi đọc request</span>
+        from_attributes=True,
+    )</pre>
+
+  <p>Response luôn ra <code>camelCase</code> vì FastAPI mặc định trả theo alias. Trường <code>field</code> trong lỗi validate cũng phải là <code>camelCase</code> — front-end dùng nó để tra <code>form.get(field)</code>, mà tên control bên đó là <code>endCapital</code> chứ không phải <code>end_capital</code>.</p>
+
+  <h3>Bốn nguyên tắc chống lệ thuộc ngôn ngữ</h3>
+  <ol class="flow">
+    <li><strong>Không trả chuỗi hiển thị cho thứ có thể mã hoá.</strong> Trả <code>status: "active"</code>, không trả <code>"Đang thực hiện"</code>.</li>
+    <li><strong>Không định dạng số và ngày.</strong> Trả <code>1866.00</code> và <code>"2026-08-22T04:12:00Z"</code>, không trả <code>"+$1,866.00"</code> hay <code>"11:12 22/08/2026"</code>.</li>
+    <li><strong>Lỗi là mã cộng tham số</strong>, không phải câu văn.</li>
+    <li><strong>Nội dung ngôn ngữ tự nhiên trả kèm <code>lang</code> và <code>isFallbackLang</code>.</strong></li>
+  </ol>
+
+  <h3>Phân trang</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tham số</th><th>Kiểu</th><th>Mặc định</th><th>Giới hạn</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">page</td><td class="m">int</td><td class="m">1</td><td>≥ 1</td></tr>
+        <tr><td class="k m">pageSize</td><td class="m">int</td><td class="m">50</td><td>1..200 — vượt thì 422 <code>validation_failed</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Response có phân trang luôn kèm ba trường phẳng ở gốc: <code>page</code>, <code>pageSize</code>, <code>total</code>. Không bọc chúng vào <code>meta</code> — hợp đồng trong tài liệu front-end đã phẳng, và một tầng lồng thêm chỉ để cho “sạch” là thay đổi phá vỡ mà không đổi lấy được gì.</p>
+
+  <h3>Mã trạng thái dùng ở đâu</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Mã</th><th>Dùng khi</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">200</td><td>Đọc thành công, hoặc ghi có trả về bản ghi</td></tr>
+        <tr><td class="k m">201</td><td>Tạo mới — kèm bản ghi hoàn chỉnh trong body</td></tr>
+        <tr><td class="k m">202</td><td>Đã nhận và xử lý bằng lời gọi ra ngoài — chỉ <code>POST /market/ai-analysis/refresh</code></td></tr>
+        <tr><td class="k m">204</td><td>Xoá thành công, đăng xuất, đổi mật khẩu — không có body</td></tr>
+        <tr><td class="k m">4xx · 5xx</td><td>Luôn kèm envelope lỗi mô tả bên dưới. Không có ngoại lệ.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="loi">
+  <div class="sec-head">
+    <div class="sec-route">lỗi</div>
+    <h2>Envelope lỗi và cách sinh ra nó</h2>
+  </div>
+
+  <pre>{
+  "error": {
+    "code": "end_capital_must_exceed_start",  <span class="cm">// khoá dịch phía client: errors.&lt;code&gt;</span>
+    "message": "endCapital 48000 &lt;= startCapital 50000",  <span class="cm">// CHỈ để log, client không hiện</span>
+    "field": "endCapital",                    <span class="cm">// có mặt khi lỗi thuộc về một ô nhập</span>
+    "params": { "min": 50000 },               <span class="cm">// tham số nội suy vào chuỗi dịch</span>
+    "requestId": "0f3c…"
+  }
+}</pre>
+
+  <div class="note warn">
+    <div class="note-label">Nguyên tắc gốc</div>
+    <p><code>message</code> không bao giờ được hiển thị cho người dùng và vì thế <strong>luôn viết bằng tiếng Anh, luôn chứa giá trị thật</strong>. Nó tồn tại để người đọc log hiểu chuyện gì xảy ra mà không phải tra mã. Đừng dịch nó, và cũng đừng viết chung chung kiểu <code>"invalid input"</code>.</p>
+    <p>Ngược lại: đừng nhét dữ liệu nhạy cảm vào <code>message</code>. Mật khẩu, token và mã băm không xuất hiện ở đó dù ở bất kỳ mức log nào.</p>
+  </div>
+
+  <h3>Lỗi validate nhiều trường</h3>
+  <pre>{
+  "error": {
+    "code": "validation_failed",
+    "details": [
+      { "field": "endCapital", "code": "end_capital_must_exceed_start", "params": { "min": 50000 } },
+      { "field": "timeEnd",    "code": "time_end_must_follow_start",    "params": {} }
+    ],
+    "requestId": "0f3c…"
+  }
+}</pre>
+
+  <p>Server <strong>gom hết lỗi rồi mới trả</strong>, không dừng ở lỗi đầu tiên. Người dùng vừa nhập mười tám trường; bắt họ sửa từng lỗi một qua sáu lần gửi là cách chắc chắn nhất để họ bỏ dở.</p>
+
+  <h3>Sinh lỗi trong code</h3>
+  <pre><span class="cm"># app/core/errors.py</span>
+class AppError(Exception):
+    def __init__(self, code: str, status: int, *,
+                 message: str = "", field: str | None = None,
+                 params: dict | None = None,
+                 details: list[ErrorDetail] | None = None):
+        ...
+
+<span class="cm"># dùng ở service</span>
+raise AppError(
+    "plan_has_trades", 409,
+    message=f"plan {plan_id} still has {count} trades",
+    params={"count": count},
+)</pre>
+
+  <p>Ba handler đăng ký ở <code>main.py</code>, và không nơi nào khác được trả JSON lỗi trực tiếp:</p>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Handler</th><th>Bắt gì</th><th>Trả gì</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">app_error_handler</td><td><code>AppError</code></td><td>Envelope đúng như trên, mã HTTP lấy từ chính lỗi</td></tr>
+        <tr><td class="k m">validation_handler</td><td><code>RequestValidationError</code> của Pydantic</td><td>422 <code>validation_failed</code> + <code>details[]</code>, tên trường đổi sang <code>camelCase</code></td></tr>
+        <tr><td class="k m">unhandled_handler</td><td><code>Exception</code></td><td>500 <code>internal_error</code>, log đầy đủ stack kèm <code>requestId</code>, body chỉ có mã và <code>requestId</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">Đừng làm</div>
+    <p>Đừng để chi tiết ngoại lệ rơi vào response 500. <code>sqlite3.IntegrityError: UNIQUE constraint failed: plans.id</code> nói cho kẻ tấn công biết lược đồ, và nói cho người dùng biết đúng con số không. Ghi vào log, trả về mã.</p>
+  </div>
+
+  <h3>Ba tầng lỗi — thoả thuận với front-end</h3>
+  <p>Mỗi mã lỗi thuộc về đúng một tầng, và tầng quyết định giao diện phản ứng thế nào. Backend không điều khiển giao diện, nhưng <strong>việc chọn mã nào cho tình huống nào chính là chọn tầng</strong>, nên bảng này là hợp đồng hai chiều.</p>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tầng</th><th>Front-end hiện ở đâu</th><th>Backend chọn khi</th></tr></thead>
+      <tbody>
+        <tr><td class="k"><span class="sev sev-field"><i></i>Trường</span></td><td>Ngay dưới ô nhập</td><td>Lỗi quy về một giá trị người dùng vừa nhập — luôn kèm <code>field</code></td></tr>
+        <tr><td class="k"><span class="sev sev-block"><i></i>Khối</span></td><td>Thay nội dung khối + nút Thử lại</td><td>Lỗi hạ tầng hoặc lỗi trạng thái, thử lại có thể thành công</td></tr>
+        <tr><td class="k"><span class="sev sev-session"><i></i>Phiên</span></td><td>Toast + về <code>/login</code></td><td>Phiên không còn dùng được: <code>refresh_expired</code>, <code>account_disabled</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="bao-mat">
+  <div class="sec-head">
+    <div class="sec-route">bảo mật</div>
+    <h2>Phiên, quyền và giới hạn tần suất</h2>
+  </div>
+
+  <h3>Cặp token</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Token</th><th>Dạng</th><th>Sống</th><th>Ở đâu</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Access</td><td>JWT HS256, tự chứa</td><td class="m">900 giây</td><td>Bộ nhớ JavaScript của client</td></tr>
+        <tr><td class="k">Refresh</td><td>Chuỗi ngẫu nhiên 32 byte, không tự chứa</td><td class="m">30 ngày</td><td>Cookie <code>HttpOnly</code>, <code>SameSite=Strict</code>, <code>Path=/api/v1/auth</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <pre><span class="cm"># payload của access token</span>
+{ "sub": "u_01", "act": "a_01", "iat": 1755840000, "exp": 1755840900, "jti": "…" }</pre>
+
+  <p><code>act</code> là <code>accountId</code>. Nhét sẵn vào token để mỗi request không phải thêm một câu truy vấn tra tài khoản của người dùng. Đánh đổi: đổi tài khoản mặc định chỉ có hiệu lực sau lần làm mới token kế tiếp — chấp nhận được khi mỗi người dùng có đúng một tài khoản.</p>
+
+  <p>Chi tiết xoay vòng, thu hồi và năm nhánh lỗi nằm ở <a href="./api-auth.html">tài liệu Xác thực</a>.</p>
+
+  <h3>Giới hạn tần suất</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Endpoint</th><th>Giới hạn</th><th>Khoá đếm</th><th>Vượt thì</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">POST /auth/login</td><td>5 lần thất bại / 15 phút</td><td class="m">(email, IP)</td><td>429 <code>too_many_attempts</code> + <code>params.retryAfter</code></td></tr>
+        <tr><td class="k m">POST /auth/change-password</td><td>5 lần thất bại / 15 phút</td><td class="m">user_id</td><td>429 <code>too_many_attempts</code></td></tr>
+        <tr><td class="k m">POST /market/ai-analysis/refresh</td><td>1 lần / 60 giây</td><td class="m">account_id</td><td>429 <code>ai_rate_limited</code> + <code>params.retryAfter</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Bộ đếm trong bộ nhớ là đủ, cho tới khi không đủ</div>
+    <p>Một tiến trình, một người dùng mỗi phiên: một <code>dict</code> có khoá kèm mốc thời gian, dọn định kỳ, là xong. Khi chạy nhiều tiến trình <code>uvicorn</code> thì bộ đếm này rò — mỗi tiến trình đếm riêng và ngưỡng thật thành 5×N. Đó là lúc chuyển sang Redis, không phải trước đó. Ghi lại ghi chú này ngay trong <code>core/ratelimit.py</code> để người sau không tưởng là quên.</p>
+  </div>
+
+  <h3>Những thứ không bao giờ xuất hiện trong response</h3>
+  <ul>
+    <li><code>password_hash</code>, <code>token_hash</code> — kể cả ở endpoint quản trị, kể cả khi rút gọn.</li>
+    <li>Giá trị refresh token trong body. Nó chỉ đi qua <code>Set-Cookie</code>.</li>
+    <li>Thông tin phân biệt “email không tồn tại” với “mật khẩu sai”. Cả hai trả <code>invalid_credentials</code>.</li>
+    <li>Đường dẫn file, tên bảng, câu SQL trong bất kỳ thông điệp nào trả ra ngoài.</li>
+  </ul>
+</section>
+
+<section id="da-ngon-ngu">
+  <div class="sec-head">
+    <div class="sec-route">đa ngôn ngữ</div>
+    <h2>Phía server dịch những gì</h2>
+  </div>
+
+  <p>Server <strong>không dịch nhãn giao diện</strong> — đó là việc của Transloco phía client. Server chỉ chịu trách nhiệm cho năm nguồn nội dung không mã hoá được:</p>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Nguồn</th><th>Bảng</th><th>Khoá bản dịch</th><th>Endpoint</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Phân tích AI</td><td class="m">ai_analyses</td><td class="m">(account, scope, target_date, locale)</td><td class="m">/market/ai-analysis</td></tr>
+        <tr><td class="k">Hướng dẫn chiến lược</td><td class="m">ai_analyses · scope='strategy'</td><td class="m">như trên</td><td class="m">/overview</td></tr>
+        <tr><td class="k">Tin tức</td><td class="m">news_translations</td><td class="m">(article_id, locale)</td><td class="m">/market/news</td></tr>
+        <tr><td class="k">Sự kiện lịch kinh tế</td><td class="m">calendar_event_translations</td><td class="m">(event_id, locale)</td><td class="m">/market/calendar</td></tr>
+        <tr><td class="k">Tên hiển thị mã giao dịch</td><td class="m">symbol_names</td><td class="m">(symbol_code, locale)</td><td class="m">/symbols</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Ba trường đi kèm mọi nội dung dịch được</h3>
+  <pre>{
+  "lang": "vi",            <span class="cm">// ngôn ngữ của nội dung đang trả về</span>
+  "isFallbackLang": true,  <span class="cm">// true = chưa có bản dịch, đang trả bản gốc</span>
+  "sourceLang": "en",      <span class="cm">// ngôn ngữ gốc — chỉ có mặt khi isFallbackLang = true</span>
+  "title": "US jobless claims come in below forecast",
+  "summary": "…"
+}</pre>
+
+  <p>Truy vấn đọc luôn <code>LEFT JOIN</code> bảng dịch theo locale đang dùng. Không có bản dịch thì trả bản gốc kèm <code>isFallbackLang: true</code> — <strong>không bao giờ trả rỗng, và cũng không im lặng trả bản gốc</strong>. Giao diện dựa vào cờ này để gắn chip “Bản gốc · EN”.</p>
+
+  <h3>Enum không bao giờ dịch</h3>
+  <p>Chín nhóm giá trị dưới đây luôn trả về dạng mã. Trả tiếng Việt cho bất kỳ nhóm nào là lỗi hợp đồng API, và front-end sẽ hiện chuỗi khoá thô.</p>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Nhóm</th><th>Giá trị hợp lệ</th><th>Cột</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Trạng thái kế hoạch</td><td class="m">pending · active · done · cancelled</td><td class="m">plans.status</td></tr>
+        <tr><td class="k">Khung kế hoạch</td><td class="m">daily · monthly</td><td class="m">plans.timeframe</td></tr>
+        <tr><td class="k">Hướng kế hoạch</td><td class="m">buy · sell · both</td><td class="m">plans.direction</td></tr>
+        <tr><td class="k">Hướng lệnh</td><td class="m">buy · sell</td><td class="m">trades.direction</td></tr>
+        <tr><td class="k">Bộ lọc lịch sử</td><td class="m">all · win · loss</td><td class="dim">tham số truy vấn</td></tr>
+        <tr><td class="k">Khung báo cáo</td><td class="m">month · week · day · h4 · h1</td><td class="dim">tham số truy vấn</td></tr>
+        <tr><td class="k">Kết luận AI</td><td class="m">match · partial_match · mismatch · no_data</td><td class="m">ai_analyses.verdict</td></tr>
+        <tr><td class="k">Nhóm tài sản</td><td class="m">forex · metal · index · energy</td><td class="m">symbols.kind</td></tr>
+        <tr><td class="k">Nạp / rút</td><td class="m">deposit · withdraw</td><td class="m">cash_flows.direction</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note i18n">
+    <div class="note-label">Cách đọc Accept-Language</div>
+    <p>Nhận <code>vi-VN,vi;q=0.9,en;q=0.8</code> thì lấy thẻ ngôn ngữ đầu tiên khớp với danh sách hỗ trợ, so khớp theo tiền tố (<code>vi-VN</code> → <code>vi</code>). Không khớp cái nào thì rơi về <code>vi</code>. Đừng kéo vào một thư viện đàm phán nội dung đầy đủ cho hai ngôn ngữ — mười dòng ở <code>core/i18n.py</code> là đủ và đọc được.</p>
+  </div>
+</section>
+
+<section id="mui-gio">
+  <div class="sec-head">
+    <div class="sec-route">thời gian</div>
+    <h2>Múi giờ và bốn dạng mốc thời gian</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Dạng</th><th>Kiểu lưu</th><th>Ví dụ</th><th>Quy tắc</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Mốc thời gian</td><td class="m">TEXT ISO 8601 UTC</td><td class="m">2026-08-22T04:12:00Z</td><td>Luôn UTC, luôn có hậu tố <code>Z</code>, luôn giây nguyên</td></tr>
+        <tr><td class="k">Ngày lịch</td><td class="m">TEXT YYYY-MM-DD</td><td class="m">2026-08-22</td><td>Khoảng hiệu lực kế hoạch — không kèm giờ, không quy đổi</td></tr>
+        <tr><td class="k">Giờ trong ngày</td><td class="m">TEXT HH:MM</td><td class="m">14:00</td><td><strong>Giờ địa phương của kế hoạch, không bao giờ quy đổi</strong></td></tr>
+        <tr><td class="k">Ngày người dùng</td><td class="dim">không lưu</td><td class="m">from=2026-08-01</td><td>Tham số lọc — diễn giải theo <code>X-Timezone</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Ba chỗ bắt buộc dùng X-Timezone</h3>
+  <ol class="flow">
+    <li><strong>“Lệnh đã vào phiên này” ở màn hình Tổng quan.</strong> Đếm theo <em>ngày địa phương</em> của người dùng. Tính theo UTC thì người ở Việt Nam thấy con số nhảy về 0 lúc 7 giờ sáng.</li>
+    <li><strong>Gom nhóm ở Báo cáo.</strong> “Tháng 8” theo giờ Việt Nam khác “tháng 8” theo UTC ở hai đầu tháng. Truyền độ lệch xuống <code>strftime</code>.</li>
+    <li><strong>Tham số <code>from</code> và <code>to</code>.</strong> <code>from=2026-08-01</code> nghĩa là 00:00 ngày 1/8 <em>giờ người dùng</em>, đổi sang UTC rồi mới so sánh với cột. <code>to</code> là biên phải <strong>mở</strong>: <code>to=2026-08-31</code> bao gồm trọn ngày 31.</li>
+  </ol>
+
+  <pre><span class="cm"># app/core/i18n.py — quy đổi biên ngày một lần, dùng ở mọi endpoint có from/to</span>
+def day_bounds(day: date, tz: ZoneInfo) -&gt; tuple[str, str]:
+    start = datetime.combine(day, time.min, tz)
+    end = start + timedelta(days=1)
+    return iso_utc(start), iso_utc(end)</pre>
+
+  <div class="note warn">
+    <div class="note-label">Cái bẫy của giờ địa phương trong SQLite</div>
+    <p>SQLite không hiểu tên vùng thời gian, chỉ hiểu độ lệch dạng <code>'+07:00'</code>. Độ lệch của <code>Asia/Ho_Chi_Minh</code> cố định nên dùng được, nhưng vùng có giờ mùa hè thì <strong>độ lệch đổi giữa kỳ báo cáo</strong> và một hằng số sẽ sai ở nửa cuối. Khi cần chính xác, tính độ lệch cho <em>từng mốc</em> bằng <code>zoneinfo</code> ở tầng Python, và ghi rõ hạn chế này trong <code>report_service</code>. Chuyển sang PostgreSQL là lúc <code>AT TIME ZONE</code> giải quyết triệt để.</p>
+  </div>
+</section>
+
+<section id="tien">
+  <div class="sec-head">
+    <div class="sec-route">tiền và số</div>
+    <h2>Một chỗ duy nhất tính P&amp;L</h2>
+  </div>
+
+  <p>Ba màn hình cùng hiện lãi lỗ và ba chỗ đó phải ra cùng một con số. Vì thế mọi công thức nằm ở <code>core/money.py</code>, không rải ra service.</p>
+
+  <pre><span class="cm"># P&amp;L đã chốt — tính một lần tại thời điểm đóng lệnh, ghi vào trades.pnl</span>
+sign = 1 if direction == "buy" else -1
+pnl  = round(sign * (close_price - open_price) * size * contract_size, 2)
+
+<span class="cm"># P&amp;L trôi của lệnh đang mở — KHÔNG lưu, tính lại mỗi lần đọc từ quotes.mid</span>
+floating = round(sign * (quote_mid - open_price) * size * contract_size, 2)</pre>
+
+  <div class="note warn">
+    <div class="note-label">pnl là số gộp, mọi tổng là số ròng</div>
+    <p><code>trades.pnl</code> lưu lãi lỗ <strong>chưa trừ phí</strong>, và <code>trades.fee</code> đứng riêng. Nhưng <strong>mọi giá trị tổng hợp đều là ròng</strong>: <code>SUM(pnl - fee)</code>. Điều đó đúng cho vốn hiện có, tổng lãi lỗ ở Lịch sử, bốn thẻ ở Báo cáo và tiến độ kế hoạch — không có ngoại lệ.</p>
+    <p>Tách hai trường vì bản ghi từng lệnh cần trả lời được “lệnh này lãi bao nhiêu” và “phí ăn mất bao nhiêu” riêng biệt. Gộp sẵn thì mất thông tin và không lấy lại được.</p>
+    <p><code>fee</code> <strong>được phép âm</strong> — hoàn phí và lãi qua đêm dương đều có thật. Đừng đặt <code>CHECK (fee &gt;= 0)</code>.</p>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Đại lượng</th><th>Làm tròn</th><th>Ghi chú</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Tiền</td><td class="m">2 chữ số</td><td>Làm tròn <em>ngay trước khi trả về</em>, không làm tròn giữa chừng khi cộng dồn</td></tr>
+        <tr><td class="k">Giá</td><td class="dim">không làm tròn</td><td>Trả nguyên giá trị đã lưu; client làm tròn theo <code>priceDigits</code></td></tr>
+        <tr><td class="k">Khối lượng</td><td class="m">2 chữ số</td><td>Đơn vị lot</td></tr>
+        <tr><td class="k">Tỷ lệ</td><td class="m">4 chữ số</td><td>Trả <code>0.6667</code>, không trả <code>66.67</code> và không trả <code>"67%"</code></td></tr>
+        <tr><td class="k">Trọng số phân bổ</td><td class="m">4 chữ số</td><td>Tổng phải bằng 1 với sai số ≤ 0.0001</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><code>priceDigits</code> đi kèm <em>từng dòng</em> có giá, không phải một bảng tra riêng — front-end không được hard-code XAU 1 chữ số. Giá trị lấy từ cột <code>symbols.price_digits</code>.</p>
+
+  <div class="note">
+    <div class="note-label">Vì sao chia luôn ở server</div>
+    <p>Những trường tỷ lệ như <code>winRate</code> và <code>progress.ratio</code> đều do server tính. Nếu client tự chia <code>done / target</code>, hai bên sẽ lệch nhau ở cách làm tròn và ở trường hợp mẫu số bằng 0. Mẫu số bằng 0 thì server trả <code>null</code>, không trả <code>0</code> — “chưa có lệnh nào” khác “thắng 0%”.</p>
+  </div>
+</section>
+
+<section id="ma-loi">
+  <div class="sec-head">
+    <div class="sec-route">tra cứu</div>
+    <h2>Bảng mã lỗi toàn hệ thống</h2>
+  </div>
+
+  <p>Mỗi mã phải có đúng một khoá <code>errors.&lt;code&gt;</code> ở cả <code>vi.json</code> và <code>en.json</code> phía client. <strong>Thêm mã mới ở backend mà không báo front-end nghĩa là người dùng sẽ thấy <code>errors.unknown</code>.</strong></p>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>HTTP</th><th>code</th><th>Tầng</th><th>Sinh ở</th></tr></thead>
+      <tbody>
+        <tr><td class="m">400</td><td class="k m">invalid_date_range</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">/trades · /reports</td></tr>
+        <tr><td class="m">401</td><td class="k m">token_missing</td><td><span class="sev sev-session"><i></i>Phiên</span></td><td class="m">deps.get_context</td></tr>
+        <tr><td class="m">401</td><td class="k m">token_expired</td><td class="dim">ẩn</td><td class="m">deps.get_context — client tự làm mới</td></tr>
+        <tr><td class="m">401</td><td class="k m">token_invalid</td><td><span class="sev sev-session"><i></i>Phiên</span></td><td class="m">deps.get_context</td></tr>
+        <tr><td class="m">401</td><td class="k m">invalid_credentials</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">/auth/login</td></tr>
+        <tr><td class="m">401</td><td class="k m">wrong_current_password</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">/auth/change-password</td></tr>
+        <tr><td class="m">401</td><td class="k m">refresh_expired</td><td><span class="sev sev-session"><i></i>Phiên</span></td><td class="m">/auth/refresh</td></tr>
+        <tr><td class="m">401</td><td class="k m">refresh_reused</td><td><span class="sev sev-session"><i></i>Phiên</span></td><td class="m">/auth/refresh — token đã bị thu hồi</td></tr>
+        <tr><td class="m">403</td><td class="k m">account_disabled</td><td><span class="sev sev-session"><i></i>Phiên</span></td><td class="m">/auth/login · deps.get_context</td></tr>
+        <tr><td class="m">404</td><td class="k m">plan_not_found</td><td><span class="sev sev-block"><i></i>Khối</span></td><td class="m">/plans/:id</td></tr>
+        <tr><td class="m">404</td><td class="k m">trade_not_found</td><td><span class="sev sev-block"><i></i>Khối</span></td><td class="m">/trades/:id</td></tr>
+        <tr><td class="m">404</td><td class="k m">symbol_not_found</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">/plans · /trades · /quotes</td></tr>
+        <tr><td class="m">409</td><td class="k m">plan_already_active</td><td><span class="sev sev-block"><i></i>Khối</span></td><td class="m">/plans/:id/activate</td></tr>
+        <tr><td class="m">409</td><td class="k m">plan_is_active</td><td><span class="sev sev-block"><i></i>Khối</span></td><td class="m">DELETE /plans/:id</td></tr>
+        <tr><td class="m">409</td><td class="k m">plan_has_trades</td><td><span class="sev sev-block"><i></i>Khối</span></td><td class="m">DELETE /plans/:id</td></tr>
+        <tr><td class="m">409</td><td class="k m">plan_period_overlaps</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">POST · PATCH /plans</td></tr>
+        <tr><td class="m">409</td><td class="k m">trade_already_closed</td><td><span class="sev sev-block"><i></i>Khối</span></td><td class="m">PUT /trades/:id/close</td></tr>
+        <tr><td class="m">413</td><td class="k m">range_too_large</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">/reports</td></tr>
+        <tr><td class="m">422</td><td class="k m">validation_failed</td><td><span class="sev sev-field"><i></i>Trường</span></td><td>Mọi endpoint có body — kèm <code>details[]</code></td></tr>
+        <tr><td class="m">422</td><td class="k m">weak_password</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">/auth/change-password</td></tr>
+        <tr><td class="m">422</td><td class="k m">password_reused</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">/auth/change-password</td></tr>
+        <tr><td class="m">422</td><td class="k m">allocation_must_total_100</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">POST · PATCH /plans (tháng)</td></tr>
+        <tr><td class="m">422</td><td class="k m">symbol_inactive</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">/plans · /trades</td></tr>
+        <tr><td class="m">422</td><td class="k m">end_capital_must_exceed_start</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">/plans (tháng)</td></tr>
+        <tr><td class="m">422</td><td class="k m">time_end_must_follow_start</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">/plans (ngày)</td></tr>
+        <tr><td class="m">422</td><td class="k m">insufficient_quote</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">POST /trades — chưa có báo giá cho mã</td></tr>
+        <tr><td class="m">429</td><td class="k m">too_many_attempts</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">/auth/login · /auth/change-password</td></tr>
+        <tr><td class="m">429</td><td class="k m">ai_rate_limited</td><td><span class="sev sev-block"><i></i>Khối</span></td><td class="m">/market/ai-analysis/refresh</td></tr>
+        <tr><td class="m">500</td><td class="k m">internal_error</td><td><span class="sev sev-block"><i></i>Khối</span></td><td class="m">unhandled_handler</td></tr>
+        <tr><td class="m">503</td><td class="k m">ai_provider_unavailable</td><td><span class="sev sev-block"><i></i>Khối</span></td><td class="m">/market/ai-analysis/refresh</td></tr>
+        <tr><td class="m">503</td><td class="k m">quote_provider_unavailable</td><td><span class="sev sev-block"><i></i>Khối</span></td><td class="m">/trades?status=open</td></tr>
+        <tr><td class="m">503</td><td class="k m">news_provider_unavailable</td><td><span class="sev sev-block"><i></i>Khối</span></td><td class="m">/market/news/refresh</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Hai mã còn lại trong bảng của front-end — <code>network_error</code> và <code>timeout</code> — do client tự sinh khi request không tới được server. Backend không bao giờ trả chúng.</p>
+</section>
+
+<section id="quyet-dinh">
+  <div class="sec-head">
+    <div class="sec-route">cần chốt</div>
+    <h2>Bảy quyết định tài liệu này tự điền</h2>
+  </div>
+
+  <p>Bản thiết kế front-end nêu sáu khoảng trống. Bộ tài liệu backend phải điền chúng để viết được code, cộng thêm một chỗ chỉ lộ ra khi nhìn từ phía server. Đánh dấu rõ để bạn xác nhận hoặc bác bỏ, thay vì để lẫn vào phần đã chốt.</p>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Khoảng trống</th><th>Tài liệu này quyết định</th><th>Ở đâu</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Mở và đóng lệnh</td><td><code>POST /trades</code> mở lệnh, <code>PUT /trades/:id/close</code> đóng lệnh, <code>PATCH /trades/:id</code> sửa ghi chú và SL/TP</td><td><a href="./api-trades.html">Lệnh giao dịch</a></td></tr>
+        <tr><td class="k">Nguồn báo giá</td><td>Giai đoạn 1–4 nhập tay qua <code>PUT /quotes/:symbolCode</code>, <code>source='manual'</code>. Cờ <code>quotesStale</code> có sẵn từ đầu.</td><td><a href="./api-symbols.html">Danh mục và báo giá</a></td></tr>
+        <tr><td class="k">Quên mật khẩu</td><td><strong>Không làm trong phạm vi này.</strong> Không endpoint, không bảng token đặt lại. Cần có trước khi mở cho người dùng thật.</td><td><a href="./api-auth.html">Xác thực</a></td></tr>
+        <tr><td class="k">Phân trang lịch sử</td><td><code>page</code> mặc định 1, <code>pageSize</code> mặc định 50 tối đa 200. <code>summary</code> tính trên toàn tập lọc, không theo trang.</td><td><a href="./api-trades.html">Lệnh giao dịch</a></td></tr>
+        <tr><td class="k">Sắp xếp cột</td><td>Sắp xếp tại server qua <code>sort</code> + <code>dir</code>, danh sách trắng ba cột.</td><td><a href="./api-trades.html">Lệnh giao dịch</a></td></tr>
+        <tr><td class="k">Khoảng ngày mặc định</td><td>Lịch sử 90 ngày gần nhất; Báo cáo 12 nhóm gần nhất theo khung thời gian đang chọn.</td><td><a href="./api-reports.html">Báo cáo</a></td></tr>
+        <tr><td class="k">Trạng thái done và cancelled</td><td>Front-end có nhãn cho cả bốn trạng thái nhưng không nút nào tạo ra <code>done</code> hay <code>cancelled</code>. Backend mở <code>PATCH /plans/:id</code> với luật chuyển trạng thái rõ ràng.</td><td><a href="./api-plans.html">Kế hoạch</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer>
+  <div>Meridian Journal · Thiết kế backend</div>
+  <div>Nguồn: FE_Trade_journal/docs · FastAPI · SQLite</div>
+  <div>23/08/2026</div>
+</footer>

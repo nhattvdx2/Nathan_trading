@@ -1,0 +1,177 @@
+<header class="masthead">
+  <div class="eyebrow">Thiết kế API · nhóm chức năng</div>
+  <h1>Cài đặt người dùng</h1>
+  <p class="standfirst">Hai endpoint đọc và ghi sáu khoá tuỳ chọn nằm trong một bảng key-value. Nhóm nhỏ nhất trong hệ thống, nhưng là nơi duy nhất cơ sở dữ liệu không kiểm được kiểu — nên tầng service phải kiểm thay.</p>
+  <div class="facts">
+    <div>Router<b>app/api/v1/settings.py</b></div>
+    <div>Service<b>settings_service</b></div>
+    <div>Bảng<b>settings</b></div>
+    <div>Màn hình<b>Lớp phủ · mọi màn hình</b></div>
+  </div>
+</header>
+
+<section id="tong-quat">
+  <div class="sec-head">
+    <div class="sec-route">tổng quát</div>
+    <h2>Hai endpoint, sáu khoá</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Phương thức</th><th>Đường dẫn</th><th>Trả về</th></tr></thead>
+      <tbody>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/settings</td><td>200 — toàn bộ sáu khoá</td></tr>
+        <tr><td><span class="chip c-put">PUT</span></td><td class="k m">/api/v1/settings</td><td>200 — toàn bộ sáu khoá sau khi cập nhật</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Khoá</th><th>Kiểu</th><th>Giá trị hợp lệ</th><th>Mặc định</th><th>Dùng ở đâu</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">locale</td><td class="m">string</td><td class="m">vi · en</td><td class="m">vi</td><td>Ngôn ngữ giao diện và nội dung server sinh</td></tr>
+        <tr><td class="k m">timezone</td><td class="m">string</td><td>Tên vùng IANA hợp lệ</td><td class="m">Asia/Ho_Chi_Minh</td><td>Header <code>X-Timezone</code>, quy đổi mọi mốc thời gian khi hiển thị</td></tr>
+        <tr><td class="k m">theme</td><td class="m">string</td><td class="m">dark · light</td><td class="m">dark</td><td>Công tắc trong menu người dùng</td></tr>
+        <tr><td class="k m">accent</td><td class="m">string</td><td>Mã màu <code>#RRGGBB</code> thuộc bốn lựa chọn</td><td class="m">#2F6BFF</td><td>Màu nhấn của giao diện</td></tr>
+        <tr><td class="k m">riskPerTrade</td><td class="m">number</td><td class="m">0 &lt; x ≤ 0.1</td><td class="m">0.015</td><td>Khối Chiến lược ở bảng phải</td></tr>
+        <tr><td class="k m">targetRr</td><td class="m">number</td><td class="m">0 &lt; x ≤ 20</td><td class="m">2</td><td>Khối Chiến lược ở bảng phải</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><strong>Cài đặt thuộc về người dùng, không thuộc tài khoản.</strong> Khoá chính là <code>(user_id, key)</code>. Đây là ngoại lệ duy nhất của luật “mọi truy vấn lọc theo <code>account_id</code>” — ở đây lọc theo <code>user_id</code>.</p>
+</section>
+
+<section id="doc">
+  <div class="sec-head">
+    <div class="sec-route">GET /settings</div>
+    <h2>Đọc cài đặt</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/settings</span></div>
+  <pre><span class="cm">// nhận về 200 — LUÔN đủ sáu khoá</span>
+{
+  "locale": "vi",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "theme": "dark",
+  "accent": "#2F6BFF",
+  "riskPerTrade": 0.015,
+  "targetRr": 2
+}</pre>
+
+  <div class="note">
+    <div class="note-label">Khoá thiếu trong bảng vẫn phải có trong response</div>
+    <p>Bảng <code>settings</code> chỉ chứa những khoá người dùng đã từng đổi. Service <strong>trộn giá trị đọc được lên trên bộ mặc định</strong> và luôn trả đủ sáu khoá. Không bao giờ trả <code>null</code> cho một khoá tuỳ chọn — client sẽ phải viết sáu nhánh phòng hờ, và chỉ cần quên một nhánh là giao diện hiện màu nhấn <code>undefined</code>.</p>
+    <p>Bộ mặc định nằm ở đúng một chỗ: <code>settings_service.DEFAULTS</code>. Không nhân bản nó vào schema Pydantic, vào migration hay vào seed.</p>
+  </div>
+
+  <p>Endpoint này được gọi ở bước khởi động ứng dụng, sau <code>POST /auth/refresh</code>. Response của đăng nhập và làm mới token đã kèm sẵn <code>settings</code>, nên trong luồng bình thường client hiếm khi cần gọi riêng — nhưng nó vẫn phải tồn tại để đồng bộ lại sau khi đổi cài đặt ở tab khác.</p>
+</section>
+
+<section id="ghi">
+  <div class="sec-head">
+    <div class="sec-route">PUT /settings</div>
+    <h2>Cập nhật từng phần</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-put">PUT</span><span class="path">/api/v1/settings</span></div>
+  <pre><span class="cm">// gửi đi — CHỈ trường thay đổi</span>
+{ "theme": "light" }
+
+<span class="cm">// nhận về 200 — toàn bộ settings sau khi cập nhật</span>
+{
+  "locale": "vi", "timezone": "Asia/Ho_Chi_Minh",
+  "theme": "light", "accent": "#2F6BFF",
+  "riskPerTrade": 0.015, "targetRr": 2
+}</pre>
+
+  <div class="note">
+    <div class="note-label">Vì sao PUT mà lại cập nhật từng phần</div>
+    <p>Đúng ra đây là ngữ nghĩa của <code>PATCH</code>. Hợp đồng trong tài liệu front-end đã viết <code>PUT</code> và front-end đã gọi <code>PUT</code>, nên tài liệu này giữ nguyên thay vì đổi cho đúng sách vở rồi phải sửa cả hai bên. <strong>Trường vắng mặt nghĩa là không đổi</strong>, không phải xoá về mặc định — Pydantic phân biệt hai trường hợp đó bằng <code>model_dump(exclude_unset=True)</code>.</p>
+    <p>Muốn đặt lại về mặc định thì gửi thẳng giá trị mặc định. Không có <code>null</code> để xoá — nó thêm một trạng thái thứ ba mà không màn hình nào cần.</p>
+  </div>
+
+  <h3>Server làm gì</h3>
+  <ol class="flow">
+    <li><strong>Pydantic kiểm hình dạng</strong> từng trường có mặt: <code>Literal</code> cho <code>locale</code> và <code>theme</code>, biểu thức chính quy cho <code>accent</code>, khoảng giá trị cho hai số.</li>
+    <li><strong>Service kiểm <code>timezone</code></strong> bằng <code>ZoneInfo(value)</code>. Ném ngoại lệ → 422 <code>validation_failed</code> với <code>field: "timezone"</code>. Đây là kiểm mà biểu thức chính quy không làm được.</li>
+    <li><strong>Ghi <code>UPSERT</code> từng khoá</strong> đã có mặt, tất cả trong một câu lệnh mỗi khoá — không cần transaction vì mỗi khoá độc lập với nhau.</li>
+    <li><strong>Đọc lại toàn bộ</strong> và trả về đủ sáu khoá.</li>
+  </ol>
+
+  <pre>INSERT INTO settings (user_id, key, value_json, updated_at)
+VALUES (?, ?, ?, ?)
+ON CONFLICT (user_id, key)
+DO UPDATE SET value_json = excluded.value_json,
+              updated_at = excluded.updated_at;</pre>
+
+  <div class="note warn">
+    <div class="note-label">Cơ sở dữ liệu không kiểm được kiểu ở đây</div>
+    <p><code>value_json</code> là <code>TEXT</code>, nên <code>riskPerTrade = "rất cao"</code> vẫn ghi được nếu service quên kiểm. Đó là cái giá của mô hình key-value, và cái giá đó chỉ chấp nhận được khi <strong>danh sách khoá hợp lệ nằm ở đúng một chỗ trong mã</strong> — <code>settings_service.SPEC</code>, gồm kiểu, khoảng giá trị và giá trị mặc định của từng khoá. Thêm khoá mới nghĩa là thêm một dòng ở đó, không phải rải điều kiện khắp service.</p>
+    <p>Khoá lạ trong body bị <strong>từ chối</strong>, không phải bỏ qua im lặng: <code>model_config = ConfigDict(extra="forbid")</code>. Bỏ qua im lặng thì một lỗi gõ sai tên trường ở client trở thành “nút không hoạt động” mà không ai hiểu vì sao.</p>
+  </div>
+
+  <h3>Nhánh lỗi</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tình huống</th><th>HTTP</th><th>code</th><th>field</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Giá trị ngoài danh sách cho phép</td><td class="m">422</td><td class="m">validation_failed</td><td class="m">tên khoá</td></tr>
+        <tr><td class="k">Tên vùng thời gian không tồn tại</td><td class="m">422</td><td class="m">validation_failed</td><td class="m">timezone</td></tr>
+        <tr><td class="k">Khoá không nằm trong sáu khoá hợp lệ</td><td class="m">422</td><td class="m">validation_failed</td><td class="m">tên khoá lạ</td></tr>
+        <tr><td class="k">Body rỗng</td><td class="m">200</td><td class="dim">không lỗi</td><td class="dim">—</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Body rỗng trả 200 với cài đặt hiện tại. Nó vô hại và biến endpoint thành một cách đọc thứ hai — rẻ hơn nhiều so với một nhánh lỗi mà không ai gặp.</p>
+</section>
+
+<section id="lien-quan">
+  <div class="sec-head">
+    <div class="sec-route">liên hệ</div>
+    <h2>Cài đặt ảnh hưởng tới phần còn lại thế nào</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Khoá</th><th>Server dùng để</th><th>Đổi khoá này thì</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">locale</td><td class="dim">không dùng trực tiếp</td><td>Client đổi header <code>Accept-Language</code> ở request kế tiếp; các khối nội dung server sinh phải tải lại</td></tr>
+        <tr><td class="k m">timezone</td><td class="dim">không dùng trực tiếp</td><td>Client đổi header <code>X-Timezone</code>; Tổng quan và Báo cáo sẽ ra số khác</td></tr>
+        <tr><td class="k m">theme · accent</td><td class="dim">không dùng</td><td>Thuần giao diện</td></tr>
+        <tr><td class="k m">riskPerTrade · targetRr</td><td>Sinh hướng dẫn chiến lược ở <code>/overview</code></td><td>Hướng dẫn ở lần sinh kế tiếp sẽ khác</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">Server đọc header, không đọc bảng</div>
+    <p>Ngôn ngữ và múi giờ của một request lấy từ <code>Accept-Language</code> và <code>X-Timezone</code>, <strong>không phải từ bảng <code>settings</code></strong>. Bảng chỉ để client khôi phục tuỳ chọn giữa các phiên. Nếu service đọc bảng, mỗi request phải thêm một truy vấn, và tệ hơn: hai nguồn sự thật sẽ lệch nhau ngay khi ghi lạc quan phía client thất bại.</p>
+    <p>Front-end ghi lạc quan — đổi giao diện ngay rồi mới gọi API, và <em>không</em> quay ngược khi ghi hỏng. Nghĩa là hai bên có thể lệch nhau tới lần tải trang sau. Đó là quyết định có ý thức của bản thiết kế, không phải lỗi cần backend bù.</p>
+  </div>
+</section>
+
+<section id="kiem-thu">
+  <div class="sec-head">
+    <div class="sec-route">kiểm thử</div>
+    <h2>Những gì test_settings.py phải phủ</h2>
+  </div>
+
+  <ul>
+    <li>Người dùng chưa từng đổi gì → <code>GET</code> trả đủ sáu khoá bằng bộ mặc định.</li>
+    <li>Ghi một khoá → năm khoá còn lại không đổi giá trị.</li>
+    <li>Ghi <code>timezone</code> không hợp lệ → 422 với <code>field: "timezone"</code>, và giá trị cũ trong bảng <strong>không bị ghi đè</strong>.</li>
+    <li>Ghi khoá lạ → 422, không có hàng mới nào trong bảng.</li>
+    <li><code>riskPerTrade</code> bằng 0 hoặc âm → 422.</li>
+    <li>Ghi rồi đọc lại → hai response giống hệt nhau.</li>
+    <li>Cài đặt của người dùng A không lộ sang người dùng B.</li>
+  </ul>
+</section>
+
+<footer>
+  <div>Meridian Journal · Cài đặt người dùng</div>
+  <div>Màn hình: Lớp phủ</div>
+  <div>23/08/2026</div>
+</footer>

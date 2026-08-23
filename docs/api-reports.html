@@ -1,0 +1,568 @@
+<title>Báo cáo hiệu suất · Backend Meridian Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+
+<style>
+:root{
+  --bg:#070A11;
+  --surface:#101828;
+  --alt:#0C1120;
+  --border:#1E293B;
+  --ink:#E7E8EE;
+  --muted:#8B96AD;
+  --faint:#5E7488;
+  --accent:#2F6BFF;
+  --accent-tint:#101F3D;
+  --pos:#3DD9A4;
+  --pos-tint:#0F2A20;
+  --neg:#E8402C;
+  --neg-tint:#3A1620;
+  --warn:#E0942F;
+  --warn-tint:#2E2213;
+  --violet:#9B8CFF;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#F5F6FA;
+    --surface:#FFFFFF;
+    --alt:#F1F3F8;
+    --border:#E3E7F0;
+    --ink:#111827;
+    --muted:#6B7280;
+    --faint:#8A93A5;
+    --accent:#2453D6;
+    --accent-tint:#E7EDFD;
+    --pos:#0F9D74;
+    --pos-tint:#DCFCE9;
+    --neg:#D6331E;
+    --neg-tint:#FDE4E1;
+    --warn:#A9691A;
+    --warn-tint:#FBEEDA;
+    --violet:#6A57DE;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#F5F6FA;
+  --surface:#FFFFFF;
+  --alt:#F1F3F8;
+  --border:#E3E7F0;
+  --ink:#111827;
+  --muted:#6B7280;
+  --faint:#8A93A5;
+  --accent:#2453D6;
+  --accent-tint:#E7EDFD;
+  --pos:#0F9D74;
+  --pos-tint:#DCFCE9;
+  --neg:#D6331E;
+  --neg-tint:#FDE4E1;
+  --warn:#A9691A;
+  --warn-tint:#FBEEDA;
+  --violet:#6A57DE;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:"Manrope","Segoe UI",system-ui,sans-serif;
+  font-size:15px;
+  line-height:1.62;
+  -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+
+/* ---------- shell ---------- */
+.shell{
+  display:grid;
+  grid-template-columns:250px minmax(0,1fr);
+  max-width:1360px;
+  margin:0 auto;
+}
+.rail{
+  position:sticky;top:0;align-self:start;
+  height:100vh;overflow-y:auto;
+  padding:34px 22px 40px 28px;
+  border-right:1px solid var(--border);
+}
+.rail-brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.rail-mark{
+  width:26px;height:26px;border-radius:7px;background:var(--accent);color:#fff;
+  font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none;
+}
+.rail-name{font-size:13.5px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.rail-name span{display:block;color:var(--faint);font-weight:500;font-size:11px}
+.rail-group{
+  font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--faint);margin:24px 0 9px;
+}
+.rail a{
+  display:flex;align-items:baseline;gap:8px;
+  padding:5px 0;color:var(--muted);text-decoration:none;font-size:13px;font-weight:500;
+}
+.rail a:hover{color:var(--ink)}
+.rail a.here{color:var(--ink);font-weight:700}
+.rail a .r{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--faint);flex:none;
+}
+.rail a.here .r{color:var(--accent)}
+.rail .back{
+  display:inline-flex;align-items:center;gap:7px;margin-bottom:22px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;
+  color:var(--accent);text-decoration:none;
+}
+.rail .back:hover{text-decoration:underline}
+.main{padding:34px 40px 120px 44px;min-width:0}
+
+/* ---------- masthead ---------- */
+.masthead{border-bottom:1px solid var(--border);padding-bottom:26px;margin-bottom:8px}
+.eyebrow{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);
+  margin-bottom:14px;
+}
+h1{
+  font-size:clamp(1.65rem,3.2vw,2.25rem);font-weight:800;letter-spacing:-.028em;
+  line-height:1.1;margin:0 0 14px;text-wrap:balance;max-width:24ch;
+}
+.standfirst{color:var(--muted);font-size:16px;max-width:66ch;margin:0}
+.facts{
+  display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:20px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;color:var(--faint);
+}
+.facts b{display:block;color:var(--ink);font-weight:500;font-size:11.5px;margin-top:2px}
+
+/* ---------- sections ---------- */
+section{margin-top:52px;scroll-margin-top:24px}
+.sec-head{border-bottom:2px solid var(--ink);padding-bottom:9px;margin-bottom:20px}
+.sec-route{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:11px;color:var(--accent);letter-spacing:.04em;margin-bottom:5px;
+}
+h2{font-size:1.38rem;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.2;text-wrap:balance}
+h3{font-size:1.02rem;font-weight:700;letter-spacing:-.008em;margin:32px 0 10px;text-wrap:balance}
+h4{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--muted);margin:26px 0 9px;
+}
+p{margin:0 0 12px;max-width:74ch}
+ul,ol{margin:0 0 14px;padding-left:20px;max-width:74ch}
+li{margin-bottom:5px}
+li::marker{color:var(--faint)}
+strong{font-weight:700}
+a{color:var(--accent)}
+code{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.855em;
+  background:var(--alt);border:1px solid var(--border);
+  padding:.06em .34em;border-radius:5px;
+}
+
+/* ---------- chips ---------- */
+.chip{
+  display:inline-block;font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;
+  padding:2px 7px;border-radius:5px;white-space:nowrap;
+}
+.c-get{background:var(--pos-tint);color:var(--pos)}
+.c-post{background:var(--accent-tint);color:var(--accent)}
+.c-put{background:var(--warn-tint);color:var(--warn)}
+.c-del{background:var(--neg-tint);color:var(--neg)}
+.c-nav{background:var(--alt);color:var(--muted);border:1px solid var(--border)}
+.c-local{background:var(--alt);color:var(--faint);border:1px solid var(--border)}
+.c-api{background:var(--accent-tint);color:var(--accent)}
+
+/* ---------- endpoint ---------- */
+.ep{
+  display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;
+  background:var(--surface);border:1px solid var(--border);border-radius:9px;
+  padding:9px 13px;margin:16px 0 10px;
+}
+.ep .path{font-weight:500}
+
+/* ---------- code ---------- */
+pre{
+  margin:10px 0 16px;padding:14px 16px;overflow-x:auto;
+  background:var(--alt);border:1px solid var(--border);border-radius:9px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.4px;line-height:1.6;
+  color:var(--ink);
+}
+pre .cm{color:var(--faint)}
+
+/* ---------- tables ---------- */
+.tw{
+  overflow-x:auto;margin:14px 0 18px;
+  border:1px solid var(--border);border-radius:9px;background:var(--surface);
+}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+thead th{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-weight:600;font-size:10px;letter-spacing:.11em;text-transform:uppercase;
+  color:var(--muted);background:var(--alt);white-space:nowrap;
+}
+tbody tr:last-child td{border-bottom:0}
+td.m{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;font-variant-numeric:tabular-nums}
+td.k{white-space:nowrap;font-weight:600}
+.dim{color:var(--muted)}
+
+/* ---------- flow steps ---------- */
+ol.flow{counter-reset:s;list-style:none;padding-left:0;margin:14px 0 18px;max-width:76ch}
+ol.flow li{counter-increment:s;position:relative;padding:0 0 12px 34px;margin:0}
+ol.flow li::before{
+  content:counter(s,decimal-leading-zero);
+  position:absolute;left:0;top:.24em;
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;font-weight:600;color:var(--accent);
+}
+
+/* ---------- severity ---------- */
+.sev{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.sev i{width:7px;height:7px;border-radius:50%;flex:none;display:block}
+.sev-field i{background:var(--warn)}
+.sev-block i{background:var(--accent)}
+.sev-session i{background:var(--neg)}
+
+/* ---------- note ---------- */
+.note{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:9px;padding:15px 18px;margin:18px 0;max-width:78ch;
+}
+.note-label{
+  display:inline-block;font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:9.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--violet);border:1px solid var(--violet);border-radius:4px;
+  padding:1px 6px;margin-bottom:9px;
+}
+.note.warn .note-label{color:var(--warn);border-color:var(--warn)}
+.note.i18n .note-label{color:var(--pos);border-color:var(--pos)}
+.note p:last-child,.note ul:last-child{margin-bottom:0}
+
+/* ---------- doc cards (hub) ---------- */
+.cards{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));
+  gap:14px;margin:18px 0 8px;
+}
+.card{
+  display:block;text-decoration:none;color:inherit;
+  background:var(--surface);border:1px solid var(--border);border-radius:11px;
+  padding:16px 18px;
+}
+.card:hover{border-color:var(--accent)}
+.card .r{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--accent);letter-spacing:.04em;
+}
+.card .t{font-size:14.5px;font-weight:700;margin-top:5px}
+.card .d{font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.5}
+.card .ab{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--faint);margin-top:9px;
+}
+
+hr{border:0;border-top:1px solid var(--border);margin:44px 0}
+
+footer{
+  margin-top:80px;padding-top:22px;border-top:1px solid var(--border);
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;color:var(--faint);
+  display:flex;flex-wrap:wrap;gap:8px 26px;justify-content:space-between;
+}
+
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+@media (max-width:1080px){
+  .shell{grid-template-columns:1fr}
+  .rail{position:static;height:auto;border-right:0;border-bottom:1px solid var(--border);padding:26px 24px}
+  .main{padding:30px 24px 100px}
+}
+
+/* ---------- bổ sung cho tài liệu backend ---------- */
+.c-patch{background:var(--warn-tint);color:var(--warn)}
+.c-svc{background:var(--alt);color:var(--violet);border:1px solid var(--border)}
+.c-db{background:var(--alt);color:var(--pos);border:1px solid var(--border)}
+.c-ext{background:var(--neg-tint);color:var(--neg)}
+.c-off{background:var(--alt);color:var(--faint);border:1px solid var(--border)}
+.tree{
+  margin:10px 0 16px;padding:14px 16px;overflow-x:auto;
+  background:var(--alt);border:1px solid var(--border);border-radius:9px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.4px;line-height:1.72;
+  color:var(--ink);
+}
+.tree .cm{color:var(--faint)}
+.tree b{color:var(--accent);font-weight:600}
+</style>
+
+<div class="shell">
+
+<nav class="rail">
+  <a class="back" href="./tong-quan-backend.html">&#8592; Tổng quan backend</a>
+  <div class="rail-brand">
+    <div class="rail-mark">M</div>
+    <div class="rail-name">Báo cáo hiệu suất<span>/reports</span></div>
+  </div>
+  <div class="rail-group">Trong trang</div>
+  <a href="#hop-dong"><span class="r">§</span> Một request trả năm chuỗi số liệu</a>
+  <a href="#gom-nhom"><span class="r">§</span> Năm khung, năm biểu thức</a>
+  <a href="#duong-cong"><span class="r">§</span> Đường cong vốn</a>
+  <a href="#bon-chuoi"><span class="r">§</span> Công thức từng trường</a>
+  <a href="#gioi-han"><span class="r">§</span> Khoảng thời gian cho phép</a>
+  <a href="#kiem-thu"><span class="r">§</span> Những gì test_reports.py phải phủ</a>
+</nav>
+
+<main class="main">
+<header class="masthead">
+  <div class="eyebrow">Thiết kế API · nhóm chức năng</div>
+  <h1>Báo cáo hiệu suất</h1>
+  <p class="standfirst">Một tham số khung thời gian, năm chuỗi số liệu, một request. Đây là phần dày công nhất về SQL và đơn giản nhất về luồng — mọi việc gom nhóm chạy ở server, client chỉ chuyển số thành toạ độ.</p>
+  <div class="facts">
+    <div>Router<b>app/api/v1/reports.py</b></div>
+    <div>Service<b>report_service</b></div>
+    <div>Bảng<b>trades · cash_flows · accounts · symbols</b></div>
+    <div>Màn hình<b>Báo cáo</b></div>
+    <div>Endpoint<b>một</b></div>
+  </div>
+</header>
+
+<section id="hop-dong">
+  <div class="sec-head">
+    <div class="sec-route">GET /reports</div>
+    <h2>Một request trả năm chuỗi số liệu</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/reports?timeframe=month&amp;from=&amp;to=</span></div>
+  <pre><span class="cm">// nhận về 200</span>
+{
+  "timeframe": "month",
+  "baseCurrency": "USD",
+  "range": { "from": "2025-09-01T00:00:00Z", "to": "2026-09-01T00:00:00Z" },
+  "cards": {
+    "totalPnl": 1866.00,
+    "tradeCount": 6,
+    "avgWin": 890.00,
+    "avgLoss": -847.00
+  },
+  "equity": [
+    { "at": "2026-07-01T00:00:00Z",
+      "balance": 50000.00,
+      "delta": 0,
+      "positions": [                      <span class="cm">// phục vụ tooltip chi tiết</span>
+        { "symbolCode": "XAU/USD", "direction": "buy", "size": 0.3, "pnl": 960.00 }
+      ] }
+  ],
+  "frequency":   [ { "bucket": { "key": "2026-07", "start": "…Z", "end": "…Z" },
+                     "count": 3, "wins": 2 } ],
+  "volume":      [ { "bucket": { "key": "2026-07", "start": "…Z", "end": "…Z" },
+                     "notional": 124000.00,
+                     "positions": [ … ] } ],
+  "pnlByBucket": [ { "bucket": { "key": "2026-07", "start": "…Z", "end": "…Z" },
+                     "pnl": 316.00 } ],
+  "bySymbol":    [ { "symbolCode": "GBP/USD", "count": 1, "winRate": 1.0, "pnl": 750.00 } ]
+}</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tham số</th><th>Giá trị</th><th>Mặc định</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">timeframe</td><td class="m">month · week · day · h4 · h1</td><td class="m">month</td></tr>
+        <tr><td class="k m">from · to</td><td>Ngày ISO, theo <code>X-Timezone</code></td><td>12 nhóm gần nhất theo <code>timeframe</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Vì sao một request, không phải năm</div>
+    <p>Năm chuỗi số liệu đều gom từ cùng một tập lệnh với cùng một cách chia nhóm. Năm request song song nghĩa là server quét bảng <code>trades</code> năm lần cho cùng một kết quả, và client phải xử lý trường hợp ba cái về còn hai cái hỏng — trên một màn hình mà năm biểu đồ phải nói về cùng một khoảng thời gian.</p>
+  </div>
+
+  <p>Chỉ tính <strong>lệnh đã đóng</strong>. Lệnh đang mở không có <code>pnl</code>, không thuộc nhóm thời gian nào, và P&amp;L trôi của chúng thay đổi từng giây — đưa vào báo cáo lịch sử là trộn hai loại số liệu khác bản chất.</p>
+</section>
+
+<section id="gom-nhom">
+  <div class="sec-head">
+    <div class="sec-route">gom nhóm</div>
+    <h2>Năm khung, năm biểu thức</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>timeframe</th><th>bucket.key</th><th>Biểu thức SQLite</th><th>Nhãn client sinh</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">month</td><td class="m">2026-07</td><td class="m">strftime('%Y-%m', closed_at, :off)</td><td class="m">Th.07 · Jul</td></tr>
+        <tr><td class="k m">week</td><td class="m">2026-W27</td><td class="m">strftime('%Y-W%W', closed_at, :off)</td><td class="m">T27 · W27</td></tr>
+        <tr><td class="k m">day</td><td class="m">2026-07-22</td><td class="m">strftime('%Y-%m-%d', closed_at, :off)</td><td class="m">22/08 · 22 Aug</td></tr>
+        <tr><td class="k m">h4</td><td class="m">2026-07-22T12</td><td>Chia giờ cho 4 rồi nhân lại — xem dưới</td><td class="m">12:00</td></tr>
+        <tr><td class="k m">h1</td><td class="m">2026-07-22T14</td><td class="m">strftime('%Y-%m-%dT%H', closed_at, :off)</td><td class="m">14:00</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <pre><span class="cm">-- khung 4 giờ: gom về mốc 00, 04, 08, 12, 16, 20 giờ địa phương</span>
+strftime('%Y-%m-%dT', closed_at, :off) ||
+substr('0' || (CAST(strftime('%H', closed_at, :off) AS INTEGER) / 4) * 4, -2)</pre>
+
+  <pre><span class="cm">-- ví dụ đầy đủ: pnlByBucket theo tháng</span>
+SELECT strftime('%Y-%m', closed_at, :tz_offset) AS bucket_key,
+       COUNT(*)                                  AS trades,
+       SUM(CASE WHEN (pnl - fee) &gt; 0 THEN 1 ELSE 0 END) AS wins,
+       SUM(pnl - fee)                            AS pnl
+  FROM trades
+ WHERE account_id = :account_id
+   AND closed_at IS NOT NULL
+   AND closed_at &gt;= :from AND closed_at &lt; :to
+ GROUP BY bucket_key
+ ORDER BY bucket_key;</pre>
+
+  <div class="note warn">
+    <div class="note-label">Gom nhóm phải theo múi giờ người dùng</div>
+    <p>Cột lưu UTC, nhưng “tháng 8” của một người ở Việt Nam khác “tháng 8” theo UTC ở hai đầu tháng — một lệnh đóng lúc 23:30 ngày 31/7 UTC thuộc về tháng 8 với người dùng đó. Truyền độ lệch của <code>X-Timezone</code> xuống <code>strftime</code>.</p>
+    <p>Hạn chế đã biết: <code>:tz_offset</code> là một hằng số cho cả kỳ báo cáo, nên vùng có giờ mùa hè sẽ lệch một giờ ở nửa kỳ. <code>Asia/Ho_Chi_Minh</code> không có giờ mùa hè nên hiện tại không ảnh hưởng. Ghi chú này thuộc về <code>report_service</code>, không được để nó chỉ nằm trong tài liệu.</p>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Bucket là object, không phải chuỗi nhãn</div>
+    <p>Server trả <code>{ key, start, end }</code> chứ không trả <code>"Th.07"</code>. Nhãn trục hoành là việc của client — <code>vi</code> hiện “Th.07”, <code>en</code> hiện “Jul”. Nếu server trả sẵn chuỗi, đổi ngôn ngữ sẽ phải gọi lại toàn bộ báo cáo chỉ để đổi nhãn trục.</p>
+    <p><code>start</code> và <code>end</code> là mốc UTC của biên nhóm, dùng cho hai việc: client sinh nhãn từ <code>start</code>, và tooltip biết chính xác nhóm này phủ khoảng nào.</p>
+  </div>
+
+  <h3>Nhóm rỗng vẫn phải có mặt</h3>
+  <p>Tháng không có lệnh nào vẫn xuất hiện trong <code>frequency</code>, <code>volume</code> và <code>pnlByBucket</code> với giá trị 0. <code>GROUP BY</code> không trả về nhóm rỗng, nên service <strong>dựng sẵn danh sách nhóm từ khoảng thời gian</strong> rồi mới trộn kết quả truy vấn vào.</p>
+  <p>Bỏ nhóm rỗng đi thì biểu đồ cột nối tháng 5 thẳng sang tháng 8 và trông như ba tháng liên tiếp — một biểu đồ nói sai sự thật, không phải một biểu đồ thiếu dữ liệu.</p>
+</section>
+
+<section id="duong-cong">
+  <div class="sec-head">
+    <div class="sec-route">equity</div>
+    <h2>Đường cong vốn</h2>
+  </div>
+
+  <p>Khác bốn chuỗi kia: đây <strong>không</strong> phải chuỗi theo nhóm mà là chuỗi <em>sự kiện</em>, dựng theo thứ tự thời gian.</p>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Điểm</th><th>at</th><th>delta</th><th>positions</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Điểm neo đầu chuỗi</td><td>Biên trái của khoảng</td><td class="m">0</td><td class="m">[]</td></tr>
+        <tr><td class="k">Một lệnh đóng</td><td class="m">closed_at</td><td class="m">pnl − fee</td><td>Lệnh đó</td></tr>
+        <tr><td class="k">Nhiều lệnh đóng cùng lúc</td><td class="m">closed_at</td><td>Tổng của chúng</td><td>Cả nhóm</td></tr>
+        <tr><td class="k">Nạp hoặc rút vốn</td><td class="m">occurred_at</td><td class="m">±amount</td><td class="m">[]</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><code>balance</code> là tổng dồn: điểm trước cộng <code>delta</code> của điểm này. <strong>Điểm neo mang số dư tại biên trái</strong> — vốn ban đầu cộng mọi sự kiện <em>trước</em> khoảng đang xem. Không có nó, đường cong bắt đầu từ 0 và người xem tưởng tài khoản mới mở.</p>
+
+  <div class="note warn">
+    <div class="note-label">Đường cong lịch sử không cộng P&amp;L trôi</div>
+    <p>Chuỗi này dựng từ các sự kiện đã chốt. P&amp;L trôi của một thời điểm trong quá khứ không tồn tại — báo giá lúc đó không được lưu lại, và bịa ra bằng giá hiện tại là vẽ một đường cong chưa từng xảy ra.</p>
+    <p>Hệ quả: khi có lệnh đang mở, <strong>điểm cuối của đường cong nhỏ hơn <code>equity</code> ở thẻ Tổng quan</strong>, đúng bằng <code>floatingPnl</code>. Đó là hành vi đúng và test phải khẳng định đúng như vậy — chứ không phải khẳng định hai số bằng nhau.</p>
+  </div>
+
+  <h3>Giới hạn số điểm</h3>
+  <p>Một tài khoản giao dịch dày có thể có hàng nghìn lệnh trong khoảng đang xem, mà màn hình chỉ rộng hơn nghìn điểm ảnh. Trên <strong>2000 điểm</strong> thì service gộp theo nhóm của <code>timeframe</code>: mỗi nhóm một điểm, <code>delta</code> là tổng, <code>positions</code> giữ tối đa 20 vị thế có <code>|pnl|</code> lớn nhất.</p>
+  <p>Zoom và pan chạy hoàn toàn ở client trên chuỗi đã tải, không gọi lại API — nên chuỗi trả về phải đủ chi tiết cho mức zoom sâu nhất, và <code>positions</code> bị cắt bớt là phần duy nhất mất mát.</p>
+</section>
+
+<section id="bon-chuoi">
+  <div class="sec-head">
+    <div class="sec-route">bốn chuỗi còn lại</div>
+    <h2>Công thức từng trường</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Chuỗi</th><th>Trường</th><th>Công thức</th></tr></thead>
+      <tbody>
+        <tr><td class="k">cards</td><td class="m">totalPnl</td><td class="m">SUM(pnl − fee)</td></tr>
+        <tr><td class="k"></td><td class="m">tradeCount</td><td class="m">COUNT(*)</td></tr>
+        <tr><td class="k"></td><td class="m">avgWin</td><td>Trung bình <code>pnl − fee</code> của các lệnh dương; <code>null</code> khi không có</td></tr>
+        <tr><td class="k"></td><td class="m">avgLoss</td><td>Trung bình của các lệnh âm — <strong>là số âm</strong>; <code>null</code> khi không có</td></tr>
+        <tr><td class="k">frequency</td><td class="m">count · wins</td><td>Số lệnh đóng trong nhóm, và số lệnh có <code>pnl − fee &gt; 0</code></td></tr>
+        <tr><td class="k">volume</td><td class="m">notional</td><td class="m">SUM(size × contract_size × open_price)</td></tr>
+        <tr><td class="k"></td><td class="m">positions</td><td>Tối đa 20 lệnh lớn nhất trong nhóm, phục vụ tooltip</td></tr>
+        <tr><td class="k">pnlByBucket</td><td class="m">pnl</td><td class="m">SUM(pnl − fee)</td></tr>
+        <tr><td class="k">bySymbol</td><td class="m">count · winRate · pnl</td><td>Gom theo <code>symbol_code</code>, sắp xếp <code>pnl</code> giảm dần</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><code>notional</code> tính theo <strong>giá vào lệnh</strong>, không phải giá ra. Khối lượng vào lệnh là quy mô người dùng đã đặt cược tại thời điểm vào; tính theo giá ra thì con số đó thay đổi tuỳ kết quả, và biểu đồ khối lượng trở thành một biểu đồ P&amp;L trá hình.</p>
+
+  <p><code>avgLoss</code> giữ dấu âm. Giao diện hiện “Lỗ TB / lệnh thua” và tự biết tô màu; trả giá trị tuyệt đối thì client phải nhớ đảo dấu ở đúng một chỗ và quên là hiện một khoản lỗ dương.</p>
+
+  <p>Tổng <code>pnl</code> của <code>bySymbol</code> phải bằng <code>cards.totalPnl</code>, và tổng <code>pnl</code> của <code>pnlByBucket</code> cũng vậy. Ba con số đó do ba truy vấn khác nhau tính ra — <strong>viết test khẳng định chúng bằng nhau</strong>, vì đây chính là kiểu lệch mà người dùng phát hiện trước lập trình viên.</p>
+</section>
+
+<section id="gioi-han">
+  <div class="sec-head">
+    <div class="sec-route">giới hạn</div>
+    <h2>Khoảng thời gian cho phép</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>timeframe</th><th>Mặc định</th><th>Tối đa</th><th>Số nhóm tối đa</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">month</td><td>12 tháng</td><td class="m">1830 ngày</td><td class="m">60</td></tr>
+        <tr><td class="k m">week</td><td>12 tuần</td><td class="m">730 ngày</td><td class="m">104</td></tr>
+        <tr><td class="k m">day</td><td>12 ngày</td><td class="m">366 ngày</td><td class="m">366</td></tr>
+        <tr><td class="k m">h4</td><td>2 ngày</td><td class="m">62 ngày</td><td class="m">372</td></tr>
+        <tr><td class="k m">h1</td><td>12 giờ</td><td class="m">31 ngày</td><td class="m">744</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Vượt giới hạn → 413 <code>range_too_large</code> với <code>field: "from"</code> và <code>params.maxDays</code>. Front-end hiện toast rồi <strong>tự thu khoảng về mức cho phép và gọi lại</strong> — nên <code>maxDays</code> bắt buộc phải có trong <code>params</code>, không phải tuỳ chọn.</p>
+
+  <div class="note">
+    <div class="note-label">Giới hạn theo số nhóm, không theo số lệnh</div>
+    <p>Cái làm màn hình chậm là số cột trên biểu đồ, không phải số hàng trong bảng. 744 cột cho khung một giờ đã là quá dày để đọc; 5000 cột thì trình duyệt vẽ hàng giây. Giới hạn đặt ở chỗ vấn đề thật sự phát sinh.</p>
+    <p>Đổi khung thời gian <strong>không</strong> tự thu khoảng: người dùng đang xem 12 tháng rồi chuyển sang khung một giờ sẽ nhận 413, thấy toast, và front-end thu khoảng lại. Điều đó rõ ràng hơn là server im lặng đổi khoảng thành thứ người dùng không yêu cầu.</p>
+  </div>
+
+  <h3>Nhánh lỗi</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tình huống</th><th>HTTP</th><th>code</th><th>params</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Chưa có lệnh nào đã đóng</td><td class="m">200</td><td class="dim">không lỗi</td><td>Bốn thẻ bằng 0, năm mảng có nhóm nhưng giá trị 0</td></tr>
+        <tr><td class="k"><code>from</code> lớn hơn <code>to</code></td><td class="m">400</td><td class="m">invalid_date_range</td><td class="dim">—</td></tr>
+        <tr><td class="k">Khoảng vượt giới hạn</td><td class="m">413</td><td class="m">range_too_large</td><td class="m">maxDays</td></tr>
+        <tr><td class="k"><code>timeframe</code> không hợp lệ</td><td class="m">422</td><td class="m">validation_failed</td><td class="m">details[]</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="kiem-thu">
+  <div class="sec-head">
+    <div class="sec-route">kiểm thử</div>
+    <h2>Những gì test_reports.py phải phủ</h2>
+  </div>
+
+  <ul>
+    <li>Tài khoản trống → 200, bốn thẻ bằng 0, <code>avgWin</code> và <code>avgLoss</code> là <code>null</code>, các mảng nhóm vẫn có đủ 12 phần tử.</li>
+    <li>Tổng <code>pnlByBucket</code> = tổng <code>bySymbol</code> = <code>cards.totalPnl</code>.</li>
+    <li>Điểm cuối <code>equity</code> = <code>GET /account</code> khi không có lệnh mở; lệch đúng <code>floatingPnl</code> khi có.</li>
+    <li>Điểm neo đầu chuỗi mang số dư <em>trước</em> khoảng, không phải 0.</li>
+    <li>Khoản nạp giữa khoảng → một điểm <code>equity</code> với <code>positions</code> rỗng và <code>delta</code> bằng số tiền.</li>
+    <li>Lệnh đóng 23:30 UTC ngày 31/7 với <code>X-Timezone: Asia/Ho_Chi_Minh</code> → thuộc nhóm <code>2026-08</code>. Cùng dữ liệu với <code>UTC</code> → thuộc <code>2026-07</code>.</li>
+    <li>Tháng không có lệnh → vẫn có nhóm với <code>count: 0</code>, <code>pnl: 0</code>.</li>
+    <li>Năm khung thời gian đều trả <code>bucket.key</code> đúng định dạng, và <code>start</code> &lt; <code>end</code> ở mọi nhóm.</li>
+    <li>Khung <code>h4</code> gom về đúng sáu mốc trong ngày.</li>
+    <li><code>from</code> cách <code>to</code> 400 ngày với <code>timeframe=day</code> → 413 kèm <code>maxDays: 366</code>.</li>
+    <li>Chỉ lệnh đã đóng vào báo cáo — thêm một lệnh đang mở, mọi con số không đổi.</li>
+    <li>Trên 2000 sự kiện → chuỗi <code>equity</code> được gộp, và <code>balance</code> điểm cuối vẫn đúng.</li>
+  </ul>
+</section>
+
+<footer>
+  <div>Meridian Journal · Báo cáo hiệu suất</div>
+  <div>Màn hình: Báo cáo</div>
+  <div>23/08/2026</div>
+</footer>
+</main>
+</div>

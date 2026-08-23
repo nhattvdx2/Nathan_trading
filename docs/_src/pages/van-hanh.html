@@ -1,0 +1,245 @@
+<header class="masthead">
+  <div class="eyebrow">Tài liệu nền tảng</div>
+  <h1>Vận hành và kiểm thử</h1>
+  <p class="standfirst">Biến môi trường, cách chạy, chiến lược test, dữ liệu demo, triển khai — và danh sách từng file của mã nguồn cũ với quyết định giữ hay bỏ. Đây là tài liệu trả lời câu “bắt đầu từ đâu”.</p>
+  <div class="facts">
+    <div>Chạy<b>uvicorn app.main:app</b></div>
+    <div>Test<b>pytest</b></div>
+    <div>Triển khai<b>systemd trên VPS</b></div>
+    <div>Cơ sở dữ liệu<b>state/meridian.sqlite3</b></div>
+  </div>
+</header>
+
+<section id="don-dep">
+  <div class="sec-head">
+    <div class="sec-route">dọn dẹp</div>
+    <h2>Mã nguồn cũ: giữ gì, bỏ gì</h2>
+  </div>
+
+  <p>Backend cũ là một máy chủ HTTP viết bằng thư viện chuẩn, phục vụ ba việc không liên quan tới nhau: giám sát VPS, nhật ký giao dịch và tin thị trường. Bản thiết kế mới chỉ giữ lại việc thứ hai và thứ ba, với một mô hình dữ liệu khác hẳn. Vì thế phần lớn mã nguồn <strong>bị thay thế, không phải sửa</strong>.</p>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>File</th><th>Quyết định</th><th>Lý do</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">dashboard.py</td><td><span class="chip c-del">Bỏ</span></td><td>Routing, xác thực Basic và phục vụ file tĩnh viết tay — thay bằng <code>app/main.py</code> và router FastAPI</td></tr>
+        <tr><td class="k m">trading_plan_store.py</td><td><span class="chip c-del">Bỏ</span></td><td>Mô hình cũ xoay quanh kịch bản vào lệnh cho riêng XAUUSD, không ánh xạ được sang <code>plans</code> mới</td></tr>
+        <tr><td class="k m">trading_journal_store.py</td><td><span class="chip c-del">Bỏ</span> · <span class="chip c-svc">giữ công thức</span></td><td>Lưu JSON thay bằng bảng <code>trades</code>. Công thức P&amp;L và cách xử lý phí âm chuyển sang <code>core/money.py</code>.</td></tr>
+        <tr><td class="k m">market_news.py</td><td><span class="chip c-svc">Chuyển</span></td><td>→ <code>providers/news.py</code>. Logic gọi Alpha Vantage và bốn nguồn RSS giữ nguyên.</td></tr>
+        <tr><td class="k m">market_news_store.py</td><td><span class="chip c-svc">Chuyển</span></td><td>→ <code>repositories/news_repo.py</code>. Bỏ phần tự mở SQLite riêng; dùng chung kết nối.</td></tr>
+        <tr><td class="k m">economic_calendar.py</td><td><span class="chip c-svc">Chuyển</span></td><td>→ <code>providers/calendar.py</code></td></tr>
+        <tr><td class="k m">economic_calendar_store.py</td><td><span class="chip c-svc">Chuyển</span></td><td>→ <code>repositories/calendar_repo.py</code></td></tr>
+        <tr><td class="k m">news_translation.py</td><td><span class="chip c-svc">Chuyển</span> · <span class="chip c-patch">sửa</span></td><td>→ <code>providers/translation.py</code>. <strong>Thêm chiều <code>locale</code></strong> vào khoá cache.</td></tr>
+        <tr><td class="k m">vps_monitor.py</td><td><span class="chip c-off">Ngoài phạm vi</span></td><td>Không có màn hình nào trong bản thiết kế mới. Lưu trữ lại, không xoá lịch sử git.</td></tr>
+        <tr><td class="k m">youtube_summary.py</td><td><span class="chip c-off">Ngoài phạm vi</span></td><td>Như trên</td></tr>
+        <tr><td class="k m">web/</td><td><span class="chip c-del">Bỏ</span></td><td>Bundle Angular đã build. Front-end mới nằm ở repo riêng.</td></tr>
+        <tr><td class="k m">frontend/</td><td><span class="chip c-del">Bỏ</span></td><td>Source Angular cũ. Đã có <code>FE_Trade_journal</code>.</td></tr>
+        <tr><td class="k m">data/*.csv</td><td><span class="chip c-off">Ngoài phạm vi</span></td><td>Dữ liệu giá lịch sử OANDA, không endpoint nào dùng. Giữ ngoài repo.</td></tr>
+        <tr><td class="k m">state/*.json · *.sqlite3</td><td><span class="chip c-db">Nguồn nhập</span></td><td>Đầu vào của <code>scripts/import_legacy.py</code> — xem <a href="./nen-tang-du-lieu.html">tầng dữ liệu</a></td></tr>
+        <tr><td class="k m">deploy/</td><td><span class="chip c-patch">Sửa</span></td><td>Giữ cấu trúc unit systemd, đổi <code>ExecStart</code> sang <code>uvicorn</code> — xem mục triển khai</td></tr>
+        <tr><td class="k m">test_*.py (gốc repo)</td><td><span class="chip c-del">Bỏ</span></td><td>Test cho các store sắp biến mất. Test mới nằm ở <code>tests/</code>, một file một nhóm API.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">Xoá sau khi phần thay thế đã chạy được, không xoá trước</div>
+    <p>Bốn module thị trường chứa những chi tiết không có trong tài liệu nào: cách một nguồn RSS đặt tên trường, một tiêu đề nào cần cắt, một mã hoá nào bị lỗi. Chúng là tài liệu duy nhất về những thứ đó. Xoá trước khi <code>providers/</code> chạy được nghĩa là phải phát hiện lại toàn bộ.</p>
+    <p>Thứ tự an toàn: dựng <code>app/</code> song song với mã cũ trong cùng repo, chuyển từng provider và kiểm bằng test, rồi mới xoá trong một commit riêng có tiêu đề nói rõ. Lịch sử git giữ lại tất cả — nhưng chỉ khi biết mà tìm.</p>
+  </div>
+
+  <h3>Thứ tự dựng lại</h3>
+  <ol class="flow">
+    <li><strong>Nền tảng.</strong> <code>config</code>, <code>db/connection</code>, migration <code>0001_init</code>, <code>core/errors</code>, <code>core/i18n</code>, <code>request_ctx</code>, <code>ApiModel</code>. Chưa có endpoint nào nhưng đây là thứ mọi endpoint đứng lên.</li>
+    <li><strong>Xác thực.</strong> Không có nó thì không endpoint nào khác test được đầu-cuối.</li>
+    <li><strong>Danh mục, cài đặt, tài khoản.</strong> Ba nhóm nhỏ, ít phụ thuộc, cho một vòng đủ để định hình khuôn mẫu router–service–repository.</li>
+    <li><strong>Lệnh giao dịch.</strong> Trung tâm của mô hình dữ liệu; ba nhóm sau đều đọc từ đây.</li>
+    <li><strong>Kế hoạch.</strong> Nhóm nhiều luật nghiệp vụ nhất.</li>
+    <li><strong>Tổng quan và Báo cáo.</strong> Chỉ đọc, nhưng phụ thuộc mọi thứ ở trên.</li>
+    <li><strong>Dữ liệu thị trường.</strong> Làm sau cùng vì phụ thuộc bên ngoài, và vì phần lớn là chuyển mã cũ chứ không phải viết mới.</li>
+    <li><strong>Nhập dữ liệu cũ, rồi xoá mã cũ.</strong></li>
+  </ol>
+
+  <p>Cùng thứ tự mà tài liệu front-end dùng, và không phải trùng hợp: hai bên dựng song song thì mỗi màn hình có endpoint sẵn khi tới lượt nó.</p>
+</section>
+
+<section id="cau-hinh">
+  <div class="sec-head">
+    <div class="sec-route">cấu hình</div>
+    <h2>Biến môi trường</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Biến</th><th>Bắt buộc</th><th>Mặc định</th><th>Dùng ở</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">JWT_SECRET</td><td><strong>có</strong></td><td class="dim">không có</td><td>Ký access token. Thiếu → <strong>ứng dụng không khởi động</strong>.</td></tr>
+        <tr><td class="k m">DB_PATH</td><td class="dim">không</td><td class="m">state/meridian.sqlite3</td><td>Đường dẫn file SQLite</td></tr>
+        <tr><td class="k m">COOKIE_SECURE</td><td class="dim">không</td><td class="m">true</td><td>Đặt <code>false</code> chỉ khi chạy <code>localhost</code> không có HTTPS</td></tr>
+        <tr><td class="k m">CORS_ORIGINS</td><td class="dim">không</td><td class="m">http://localhost:4200</td><td>Danh sách origin, ngăn cách bằng dấu phẩy</td></tr>
+        <tr><td class="k m">ACCESS_TOKEN_TTL</td><td class="dim">không</td><td class="m">900</td><td>Giây</td></tr>
+        <tr><td class="k m">REFRESH_TOKEN_TTL</td><td class="dim">không</td><td class="m">2592000</td><td>Giây — 30 ngày</td></tr>
+        <tr><td class="k m">ALPHA_VANTAGE_API_KEY</td><td class="dim">không</td><td class="dim">rỗng</td><td>Thiếu → nguồn đó tắt, RSS vẫn chạy</td></tr>
+        <tr><td class="k m">AI_API_KEY · AI_MODEL</td><td class="dim">không</td><td class="m">deepseek-chat</td><td>Thiếu → khối AI rỗng, không lỗi</td></tr>
+        <tr><td class="k m">TRANSLATION_API_KEY</td><td class="dim">không</td><td class="dim">rỗng</td><td>Thiếu → mọi nội dung trả bản gốc với <code>isFallbackLang: true</code></td></tr>
+        <tr><td class="k m">NEWS_RETENTION_DAYS</td><td class="dim">không</td><td class="m">90</td><td>Dọn tin cũ khi làm mới</td></tr>
+        <tr><td class="k m">LOG_LEVEL</td><td class="dim">không</td><td class="m">INFO</td><td>—</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">Đúng một biến bắt buộc, và nó không có giá trị mặc định</div>
+    <p><code>JWT_SECRET</code> phải làm ứng dụng dừng ngay lúc khởi động nếu thiếu. Một giá trị mặc định kiểu <code>"change-me"</code> sẽ theo lên production ở đâu đó, và khi đó bất kỳ ai cũng ký được token cho bất kỳ tài khoản nào. Thà không chạy còn hơn chạy với khoá ai cũng đoán được.</p>
+    <p>Mọi biến còn lại có mặc định dùng được ở máy dev. Thiếu khoá API của một nhà cung cấp thì khối đó rỗng — <strong>không phải lỗi khởi động</strong>. Người mới clone repo phải chạy được ứng dụng mà không cần xin khoá nào.</p>
+  </div>
+
+  <pre><span class="cm"># app/config.py</span>
+class Settings(BaseSettings):
+    jwt_secret: str                       <span class="cm"># không có mặc định — thiếu là ValidationError</span>
+    db_path: str = "state/meridian.sqlite3"
+    cookie_secure: bool = True
+    cors_origins: list[str] = ["http://localhost:4200"]
+    access_token_ttl: int = 900
+    refresh_token_ttl: int = 2_592_000
+    …
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+settings = Settings()   <span class="cm"># đọc một lần, import ở nơi cần</span></pre>
+</section>
+
+<section id="chay">
+  <div class="sec-head">
+    <div class="sec-route">chạy</div>
+    <h2>Máy dev</h2>
+  </div>
+
+  <pre>python -m venv .venv &amp;&amp; . .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env          <span class="cm"># rồi điền JWT_SECRET</span>
+python -m app.db.seed --demo  <span class="cm"># migration + danh mục + tài khoản demo</span>
+uvicorn app.main:app --reload --port 8000</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Gói</th><th>Dùng để</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">fastapi · uvicorn</td><td>Khung web và máy chủ ASGI</td></tr>
+        <tr><td class="k m">pydantic · pydantic-settings</td><td>Schema request/response và đọc cấu hình</td></tr>
+        <tr><td class="k m">pyjwt</td><td>Ký và giải access token</td></tr>
+        <tr><td class="k m">argon2-cffi</td><td>Băm mật khẩu</td></tr>
+        <tr><td class="k m">httpx</td><td>Gọi provider, và test client</td></tr>
+        <tr><td class="k m">pytest</td><td>Test</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><strong>Không có <code>sqlalchemy</code>, không có <code>alembic</code>, không có <code>redis</code>.</strong> Lý do ở <a href="./nen-tang-du-lieu.html">tầng dữ liệu</a> và ở mục giới hạn tần suất trong <a href="./tong-quan-backend.html">tài liệu chung</a>. Thêm một trong ba gói đó là một quyết định, không phải một lần <code>pip install</code>.</p>
+
+  <h3>Tài khoản demo</h3>
+  <p><code>seed.py --demo</code> tạo <code>demo@meridianjournal.vn / demo123</code> với <code>is_demo = 1</code>, một tài khoản vốn ban đầu 50 000 USD, bảy mã giao dịch, và khoảng mười lệnh rải trong ba tháng để năm biểu đồ Báo cáo có gì để vẽ.</p>
+  <p>Cùng bộ dữ liệu mà bản thiết kế front-end dùng làm ví dụ, nên số trên màn hình khớp với số trong tài liệu — và lệch là dấu hiệu có gì đó sai, chứ không phải “dữ liệu khác nhau thôi”.</p>
+
+  <div class="note warn">
+    <div class="note-label">Cờ demo phải chặn được ở production</div>
+    <p><code>seed.py</code> từ chối chạy khi <code>--demo</code> đi kèm một cơ sở dữ liệu đã có người dùng thật, và ghi log cảnh báo khi <code>COOKIE_SECURE=true</code> mà vẫn tạo tài khoản demo. Bản thiết kế giao diện còn hiện thẳng mật khẩu demo trên màn hình đăng nhập — gợi ý đó phải gỡ trước khi mở cho người dùng thật, và đó là việc của phía front-end.</p>
+  </div>
+</section>
+
+<section id="test">
+  <div class="sec-head">
+    <div class="sec-route">kiểm thử</div>
+    <h2>Chiến lược test</h2>
+  </div>
+
+  <p>Một tầng test duy nhất: <strong>test qua HTTP</strong>, gọi endpoint thật với cơ sở dữ liệu thật trong file tạm. Không test riêng repository, không test riêng service.</p>
+
+  <pre><span class="cm"># tests/conftest.py</span>
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "test.sqlite3"))
+    monkeypatch.setenv("JWT_SECRET", "test-secret-not-used-anywhere-else")
+    from app.main import create_app
+    app = create_app()
+    seed_minimal(app)
+    return TestClient(app)
+
+@pytest.fixture
+def auth(client):
+    <span class="cm">"""Client đã đăng nhập, có access token và cookie."""</span>
+    …</pre>
+
+  <div class="note">
+    <div class="note-label">Vì sao không có test đơn vị cho service</div>
+    <p>Ranh giới thật của hệ thống này là HTTP: đó là thứ front-end thấy, và là thứ hợp đồng trong bộ tài liệu này mô tả. Test một service riêng lẻ khoá chặt cấu trúc nội bộ — đổi chỗ một hàm giữa service và repository làm hỏng test mà không đổi hành vi nào.</p>
+    <p>Cơ sở dữ liệu là SQLite trong file tạm, nên test qua HTTP chạy nhanh gần bằng test đơn vị. Đánh đổi biến mất khi cơ sở dữ liệu chậm — đó là lúc PostgreSQL vào cuộc và là lúc xét lại điều này.</p>
+    <p>Ngoại lệ: <code>core/money.py</code> có test đơn vị riêng. Nó là hàm thuần, không chạm cơ sở dữ liệu, và là chỗ một lỗi dấu trừ đi xa nhất mà không ai thấy.</p>
+  </div>
+
+  <h3>Bốn luật của test</h3>
+  <ol class="flow">
+    <li><strong>Không gọi mạng thật.</strong> Provider luôn được thay bằng bản giả. Một test cần Internet là một test sẽ đỏ vào ngày mất mạng và không nói gì về mã nguồn.</li>
+    <li><strong>Không dùng <code>sleep</code>.</strong> Mọi thứ phụ thuộc thời gian — token hết hạn, báo giá cũ, giới hạn tần suất — nhận đồng hồ qua tham số và test tiêm đồng hồ giả.</li>
+    <li><strong>Mỗi test tự dựng dữ liệu của nó.</strong> Không có bộ dữ liệu dùng chung giữa các test; sửa nó cho một test sẽ làm hỏng bảy test khác theo cách rất khó truy.</li>
+    <li><strong>Khẳng định trên response, không trên bảng.</strong> Trừ khi đang kiểm đúng điều ngược lại — ví dụ “xoá thất bại thì hàng vẫn còn”.</li>
+  </ol>
+
+  <h3>Ba nhóm khẳng định xuyên suốt</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Nhóm</th><th>Kiểm gì</th><th>Ở đâu</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Hợp đồng</td><td>Mọi khoá JSON là <code>camelCase</code>; mọi mốc thời gian kết thúc bằng <code>Z</code>; mọi lỗi có đủ <code>code</code> và <code>requestId</code></td><td class="m">tests/test_contract.py</td></tr>
+        <tr><td class="k">Cách ly tài khoản</td><td>Mọi endpoint có <code>{id}</code>, gọi với bản ghi của tài khoản khác → 404, và bản ghi đó không đổi</td><td class="m">tests/test_isolation.py</td></tr>
+        <tr><td class="k">Nhất quán số liệu</td><td>Vốn hiện có, tổng P&amp;L và tiến độ kế hoạch khớp nhau giữa bốn endpoint cùng hiện chúng</td><td class="m">tests/test_consistency.py</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Ba file này chạy vòng lặp qua danh sách endpoint thay vì viết tay từng cái. Thêm endpoint mới mà quên lọc theo tài khoản thì <code>test_isolation</code> đỏ ngay — đó là loại lỗi không ai phát hiện bằng mắt trong một hệ thống một người dùng.</p>
+</section>
+
+<section id="trien-khai">
+  <div class="sec-head">
+    <div class="sec-route">triển khai</div>
+    <h2>VPS với systemd</h2>
+  </div>
+
+  <p>Giữ nguyên cấu trúc unit hiện có trong <code>deploy/</code>, đổi ba dòng:</p>
+
+  <pre>[Service]
+EnvironmentFile=/etc/meridian.env
+ExecStart=__PROJECT_DIR__/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+ReadWritePaths=__PROJECT_DIR__/state</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Thứ</th><th>Quyết định</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Số worker</td><td><strong>Một.</strong> SQLite ghi bởi một tiến trình, và bộ đếm giới hạn tần suất nằm trong bộ nhớ.</td></tr>
+        <tr><td class="k">Reverse proxy</td><td>Nginx kết thúc TLS, chuyển tiếp <code>/api/</code> sang cổng 8000, phục vụ bundle front-end tĩnh</td></tr>
+        <tr><td class="k">Sao lưu</td><td><code>sqlite3 .backup</code> theo lịch — <strong>không</strong> chép file khi đang chạy WAL</td></tr>
+        <tr><td class="k">Migration</td><td>Chạy lúc khởi động, trong <code>lifespan</code>, trước khi nhận request đầu tiên</td></tr>
+        <tr><td class="k">Log</td><td>Ra <code>stdout</code>, journald thu. Mọi dòng kèm <code>requestId</code>.</td></tr>
+        <tr><td class="k">Kiểm tra sống</td><td><code>GET /health</code> — không cần token, không chạm cơ sở dữ liệu</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">Một worker là ràng buộc, không phải mặc định chưa chỉnh</div>
+    <p>Đổi sang <code>--workers 4</code> làm hai thứ hỏng im lặng: giới hạn tần suất thành 5×4 lần thử, và ổ khoá chống sinh trùng phân tích AI mất tác dụng. Cả hai đều không gây lỗi nào nhìn thấy được — chúng chỉ làm hệ thống dễ bị dò mật khẩu hơn và tốn tiền gọi AI hơn.</p>
+    <p>Cần nhiều worker thì phải chuyển bộ đếm và ổ khoá sang Redis <em>trước</em>. Ghi chú này thuộc về file unit systemd, ngay cạnh dòng <code>ExecStart</code>.</p>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Xác thực Basic của dashboard cũ biến mất</div>
+    <p>Backend cũ dùng <code>DASHBOARD_USERNAME</code> và <code>DASHBOARD_PASSWORD</code> với HTTP Basic cộng một token CSRF cho request ghi. Hệ thống mới dùng JWT với refresh token trong cookie, nên hai biến đó và script cài đặt đang kiểm chúng đều phải gỡ. <strong>Đừng để cả hai cùng chạy</strong> — hai cơ chế xác thực trên cùng một máy chủ là hai cửa, và người ta chỉ nhớ khoá một cửa.</p>
+  </div>
+</section>
+
+<footer>
+  <div>Meridian Journal · Vận hành và kiểm thử</div>
+  <div>Nguồn: repo hiện tại · bản thiết kế mới</div>
+  <div>23/08/2026</div>
+</footer>

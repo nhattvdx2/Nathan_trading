@@ -1,0 +1,663 @@
+<title>Lệnh giao dịch · Backend Meridian Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+
+<style>
+:root{
+  --bg:#070A11;
+  --surface:#101828;
+  --alt:#0C1120;
+  --border:#1E293B;
+  --ink:#E7E8EE;
+  --muted:#8B96AD;
+  --faint:#5E7488;
+  --accent:#2F6BFF;
+  --accent-tint:#101F3D;
+  --pos:#3DD9A4;
+  --pos-tint:#0F2A20;
+  --neg:#E8402C;
+  --neg-tint:#3A1620;
+  --warn:#E0942F;
+  --warn-tint:#2E2213;
+  --violet:#9B8CFF;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#F5F6FA;
+    --surface:#FFFFFF;
+    --alt:#F1F3F8;
+    --border:#E3E7F0;
+    --ink:#111827;
+    --muted:#6B7280;
+    --faint:#8A93A5;
+    --accent:#2453D6;
+    --accent-tint:#E7EDFD;
+    --pos:#0F9D74;
+    --pos-tint:#DCFCE9;
+    --neg:#D6331E;
+    --neg-tint:#FDE4E1;
+    --warn:#A9691A;
+    --warn-tint:#FBEEDA;
+    --violet:#6A57DE;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#F5F6FA;
+  --surface:#FFFFFF;
+  --alt:#F1F3F8;
+  --border:#E3E7F0;
+  --ink:#111827;
+  --muted:#6B7280;
+  --faint:#8A93A5;
+  --accent:#2453D6;
+  --accent-tint:#E7EDFD;
+  --pos:#0F9D74;
+  --pos-tint:#DCFCE9;
+  --neg:#D6331E;
+  --neg-tint:#FDE4E1;
+  --warn:#A9691A;
+  --warn-tint:#FBEEDA;
+  --violet:#6A57DE;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:"Manrope","Segoe UI",system-ui,sans-serif;
+  font-size:15px;
+  line-height:1.62;
+  -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+
+/* ---------- shell ---------- */
+.shell{
+  display:grid;
+  grid-template-columns:250px minmax(0,1fr);
+  max-width:1360px;
+  margin:0 auto;
+}
+.rail{
+  position:sticky;top:0;align-self:start;
+  height:100vh;overflow-y:auto;
+  padding:34px 22px 40px 28px;
+  border-right:1px solid var(--border);
+}
+.rail-brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.rail-mark{
+  width:26px;height:26px;border-radius:7px;background:var(--accent);color:#fff;
+  font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none;
+}
+.rail-name{font-size:13.5px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.rail-name span{display:block;color:var(--faint);font-weight:500;font-size:11px}
+.rail-group{
+  font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--faint);margin:24px 0 9px;
+}
+.rail a{
+  display:flex;align-items:baseline;gap:8px;
+  padding:5px 0;color:var(--muted);text-decoration:none;font-size:13px;font-weight:500;
+}
+.rail a:hover{color:var(--ink)}
+.rail a.here{color:var(--ink);font-weight:700}
+.rail a .r{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--faint);flex:none;
+}
+.rail a.here .r{color:var(--accent)}
+.rail .back{
+  display:inline-flex;align-items:center;gap:7px;margin-bottom:22px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;
+  color:var(--accent);text-decoration:none;
+}
+.rail .back:hover{text-decoration:underline}
+.main{padding:34px 40px 120px 44px;min-width:0}
+
+/* ---------- masthead ---------- */
+.masthead{border-bottom:1px solid var(--border);padding-bottom:26px;margin-bottom:8px}
+.eyebrow{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);
+  margin-bottom:14px;
+}
+h1{
+  font-size:clamp(1.65rem,3.2vw,2.25rem);font-weight:800;letter-spacing:-.028em;
+  line-height:1.1;margin:0 0 14px;text-wrap:balance;max-width:24ch;
+}
+.standfirst{color:var(--muted);font-size:16px;max-width:66ch;margin:0}
+.facts{
+  display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:20px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;color:var(--faint);
+}
+.facts b{display:block;color:var(--ink);font-weight:500;font-size:11.5px;margin-top:2px}
+
+/* ---------- sections ---------- */
+section{margin-top:52px;scroll-margin-top:24px}
+.sec-head{border-bottom:2px solid var(--ink);padding-bottom:9px;margin-bottom:20px}
+.sec-route{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:11px;color:var(--accent);letter-spacing:.04em;margin-bottom:5px;
+}
+h2{font-size:1.38rem;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.2;text-wrap:balance}
+h3{font-size:1.02rem;font-weight:700;letter-spacing:-.008em;margin:32px 0 10px;text-wrap:balance}
+h4{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--muted);margin:26px 0 9px;
+}
+p{margin:0 0 12px;max-width:74ch}
+ul,ol{margin:0 0 14px;padding-left:20px;max-width:74ch}
+li{margin-bottom:5px}
+li::marker{color:var(--faint)}
+strong{font-weight:700}
+a{color:var(--accent)}
+code{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.855em;
+  background:var(--alt);border:1px solid var(--border);
+  padding:.06em .34em;border-radius:5px;
+}
+
+/* ---------- chips ---------- */
+.chip{
+  display:inline-block;font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;
+  padding:2px 7px;border-radius:5px;white-space:nowrap;
+}
+.c-get{background:var(--pos-tint);color:var(--pos)}
+.c-post{background:var(--accent-tint);color:var(--accent)}
+.c-put{background:var(--warn-tint);color:var(--warn)}
+.c-del{background:var(--neg-tint);color:var(--neg)}
+.c-nav{background:var(--alt);color:var(--muted);border:1px solid var(--border)}
+.c-local{background:var(--alt);color:var(--faint);border:1px solid var(--border)}
+.c-api{background:var(--accent-tint);color:var(--accent)}
+
+/* ---------- endpoint ---------- */
+.ep{
+  display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;
+  background:var(--surface);border:1px solid var(--border);border-radius:9px;
+  padding:9px 13px;margin:16px 0 10px;
+}
+.ep .path{font-weight:500}
+
+/* ---------- code ---------- */
+pre{
+  margin:10px 0 16px;padding:14px 16px;overflow-x:auto;
+  background:var(--alt);border:1px solid var(--border);border-radius:9px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.4px;line-height:1.6;
+  color:var(--ink);
+}
+pre .cm{color:var(--faint)}
+
+/* ---------- tables ---------- */
+.tw{
+  overflow-x:auto;margin:14px 0 18px;
+  border:1px solid var(--border);border-radius:9px;background:var(--surface);
+}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+thead th{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-weight:600;font-size:10px;letter-spacing:.11em;text-transform:uppercase;
+  color:var(--muted);background:var(--alt);white-space:nowrap;
+}
+tbody tr:last-child td{border-bottom:0}
+td.m{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;font-variant-numeric:tabular-nums}
+td.k{white-space:nowrap;font-weight:600}
+.dim{color:var(--muted)}
+
+/* ---------- flow steps ---------- */
+ol.flow{counter-reset:s;list-style:none;padding-left:0;margin:14px 0 18px;max-width:76ch}
+ol.flow li{counter-increment:s;position:relative;padding:0 0 12px 34px;margin:0}
+ol.flow li::before{
+  content:counter(s,decimal-leading-zero);
+  position:absolute;left:0;top:.24em;
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;font-weight:600;color:var(--accent);
+}
+
+/* ---------- severity ---------- */
+.sev{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.sev i{width:7px;height:7px;border-radius:50%;flex:none;display:block}
+.sev-field i{background:var(--warn)}
+.sev-block i{background:var(--accent)}
+.sev-session i{background:var(--neg)}
+
+/* ---------- note ---------- */
+.note{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:9px;padding:15px 18px;margin:18px 0;max-width:78ch;
+}
+.note-label{
+  display:inline-block;font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:9.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--violet);border:1px solid var(--violet);border-radius:4px;
+  padding:1px 6px;margin-bottom:9px;
+}
+.note.warn .note-label{color:var(--warn);border-color:var(--warn)}
+.note.i18n .note-label{color:var(--pos);border-color:var(--pos)}
+.note p:last-child,.note ul:last-child{margin-bottom:0}
+
+/* ---------- doc cards (hub) ---------- */
+.cards{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));
+  gap:14px;margin:18px 0 8px;
+}
+.card{
+  display:block;text-decoration:none;color:inherit;
+  background:var(--surface);border:1px solid var(--border);border-radius:11px;
+  padding:16px 18px;
+}
+.card:hover{border-color:var(--accent)}
+.card .r{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--accent);letter-spacing:.04em;
+}
+.card .t{font-size:14.5px;font-weight:700;margin-top:5px}
+.card .d{font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.5}
+.card .ab{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--faint);margin-top:9px;
+}
+
+hr{border:0;border-top:1px solid var(--border);margin:44px 0}
+
+footer{
+  margin-top:80px;padding-top:22px;border-top:1px solid var(--border);
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;color:var(--faint);
+  display:flex;flex-wrap:wrap;gap:8px 26px;justify-content:space-between;
+}
+
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+@media (max-width:1080px){
+  .shell{grid-template-columns:1fr}
+  .rail{position:static;height:auto;border-right:0;border-bottom:1px solid var(--border);padding:26px 24px}
+  .main{padding:30px 24px 100px}
+}
+
+/* ---------- bổ sung cho tài liệu backend ---------- */
+.c-patch{background:var(--warn-tint);color:var(--warn)}
+.c-svc{background:var(--alt);color:var(--violet);border:1px solid var(--border)}
+.c-db{background:var(--alt);color:var(--pos);border:1px solid var(--border)}
+.c-ext{background:var(--neg-tint);color:var(--neg)}
+.c-off{background:var(--alt);color:var(--faint);border:1px solid var(--border)}
+.tree{
+  margin:10px 0 16px;padding:14px 16px;overflow-x:auto;
+  background:var(--alt);border:1px solid var(--border);border-radius:9px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.4px;line-height:1.72;
+  color:var(--ink);
+}
+.tree .cm{color:var(--faint)}
+.tree b{color:var(--accent);font-weight:600}
+</style>
+
+<div class="shell">
+
+<nav class="rail">
+  <a class="back" href="./tong-quan-backend.html">&#8592; Tổng quan backend</a>
+  <div class="rail-brand">
+    <div class="rail-mark">M</div>
+    <div class="rail-name">Lệnh giao dịch<span>/trades</span></div>
+  </div>
+  <div class="rail-group">Trong trang</div>
+  <a href="#tong-quat"><span class="r">§</span> Sáu endpoint</a>
+  <a href="#lich-su"><span class="r">§</span> Lịch sử giao dịch</a>
+  <a href="#lenh-mo"><span class="r">§</span> Lệnh đang mở</a>
+  <a href="#mo-lenh"><span class="r">§</span> Mở lệnh</a>
+  <a href="#dong-lenh"><span class="r">§</span> Đóng lệnh</a>
+  <a href="#sua-xoa"><span class="r">§</span> Sửa và xoá lệnh</a>
+  <a href="#kiem-thu"><span class="r">§</span> Những gì test_trades.py phải phủ</a>
+</nav>
+
+<main class="main">
+<header class="masthead">
+  <div class="eyebrow">Thiết kế API · nhóm chức năng</div>
+  <h1>Lệnh giao dịch</h1>
+  <p class="standfirst">Lệnh đang mở và lệnh trong lịch sử là <em>cùng một bản ghi</em>, phân biệt bằng <code>closedAt</code> có giá trị hay không. Không có bước đồng bộ, không có hai bảng phải khớp nhau — và đó là quyết định định hình toàn bộ nhóm endpoint này.</p>
+  <div class="facts">
+    <div>Router<b>app/api/v1/trades.py</b></div>
+    <div>Service<b>trade_service</b></div>
+    <div>Bảng<b>trades · symbols · quotes · plans</b></div>
+    <div>Màn hình<b>Lịch sử · Tổng quan</b></div>
+  </div>
+</header>
+
+<section id="tong-quat">
+  <div class="sec-head">
+    <div class="sec-route">tổng quát</div>
+    <h2>Sáu endpoint</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Phương thức</th><th>Đường dẫn</th><th>Trả về</th><th>Dùng ở</th></tr></thead>
+      <tbody>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/trades</td><td>200 — danh sách + <code>summary</code></td><td>Bảng Lịch sử</td></tr>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/trades?status=open</td><td>200 — lệnh mở + P&amp;L trôi</td><td>Lưới lệnh đang mở ở Tổng quan</td></tr>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/trades/{id}</td><td>200 — một lệnh</td><td>Modal đóng lệnh</td></tr>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/trades</td><td>201 — lệnh vừa mở</td><td>Chưa có màn hình — xem ghi chú</td></tr>
+        <tr><td><span class="chip c-put">PUT</span></td><td class="k m">/api/v1/trades/{id}/close</td><td>200 — lệnh sau khi đóng</td><td>Modal đóng lệnh</td></tr>
+        <tr><td><span class="chip c-patch">PATCH</span></td><td class="k m">/api/v1/trades/{id}</td><td>200 — lệnh sau khi sửa</td><td>Sửa ghi chú, SL, TP</td></tr>
+        <tr><td><span class="chip c-del">DELETE</span></td><td class="k m">/api/v1/trades/{id}</td><td>204</td><td>Xoá lệnh nhập nhầm</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">Khoảng trống lớn nhất của bản thiết kế</div>
+    <p>Bảy màn hình không có chỗ nào <strong>mở</strong> một lệnh. Bấm một hàng trong “Lệnh đang mở” mở modal đóng lệnh; còn lệnh từ đâu ra thì bản thiết kế không nói. Với một nhật ký giao dịch, đó là hành động cốt lõi — nên tài liệu này định nghĩa <code>POST /trades</code> đầy đủ và đánh dấu rõ là phần tự điền.</p>
+    <p>Ba khả năng cho việc nhập lệnh: form nhập tay, nhập từ file CSV của sàn, hoặc đồng bộ trực tiếp từ tài khoản môi giới. Tài liệu này thiết kế cho khả năng thứ nhất, vì hai khả năng kia đều cần một provider chưa được chọn — nhưng hình dạng body đủ để cả ba dùng chung.</p>
+  </div>
+</section>
+
+<section id="lich-su">
+  <div class="sec-head">
+    <div class="sec-route">GET /trades</div>
+    <h2>Lịch sử giao dịch</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/trades?result=win&amp;from=&amp;to=&amp;page=1&amp;pageSize=50</span></div>
+  <pre><span class="cm">// nhận về 200</span>
+{
+  "items": [
+    { "id": "t_06", "symbolCode": "GBP/USD", "priceDigits": 4,
+      "direction": "buy", "size": 1.0,
+      "openPrice": 1.2610, "closePrice": 1.2685,
+      "pnl": 750.00, "fee": 0,
+      "stopLoss": 1.2550, "takeProfit": 1.2700,
+      "openedAt": "2026-08-12T01:45:00Z",
+      "closedAt": "2026-08-12T08:20:00Z",
+      "planId": "p_02", "note": null }
+  ],
+  "summary": { "count": 6, "winRate": 0.6667, "totalPnl": 1866.00 },
+  "page": 1, "pageSize": 50, "total": 6
+}</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tham số</th><th>Giá trị</th><th>Mặc định</th><th>Ghi chú</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">status</td><td class="m">open · closed</td><td class="m">closed</td><td><code>open</code> đổi hẳn hình dạng response — xem mục dưới</td></tr>
+        <tr><td class="k m">result</td><td class="m">win · loss</td><td class="dim">bỏ trống = tất cả</td><td>Tính theo <code>pnl - fee</code>, không theo <code>pnl</code></td></tr>
+        <tr><td class="k m">from · to</td><td>Ngày ISO</td><td class="m">90 ngày gần nhất</td><td>Theo <code>X-Timezone</code>; lọc trên <code>closed_at</code></td></tr>
+        <tr><td class="k m">symbolCode</td><td>Mã giao dịch</td><td class="dim">tất cả</td><td>Chưa dùng ở màn hình nào; rẻ và sẽ cần</td></tr>
+        <tr><td class="k m">planId</td><td>ID kế hoạch</td><td class="dim">tất cả</td><td>Dùng để kiểm tra trước khi xoá kế hoạch</td></tr>
+        <tr><td class="k m">sort</td><td class="m">closedAt · openedAt · pnl</td><td class="m">closedAt</td><td><strong>Danh sách trắng</strong> — giá trị khác trả 422</td></tr>
+        <tr><td class="k m">dir</td><td class="m">asc · desc</td><td class="m">desc</td><td>—</td></tr>
+        <tr><td class="k m">page · pageSize</td><td class="m">int</td><td class="m">1 · 50</td><td><code>pageSize</code> tối đa 200</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">summary tính trên toàn tập lọc, không phải trang hiện tại</div>
+    <p>Ba thẻ thống kê ở màn hình Lịch sử đọc thẳng từ <code>summary</code>. Nếu chúng tính từ <code>items</code> của trang hiện tại, sang trang 2 các con số sẽ nhảy — và người dùng không có cách nào biết con số nào mới là thật.</p>
+    <p>Nghĩa là mỗi request chạy <strong>hai truy vấn</strong>: một cho trang dữ liệu, một cho tổng hợp trên toàn tập lọc. Cả hai dùng chung đúng một mệnh đề <code>WHERE</code>, dựng bởi một hàm — nếu hai chỗ dựng điều kiện riêng, một bộ lọc mới thêm vào chỉ một chỗ sẽ làm hai con số nói khác nhau về cùng một tập dữ liệu.</p>
+  </div>
+
+  <pre><span class="cm"># app/repositories/trade_repo.py — một hàm dựng WHERE, hai truy vấn dùng chung</span>
+def _where(account_id: str, f: TradeFilters) -&gt; tuple[str, list]:
+    parts, args = ["account_id = ?"], [account_id]
+    parts.append("closed_at IS NOT NULL" if f.status == "closed" else "closed_at IS NULL")
+    if f.result == "win":   parts.append("(pnl - fee) &gt; 0")
+    if f.result == "loss":  parts.append("(pnl - fee) &lt; 0")
+    if f.from_utc:  parts.append("closed_at &gt;= ?"); args.append(f.from_utc)
+    if f.to_utc:    parts.append("closed_at &lt;  ?"); args.append(f.to_utc)
+    …
+    return " AND ".join(parts), args</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Trường trong summary</th><th>Công thức</th><th>Khi tập rỗng</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">count</td><td class="m">COUNT(*)</td><td class="m">0</td></tr>
+        <tr><td class="k m">winRate</td><td>Số lệnh có <code>pnl − fee &gt; 0</code> chia tổng số lệnh</td><td class="m">null</td></tr>
+        <tr><td class="k m">totalPnl</td><td class="m">SUM(pnl − fee)</td><td class="m">0</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><code>winRate</code> trả <code>null</code> khi chưa có lệnh nào, không trả <code>0</code>. Giao diện hiện <code>0%</code> cho cả hai, nhưng “chưa có dữ liệu” và “thắng 0%” là hai điều khác nhau và chỗ để phân biệt là ở đây, không phải ở client.</p>
+
+  <div class="note">
+    <div class="note-label">Lệnh hoà vốn không phải thắng cũng không phải thua</div>
+    <p><code>pnl − fee</code> đúng bằng 0 thì lệnh không lọt vào <code>result=win</code> lẫn <code>result=loss</code>, và không tính vào tử số của <code>winRate</code>. Tổng số lệnh <code>win</code> cộng <code>loss</code> vì thế có thể nhỏ hơn <code>count</code> — đó là đúng, không phải lỗi làm tròn. Nó hiếm nhưng có thật, và giả định “thắng hoặc thua” sẽ làm ba con số trên màn hình cộng lại không khớp đúng vào ngày đó.</p>
+  </div>
+
+  <h3>Khoảng ngày</h3>
+  <p>Thiếu <code>from</code> và <code>to</code> → 90 ngày gần nhất theo múi giờ người dùng. <code>from</code> lớn hơn <code>to</code> → 400 <code>invalid_date_range</code> với <code>field: "from"</code>. Biên phải mở: <code>to=2026-08-31</code> bao trọn ngày 31.</p>
+</section>
+
+<section id="lenh-mo">
+  <div class="sec-head">
+    <div class="sec-route">GET /trades?status=open</div>
+    <h2>Lệnh đang mở</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/trades?status=open</span></div>
+  <pre><span class="cm">// nhận về 200 — hình dạng KHÁC nhánh closed</span>
+{
+  "items": [
+    { "id": "t_11", "symbolCode": "XAU/USD", "priceDigits": 1,
+      "direction": "buy", "size": 0.30,
+      "openPrice": 2381.4, "currentPrice": 2389.1,
+      "floatingPnl": 231.00,
+      "stopLoss": 2370.0, "takeProfit": 2400.0,
+      "openedAt": "2026-08-22T02:42:00Z", "planId": "p_04" }
+  ],
+  "totalFloatingPnl": 169.00,
+  "quotesAsOf": "2026-08-22T04:11:40Z",
+  "quotesStale": false,        <span class="cm">// true khi báo giá cũ hơn 120 giây</span>
+  "quotesAgeSeconds": 20
+}</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Khác biệt</th><th>Nhánh <code>closed</code></th><th>Nhánh <code>open</code></th></tr></thead>
+      <tbody>
+        <tr><td class="k">Giá và lãi lỗ</td><td class="m">closePrice · pnl · fee</td><td class="m">currentPrice · floatingPnl</td></tr>
+        <tr><td class="k">Tổng hợp</td><td class="m">summary</td><td class="m">totalFloatingPnl</td></tr>
+        <tr><td class="k">Phân trang</td><td>có</td><td><strong>không</strong> — số lệnh mở luôn nhỏ</td></tr>
+        <tr><td class="k">Trường riêng</td><td class="dim">—</td><td class="m">quotesAsOf · quotesStale · quotesAgeSeconds</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><code>quotesAsOf</code> là báo giá <strong>cũ nhất</strong> trong tập lệnh đang mở, không phải mới nhất. Cờ <code>quotesStale</code> tính từ chính mốc đó: một mã có giá cũ đủ để làm toàn bộ tổng P&amp;L trôi không còn đáng tin.</p>
+
+  <div class="note warn">
+    <div class="note-label">Không có báo giá thì ẩn số, không đoán số</div>
+    <p>Mã chưa từng có báo giá thì <code>currentPrice</code> và <code>floatingPnl</code> trả <code>null</code>, và lệnh đó <strong>không</strong> cộng vào <code>totalFloatingPnl</code>. Giao diện hiện lệnh với giá vào và bỏ trống hai cột kia.</p>
+    <p>Lấy <code>openPrice</code> làm giá hiện tại thì P&amp;L trôi hiện đúng bằng 0 — một con số trông hoàn toàn bình thường và hoàn toàn sai. Ô trống thì người đọc biết là thiếu dữ liệu.</p>
+  </div>
+
+  <p>Lưới này tự làm mới mỗi 15 giây phía client. Backend không có gì đặc biệt cho việc đó — vẫn cùng một endpoint, vẫn cùng một truy vấn. Chỉ cần nó <strong>rẻ</strong>: một câu <code>SELECT</code> với <code>LEFT JOIN quotes</code>, không gọi provider, không tính lại gì phức tạp.</p>
+</section>
+
+<section id="mo-lenh">
+  <div class="sec-head">
+    <div class="sec-route">POST /trades</div>
+    <h2>Mở lệnh</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/trades</span></div>
+  <pre><span class="cm">// gửi đi</span>
+{
+  "symbolCode": "XAU/USD",
+  "direction": "buy",
+  "size": 0.30,
+  "openPrice": 2381.4,
+  "openedAt": "2026-08-22T02:42:00Z",
+  "stopLoss": 2370.0,
+  "takeProfit": 2400.0,
+  "fee": 0,
+  "planId": "p_04",
+  "note": "Vào theo phân kỳ RSI khung M15"
+}
+
+<span class="cm">// nhận về 201 — hình dạng của một lệnh đang mở</span></pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Trường</th><th>Bắt buộc</th><th>Ràng buộc</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">symbolCode</td><td>có</td><td>Tồn tại và <code>is_active = 1</code> → nếu không: <code>symbol_not_found</code> · <code>symbol_inactive</code></td></tr>
+        <tr><td class="k m">direction</td><td>có</td><td class="m">buy · sell</td></tr>
+        <tr><td class="k m">size</td><td>có</td><td><code>&gt; 0</code></td></tr>
+        <tr><td class="k m">openPrice</td><td>có</td><td><code>&gt; 0</code></td></tr>
+        <tr><td class="k m">openedAt</td><td class="dim">không</td><td>Mặc định <code>ctx.now</code>. Không được ở tương lai.</td></tr>
+        <tr><td class="k m">stopLoss · takeProfit</td><td class="dim">không</td><td><code>&gt; 0</code> nếu có. Không kiểm quan hệ với <code>openPrice</code> — xem ghi chú.</td></tr>
+        <tr><td class="k m">fee</td><td class="dim">không</td><td>Mặc định 0. <strong>Được phép âm.</strong></td></tr>
+        <tr><td class="k m">planId</td><td class="dim">không</td><td>Phải thuộc cùng tài khoản → nếu không: <code>plan_not_found</code></td></tr>
+        <tr><td class="k m">note</td><td class="dim">không</td><td>≤ 500 ký tự</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Server làm gì</h3>
+  <ol class="flow">
+    <li>Kiểm mã giao dịch tồn tại và còn hoạt động.</li>
+    <li><strong>Chụp lại <code>contract_size</code></strong> từ bảng <code>symbols</code> và ghi vào hàng lệnh.</li>
+    <li>Kiểm <code>planId</code> nếu có: tồn tại và thuộc cùng tài khoản. Không kiểm trạng thái kế hoạch.</li>
+    <li>Chèn hàng với <code>close_price</code>, <code>closed_at</code>, <code>pnl</code> đều <code>NULL</code>.</li>
+    <li>Trả 201 với hình dạng của lệnh đang mở, kèm <code>currentPrice</code> và <code>floatingPnl</code> nếu có báo giá.</li>
+  </ol>
+
+  <div class="note warn">
+    <div class="note-label">contract_size chụp lại lúc mở, không join lúc đọc</div>
+    <p>Nếu nhà môi giới đổi quy cách hợp đồng — hợp đồng vàng từ 100 xuống 10 ounce — thì mọi lệnh cũ tính theo giá trị mới sẽ ra P&amp;L sai gấp mười lần, và lịch sử đã đúng bỗng thành sai. Chụp lại giá trị tại thời điểm mở là cách duy nhất giữ cho quá khứ không đổi.</p>
+    <p>Cùng lý do đó, <code>plan_id</code> dùng <code>ON DELETE SET NULL</code>: xoá kế hoạch không được phép làm biến mất lệnh đã thực hiện theo nó.</p>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Không kiểm SL và TP nằm đúng phía</div>
+    <p>Nghe có vẻ hợp lý: lệnh <code>buy</code> thì <code>stopLoss</code> phải dưới <code>openPrice</code>. Nhưng người dùng nhập lệnh vào nhật ký <em>sau khi</em> đã thực hiện trên sàn, đôi khi nhiều ngày sau, và có thật những trường hợp dời stop lên trên giá vào để chốt lời một phần. Chặn lại là bắt người dùng nói dối về giao dịch đã xảy ra rồi.</p>
+    <p>Nhật ký ghi lại điều đã xảy ra; nó không phải hệ thống đặt lệnh. Ranh giới này quyết định rất nhiều lựa chọn khác trong nhóm endpoint này — kể cả việc <code>planId</code> không cần kế hoạch đang <code>active</code>.</p>
+  </div>
+</section>
+
+<section id="dong-lenh">
+  <div class="sec-head">
+    <div class="sec-route">PUT /trades/{id}/close</div>
+    <h2>Đóng lệnh</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-put">PUT</span><span class="path">/api/v1/trades/{id}/close</span></div>
+  <pre><span class="cm">// gửi đi</span>
+{
+  "closePrice": 2389.1,
+  "closedAt": "2026-08-22T04:12:00Z",   <span class="cm">// tuỳ chọn, mặc định ctx.now</span>
+  "fee": 2.5,                            <span class="cm">// tuỳ chọn, GHI ĐÈ fee đã có</span>
+  "note": "Chốt tại kháng cự"            <span class="cm">// tuỳ chọn, ghi đè note</span>
+}
+
+<span class="cm">// nhận về 200 — hình dạng của một lệnh đã đóng</span>
+{ "id": "t_11", "symbolCode": "XAU/USD", "priceDigits": 1,
+  "direction": "buy", "size": 0.30,
+  "openPrice": 2381.4, "closePrice": 2389.1,
+  "pnl": 231.00, "fee": 2.5,
+  "openedAt": "2026-08-22T02:42:00Z",
+  "closedAt": "2026-08-22T04:12:00Z",
+  "planId": "p_04", "note": "Chốt tại kháng cự" }</pre>
+
+  <pre><span class="cm"># P&amp;L chốt tại thời điểm đóng — công thức ở core/money.py</span>
+sign = 1 if direction == "buy" else -1
+pnl  = round(sign * (close_price - open_price) * size * contract_size, 2)</pre>
+
+  <p><code>contract_size</code> lấy từ <strong>hàng lệnh</strong>, không phải từ bảng <code>symbols</code>. Đó là toàn bộ mục đích của việc chụp lại nó lúc mở.</p>
+
+  <h3>Ba trường đi cùng nhau</h3>
+  <p>Lược đồ có ràng buộc: <code>closed_at</code>, <code>close_price</code> và <code>pnl</code> cùng có mặt hoặc cùng vắng mặt. Nửa vời là dữ liệu hỏng — một lệnh có <code>closed_at</code> nhưng <code>pnl</code> bằng <code>NULL</code> sẽ biến mất khỏi mọi tổng mà vẫn hiện trong bảng Lịch sử. Vì thế một câu <code>UPDATE</code> duy nhất ghi cả ba.</p>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tình huống</th><th>HTTP</th><th>code</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Lệnh không tồn tại hoặc của tài khoản khác</td><td class="m">404</td><td class="m">trade_not_found</td></tr>
+        <tr><td class="k">Lệnh đã đóng rồi</td><td class="m">409</td><td class="m">trade_already_closed</td></tr>
+        <tr><td class="k"><code>closedAt</code> trước <code>openedAt</code></td><td class="m">422</td><td class="m">validation_failed</td></tr>
+        <tr><td class="k"><code>closedAt</code> ở tương lai</td><td class="m">422</td><td class="m">validation_failed</td></tr>
+        <tr><td class="k"><code>closePrice ≤ 0</code></td><td class="m">422</td><td class="m">validation_failed</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Đóng lệnh có hệ quả ở bốn màn hình</div>
+    <p>Ngay sau khi <code>closed_at</code> có giá trị, lệnh <strong>rời khỏi</strong> lưới Tổng quan, <strong>xuất hiện</strong> ở Lịch sử, <strong>được đưa vào</strong> Báo cáo và <strong>cập nhật</strong> tiến độ kế hoạch. Không có bước đồng bộ nào — bốn màn hình đó đọc cùng một bảng với điều kiện lọc khác nhau.</p>
+    <p>Đây là phần backend hiện tại đã làm đúng và là phần duy nhất dùng lại được nguyên vẹn về mặt mô hình dữ liệu.</p>
+  </div>
+
+  <h3>Mở lại lệnh đã đóng</h3>
+  <p><strong>Không có endpoint cho việc này.</strong> Đóng nhầm thì sửa bằng <code>PATCH</code> — đổi <code>closePrice</code> và <code>closedAt</code>, và service tính lại <code>pnl</code>. Mở lại nghĩa là đặt ba trường về <code>NULL</code>, xoá một sự kiện đã xảy ra khỏi lịch sử, và làm đường cong vốn ở Báo cáo đổi hình mà không để lại dấu vết nào.</p>
+</section>
+
+<section id="sua-xoa">
+  <div class="sec-head">
+    <div class="sec-route">PATCH · DELETE</div>
+    <h2>Sửa và xoá lệnh</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-patch">PATCH</span><span class="path">/api/v1/trades/{id}</span></div>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Trường</th><th>Sửa được</th><th>Hệ quả</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">note · stopLoss · takeProfit</td><td>luôn</td><td>Không đổi con số nào</td></tr>
+        <tr><td class="k m">fee</td><td>luôn</td><td>Đổi mọi tổng — chúng đều là <code>pnl − fee</code></td></tr>
+        <tr><td class="k m">planId</td><td>luôn</td><td>Đổi <code>tradeCount</code> và tiến độ của hai kế hoạch</td></tr>
+        <tr><td class="k m">openPrice · size · direction · openedAt</td><td>được</td><td><strong>Tính lại <code>pnl</code></strong> nếu lệnh đã đóng</td></tr>
+        <tr><td class="k m">closePrice · closedAt</td><td>chỉ khi đã đóng</td><td><strong>Tính lại <code>pnl</code></strong></td></tr>
+        <tr><td class="k m">symbolCode</td><td class="dim">không</td><td>Đổi mã nghĩa là một lệnh khác — xoá rồi tạo lại</td></tr>
+        <tr><td class="k m">pnl</td><td class="dim">không</td><td>Là giá trị dẫn xuất, không phải dữ liệu nhập</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">pnl không bao giờ nhận từ client</div>
+    <p>Nó luôn được tính lại từ bốn thành phần đầu vào. Cho phép ghi thẳng nghĩa là mở ra khả năng <code>pnl</code> không khớp với giá và khối lượng nằm ngay cạnh nó trong cùng một hàng — và không có cách nào biết bên nào đúng. Sửa <code>size</code> thì <code>pnl</code> phải đổi theo; đó là quan hệ, không phải hai giá trị độc lập.</p>
+  </div>
+
+  <div class="ep"><span class="chip c-del">DELETE</span><span class="path">/api/v1/trades/{id}</span></div>
+  <p>Trả 204. Không tồn tại hoặc thuộc tài khoản khác → 404 <code>trade_not_found</code>. Không có nhánh 409: không bản ghi nào tham chiếu tới một lệnh.</p>
+  <p>Xoá lệnh đổi vốn hiện có, đổi mọi báo cáo trong quá khứ, và đổi tiến độ kế hoạch. Đó là lý do endpoint này dành cho lệnh <strong>nhập nhầm</strong>, không phải để dọn dẹp lịch sử. Khi có giao diện, hộp xác nhận phải nêu mã, ngày và số tiền.</p>
+</section>
+
+<section id="kiem-thu">
+  <div class="sec-head">
+    <div class="sec-route">kiểm thử</div>
+    <h2>Những gì test_trades.py phải phủ</h2>
+  </div>
+
+  <ul>
+    <li>Mở lệnh <code>buy</code> 0.3 lot XAU tại 2381.4, đóng tại 2389.1 → <code>pnl</code> đúng bằng 231.00 (kiểm cả với <code>sell</code>).</li>
+    <li>Đổi <code>contract_size</code> trong bảng <code>symbols</code> sau khi mở lệnh → <code>pnl</code> lúc đóng vẫn tính theo giá trị đã chụp.</li>
+    <li>Đóng lệnh hai lần → lần hai trả <code>trade_already_closed</code>.</li>
+    <li><code>closedAt</code> trước <code>openedAt</code> → 422.</li>
+    <li>Lệnh mở có báo giá → <code>floatingPnl</code> đúng công thức; xoá báo giá → <code>null</code> và không cộng vào <code>totalFloatingPnl</code>.</li>
+    <li>Báo giá 121 giây trước → <code>quotesStale = true</code>; hai mã với hai tuổi khác nhau → <code>quotesAsOf</code> lấy cái <strong>cũ</strong> hơn.</li>
+    <li>Sáu lệnh, <code>pageSize=2</code> → <code>summary</code> giống hệt nhau ở cả ba trang.</li>
+    <li>Lệnh lãi 10 với phí 12 → lọt vào <code>result=loss</code>, không lọt <code>win</code>.</li>
+    <li>Lệnh có <code>pnl − fee = 0</code> → không lọt cả hai bộ lọc, không tính vào tử số <code>winRate</code>.</li>
+    <li><code>sort=id</code> → 422; <code>sort=pnl&amp;dir=asc</code> → thứ tự đúng.</li>
+    <li>Chưa có lệnh nào → <code>winRate</code> là <code>null</code>, <code>totalPnl</code> là 0, <code>items</code> rỗng.</li>
+    <li><code>from</code> lớn hơn <code>to</code> → 400 <code>invalid_date_range</code>.</li>
+    <li>Lọc theo ngày với <code>X-Timezone: Asia/Ho_Chi_Minh</code> → lệnh đóng lúc 23:30 UTC ngày 21 thuộc về ngày 22 giờ Việt Nam.</li>
+    <li>Sửa <code>fee</code> của lệnh đã đóng → <code>summary.totalPnl</code> đổi theo đúng chênh lệch.</li>
+    <li>Mọi endpoint với lệnh của tài khoản khác → 404.</li>
+  </ul>
+</section>
+
+<footer>
+  <div>Meridian Journal · Lệnh giao dịch</div>
+  <div>Màn hình: Lịch sử · Tổng quan</div>
+  <div>23/08/2026</div>
+</footer>
+</main>
+</div>

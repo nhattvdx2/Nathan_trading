@@ -1,0 +1,246 @@
+<header class="masthead">
+  <div class="eyebrow">Thiết kế API · nhóm chức năng</div>
+  <h1>Tổng quan phiên</h1>
+  <p class="standfirst">Một endpoint gom ba khối của màn hình chính: bốn thẻ tổng hợp, kế hoạch đang chạy và hướng dẫn chiến lược. Ba khối còn lại của màn hình đó thuộc nhóm khác — và việc chia như vậy là để một khối hỏng không kéo cả trang xuống.</p>
+  <div class="facts">
+    <div>Router<b>app/api/v1/overview.py</b></div>
+    <div>Service<b>overview_service</b></div>
+    <div>Bảng<b>accounts · cash_flows · trades · quotes · plans · plan_daily · ai_analyses</b></div>
+    <div>Màn hình<b>Tổng quan</b></div>
+  </div>
+</header>
+
+<section id="pham-vi">
+  <div class="sec-head">
+    <div class="sec-route">phạm vi</div>
+    <h2>Màn hình có sáu khối, endpoint này phục vụ ba</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Khối trên màn hình</th><th>Nguồn</th><th>Nhóm</th></tr></thead>
+      <tbody>
+        <tr><td class="k">4 thẻ tổng hợp</td><td class="m">GET /overview → cards</td><td>tài liệu này</td></tr>
+        <tr><td class="k">Thẻ kế hoạch đang chạy</td><td class="m">GET /overview → activePlan</td><td>tài liệu này</td></tr>
+        <tr><td class="k">Chiến lược thực hiện</td><td class="m">GET /overview → guidance</td><td>tài liệu này</td></tr>
+        <tr><td class="k">Lưới lệnh đang mở</td><td class="m">GET /trades?status=open</td><td><a href="./api-trades.html">Lệnh giao dịch</a></td></tr>
+        <tr><td class="k">AI phân tích + tin vừa ra</td><td class="m">GET /market/ai-analysis · /market/news</td><td><a href="./api-market.html">Thị trường</a></td></tr>
+        <tr><td class="k">Lịch kinh tế sắp tới</td><td class="m">GET /market/calendar</td><td><a href="./api-market.html">Thị trường</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Vì sao ba khối gộp một request, ba khối tách riêng</div>
+    <p>Ba khối trong tài liệu này đọc cùng một tập bảng — <code>trades</code>, <code>plans</code>, <code>quotes</code> — và cùng nói về <em>trạng thái tài khoản lúc này</em>. Tách chúng thành ba request nghĩa là quét bảng <code>trades</code> ba lần cho ba con số phải nhất quán với nhau.</p>
+    <p>Ba khối kia thì khác: chúng đọc dữ liệu thị trường dùng chung, có nhịp cập nhật riêng, và có nhà cung cấp bên ngoài có thể chết mà không ảnh hưởng gì tới việc người dùng xem vốn và lệnh đang mở. Gộp vào là buộc số dư tài khoản phụ thuộc vào việc nhà cung cấp tin tức có sống hay không.</p>
+  </div>
+</section>
+
+<section id="hop-dong">
+  <div class="sec-head">
+    <div class="sec-route">GET /overview</div>
+    <h2>Gửi gì, nhận gì</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/overview</span></div>
+  <pre><span class="cm">// không có tham số truy vấn. Ngôn ngữ và múi giờ lấy từ header.</span>
+
+<span class="cm">// nhận về 200 — số thô, mã enum, mốc thời gian UTC. Client tự định dạng.</span>
+{
+  "asOf": "2026-08-22T04:12:00Z",
+  "baseCurrency": "USD",
+  "cards": {
+    "equity":            { "amount": 52035.00, "floatingPnl": 169.00 },
+    "realizedPnl":       { "amount": 1866.00, "winRate": 0.6667 },
+    "tradesThisSession": { "count": 11, "since": "2026-08-19T00:00:00Z" },
+    "openTrades":        { "count": 3, "floatingPnl": 169.00 }
+  },
+  "activePlan": {
+    "id": "p_04", "timeframe": "daily", "status": "active",
+    "name": "Kế hoạch ngày",              <span class="cm">// người dùng tự nhập — KHÔNG dịch</span>
+    "progress": { "done": 640.00, "target": 800.00, "ratio": 0.80 },
+    "tradesEntered": 11,
+    "openTrades": 3,
+    "drawdownRemaining": 180.00
+  },
+  "guidance": {
+    "lang": "vi", "isFallbackLang": false,
+    "current": "Giữ XAU 0.30 lot, kéo stop lên 2384…",
+    "after": "Sau khi chốt XAU: dừng vào lệnh nếu…"
+  },
+  "quotesStale": false
+}</pre>
+
+  <p><code>activePlan</code> bằng <code>null</code> khi không có kế hoạch ngày nào đang chạy, và <strong><code>guidance</code> cũng <code>null</code> theo</strong>. Hướng dẫn chiến lược được sinh từ kế hoạch đang chạy cộng trạng thái lệnh mở — không có kế hoạch thì không có gì để nói.</p>
+</section>
+
+<section id="the">
+  <div class="sec-head">
+    <div class="sec-route">cards</div>
+    <h2>Bốn thẻ, bốn công thức</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Thẻ</th><th>Trường</th><th>Công thức</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Vốn hiện có</td><td class="m">equity.amount</td><td>Bốn thành phần — xem <a href="./api-accounts.html">Tài khoản</a></td></tr>
+        <tr><td class="k"></td><td class="m">equity.floatingPnl</td><td>Σ P&amp;L trôi của lệnh đang mở</td></tr>
+        <tr><td class="k">Lãi/lỗ đã chốt</td><td class="m">realizedPnl.amount</td><td class="m">SUM(pnl − fee) trên mọi lệnh đã đóng</td></tr>
+        <tr><td class="k"></td><td class="m">realizedPnl.winRate</td><td>Số lệnh có <code>pnl − fee &gt; 0</code> chia tổng số lệnh đã đóng</td></tr>
+        <tr><td class="k">Lệnh đã vào (phiên này)</td><td class="m">tradesThisSession.count</td><td>Số lệnh có <code>opened_at</code> trong <strong>ngày địa phương hôm nay</strong></td></tr>
+        <tr><td class="k"></td><td class="m">tradesThisSession.since</td><td>00:00 giờ địa phương hôm nay, quy về UTC</td></tr>
+        <tr><td class="k">Lệnh đang mở</td><td class="m">openTrades.count</td><td class="m">COUNT(*) WHERE closed_at IS NULL</td></tr>
+        <tr><td class="k"></td><td class="m">openTrades.floatingPnl</td><td>Bằng đúng <code>equity.floatingPnl</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">“Phiên này” phụ thuộc múi giờ, và đó là chỗ dễ sai nhất</div>
+    <p>Đếm theo ngày UTC thì người dùng ở Việt Nam thấy con số nhảy về 0 lúc 7 giờ sáng — giữa phiên giao dịch. Phải tính biên ngày theo <code>X-Timezone</code> rồi mới so sánh với cột <code>opened_at</code>.</p>
+    <p>Trường <code>since</code> có mặt để giao diện hiện “Kể từ {date}” và cũng để <strong>kiểm chứng</strong>: con số hiển thị sai thì nhìn <code>since</code> là biết ngay server đã hiểu sai múi giờ hay chưa. Đừng bỏ nó đi vì “client tự biết hôm nay là ngày nào”.</p>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Lãi/lỗ đã chốt tính từ đầu, không theo 90 ngày</div>
+    <p>Thẻ này lấy toàn bộ lịch sử tài khoản. Màn hình Lịch sử mặc định chỉ lấy 90 ngày gần nhất, nên <strong>hai màn hình có thể hiện hai con số khác nhau</strong> — điều đó đúng, không phải lỗi. Thẻ ở Tổng quan trả lời “tài khoản này lãi bao nhiêu”; bảng ở Lịch sử trả lời “khoảng thời gian tôi đang xem lãi bao nhiêu”.</p>
+    <p>Ghi lại ở đây vì đó chắc chắn sẽ là một báo cáo lỗi. Nếu về sau muốn hai bên khớp nhau thì cách đúng là bỏ khoảng mặc định 90 ngày ở Lịch sử, không phải giới hạn thẻ này lại.</p>
+  </div>
+</section>
+
+<section id="ke-hoach">
+  <div class="sec-head">
+    <div class="sec-route">activePlan</div>
+    <h2>Tiến độ kế hoạch đang chạy</h2>
+  </div>
+
+  <pre>SELECT p.id, p.name, d.target_profit, d.max_drawdown,
+       COALESCE(SUM(CASE WHEN t.closed_at IS NOT NULL
+                         THEN t.pnl - t.fee END), 0) AS done,
+       COUNT(t.id)                                   AS trades_entered,
+       SUM(CASE WHEN t.closed_at IS NULL THEN 1 ELSE 0 END) AS open_trades
+  FROM plans p
+  JOIN plan_daily d ON d.plan_id = p.id
+  LEFT JOIN trades t ON t.plan_id = p.id
+ WHERE p.account_id = :account_id
+   AND p.timeframe  = 'daily'
+   AND p.status     = 'active'
+ GROUP BY p.id, p.name, d.target_profit, d.max_drawdown;</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Trường</th><th>Nghĩa</th><th>Ghi chú</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">progress.done</td><td>Lãi lỗ ròng đã chốt của các lệnh gắn với kế hoạch</td><td>Chỉ tính lệnh <strong>đã đóng</strong> — lệnh đang mở chưa chốt được gì</td></tr>
+        <tr><td class="k m">progress.target</td><td class="m">plan_daily.target_profit</td><td>—</td></tr>
+        <tr><td class="k m">progress.ratio</td><td class="m">done ÷ target</td><td><strong>Server tính</strong>, client chỉ nhân 100</td></tr>
+        <tr><td class="k m">tradesEntered</td><td>Tổng số lệnh gắn với kế hoạch</td><td>Cả đang mở lẫn đã đóng — xem ghi chú</td></tr>
+        <tr><td class="k m">openTrades</td><td>Số lệnh của kế hoạch còn mở</td><td>Tập con của <code>tradesEntered</code></td></tr>
+        <tr><td class="k m">drawdownRemaining</td><td class="m">max(0, max_drawdown − max(0, −done))</td><td>Xem cảnh báo bên dưới</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><code>ratio</code> không bị kẹp ở 1. Vượt mục tiêu thì <code>ratio</code> lớn hơn 1 và giao diện tự quyết định vẽ thanh tiến độ thế nào — kẹp ở server là giấu mất thông tin “đã vượt mục tiêu 40%”.</p>
+
+  <div class="note warn">
+    <div class="note-label">Hai chỗ tài liệu này chọn khác truy vấn mẫu</div>
+    <p><strong>tradesEntered.</strong> Truy vấn mẫu trong tài liệu <em>Cơ sở dữ liệu</em> đếm bằng <code>COUNT(t.id)</code> với <code>LEFT JOIN … AND t.closed_at IS NOT NULL</code>, tức chỉ đếm lệnh đã đóng. Tài liệu này đếm <strong>tất cả</strong> — “lệnh đã vào” theo nghĩa đen là lệnh đã mở, và giao diện hiện <code>tradesEntered</code> ngay cạnh <code>openTrades</code> nên đọc là “11 lệnh, 3 trong đó còn mở” tự nhiên hơn “8 đã đóng, 3 đang mở, tổng 11 không hiện ở đâu”. <em>Cần bạn xác nhận</em> — đổi ý thì sửa một dòng <code>CASE</code>.</p>
+    <p><strong>drawdownRemaining.</strong> Drawdown đúng nghĩa là mức sụt từ đỉnh xuống đáy, và tính được nó cần đường vốn trong ngày — thứ không lưu ở đâu cả. Tài liệu này dùng xấp xỉ: phần hạn mức lỗ còn lại sau khi trừ lỗ ròng hiện tại. Với kế hoạch trong ngày và vài lệnh, hai con số gần như luôn bằng nhau; chúng chỉ lệch khi tài khoản lãi rồi lỗ ngược lại trong cùng một ngày.</p>
+  </div>
+
+  <p>Chỉ kế hoạch <strong>ngày</strong> xuất hiện ở đây. Kế hoạch tháng cũng có thể đang <code>active</code> nhưng thẻ này lấy khung ngày — bản thiết kế hiện “PLAN ĐANG THỰC HIỆN” với các trường của kế hoạch ngày. Kế hoạch tháng đang chạy vẫn thấy được ở màn hình Kế hoạch.</p>
+</section>
+
+<section id="huong-dan">
+  <div class="sec-head">
+    <div class="sec-route">guidance</div>
+    <h2>Hướng dẫn chiến lược</h2>
+  </div>
+
+  <p>Hai đoạn văn xuôi do AI sinh, dựa trên kế hoạch đang chạy, các lệnh đang mở và hai tuỳ chọn <code>riskPerTrade</code> với <code>targetRr</code>. Lưu ở bảng <code>ai_analyses</code> với <code>scope = 'strategy'</code>, khoá duy nhất <code>(account_id, scope, target_date, locale)</code>.</p>
+
+  <pre>"guidance": {
+  "lang": "vi", "isFallbackLang": false,
+  "current": "Giữ XAU 0.30 lot, kéo stop lên 2384…",
+  "after":   "Sau khi chốt XAU: dừng vào lệnh nếu…"
+}</pre>
+
+  <h3>Vòng đời</h3>
+  <ol class="flow">
+    <li><strong>Đọc cache</strong> theo <code>(account, 'strategy', ngày địa phương hôm nay, locale)</code>. Có thì trả ngay.</li>
+    <li><strong>Không có thì sinh một lần</strong>, đồng bộ, với hạn 5 giây. Ghi vào bảng rồi trả về.</li>
+    <li><strong>Nhà cung cấp hỏng hoặc quá hạn</strong> → <code>guidance: null</code>, phần còn lại của response <strong>vẫn trả 200</strong>.</li>
+    <li>Đổi ngôn ngữ sinh thêm một hàng cho locale mới, không ghi đè hàng cũ.</li>
+  </ol>
+
+  <div class="note warn">
+    <div class="note-label">Đây là chỗ duy nhất gọi nhà cung cấp mà không do người dùng bấm nút</div>
+    <p>Nguyên tắc của hệ thống là chỉ gọi ra ngoài khi người dùng chủ động yêu cầu — khối AI phân tích có nút “Làm mới” đúng vì thế. Nhưng khối chiến lược <strong>không có nút nào</strong> trong bản thiết kế, nên hoặc nó tự sinh, hoặc nó vĩnh viễn trống.</p>
+    <p>Ba rào chắn giữ cho ngoại lệ này không lan ra: <strong>một lần mỗi ngày mỗi ngôn ngữ</strong> nhờ khoá duy nhất; <strong>hạn 5 giây</strong> để một nhà cung cấp chậm không treo cả màn hình chính; và <strong>thất bại không phải lỗi</strong> — trả <code>null</code>, khối tự ẩn, năm khối kia không biết gì.</p>
+    <p>Nếu muốn giữ nguyên tắc tuyệt đối thì thêm nút “Làm mới” cho khối chiến lược ở bản thiết kế và đổi mục này thành <code>POST /overview/guidance/refresh</code>. Đó là quyết định của phía giao diện.</p>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Chống sinh trùng khi nhiều tab cùng mở</div>
+    <p>Hai tab cùng vào màn hình Tổng quan lúc 8 giờ sáng sẽ cùng thấy cache trống và cùng gọi nhà cung cấp. Khoá duy nhất trên bảng chặn được hàng thứ hai <em>ghi</em>, nhưng lời gọi thứ hai thì đã tốn rồi. Dùng một khoá trong tiến trình theo <code>(account, locale, ngày)</code> quanh bước sinh: bên thứ hai chờ, rồi đọc lại cache. Cùng cơ chế với <code>NEWS_REFRESH_LOCK</code> mà backend cũ đã dùng — đó là phần dùng lại được về mặt ý tưởng.</p>
+  </div>
+</section>
+
+<section id="loi">
+  <div class="sec-head">
+    <div class="sec-route">lỗi</div>
+    <h2>Endpoint này hỏng thì bốn thẻ cũng mất</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tình huống</th><th>HTTP</th><th>Trả gì</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Chưa có kế hoạch nào chạy</td><td class="m">200</td><td><code>activePlan: null</code>, <code>guidance: null</code> — không phải lỗi</td></tr>
+        <tr><td class="k">Chưa có lệnh nào</td><td class="m">200</td><td>Các thẻ trả 0; <code>winRate</code> trả <code>null</code></td></tr>
+        <tr><td class="k">Báo giá thiếu hoặc quá hạn</td><td class="m">200</td><td><code>quotesStale: true</code>; P&amp;L trôi bỏ qua lệnh không có giá</td></tr>
+        <tr><td class="k">Nhà cung cấp AI hỏng</td><td class="m">200</td><td><code>guidance: null</code></td></tr>
+        <tr><td class="k">Truy vấn hỏng</td><td class="m">500</td><td class="m">internal_error</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Chỉ một tình huống trả 4xx hoặc 5xx: cơ sở dữ liệu hỏng thật. Mọi trường hợp “không có dữ liệu” đều là 200 với <code>null</code> hoặc 0 — giao diện đã có trạng thái rỗng cho từng khối, và trạng thái rỗng khác trạng thái lỗi.</p>
+
+  <div class="note warn">
+    <div class="note-label">Ba khối trong một response nghĩa là chúng hỏng cùng nhau</div>
+    <p>Front-end cho mỗi khối một <code>status</code> riêng, nhưng ba khối trong tài liệu này đến từ <em>cùng một request</em>, nên thực tế chúng chỉ có một trạng thái chung. Đó là cái giá của việc gộp, và nó chấp nhận được vì cả ba đều chỉ đọc cơ sở dữ liệu cục bộ — thứ hoặc chạy được cho cả ba, hoặc không chạy được cho cái nào.</p>
+    <p>Ngoại lệ duy nhất là <code>guidance</code>, thứ duy nhất phụ thuộc mạng bên ngoài. Vì thế nó hỏng riêng được: <code>null</code> chứ không phải 500.</p>
+  </div>
+</section>
+
+<section id="kiem-thu">
+  <div class="sec-head">
+    <div class="sec-route">kiểm thử</div>
+    <h2>Những gì test_overview.py phải phủ</h2>
+  </div>
+
+  <ul>
+    <li>Tài khoản trống → 200, mọi thẻ bằng 0, <code>activePlan</code> và <code>guidance</code> đều <code>null</code>.</li>
+    <li><code>cards.equity.amount</code> khớp đúng <code>GET /account</code> tới từng xu.</li>
+    <li><code>cards.realizedPnl</code> khớp <code>GET /trades</code> khi khoảng lọc phủ toàn bộ lịch sử.</li>
+    <li>Lệnh mở lúc 23:30 UTC ngày 21 + <code>X-Timezone: Asia/Ho_Chi_Minh</code> → tính vào <code>tradesThisSession</code> của ngày 22, và <code>since</code> là <code>2026-08-21T17:00:00Z</code>.</li>
+    <li>Cùng dữ liệu với <code>X-Timezone: UTC</code> → con số khác. Hai khẳng định này đi cùng nhau.</li>
+    <li>Kế hoạch active có 8 lệnh đóng và 3 lệnh mở → <code>tradesEntered = 11</code>, <code>openTrades = 3</code>, <code>done</code> chỉ cộng 8 lệnh đã đóng.</li>
+    <li><code>ratio</code> bằng <code>done / target</code>, không bị kẹp khi vượt 1.</li>
+    <li><code>done</code> âm → <code>drawdownRemaining</code> giảm đúng phần đó, không xuống dưới 0.</li>
+    <li>Kế hoạch tháng đang active nhưng không có kế hoạch ngày → <code>activePlan: null</code>.</li>
+    <li>Nhà cung cấp AI ném ngoại lệ → 200 với <code>guidance: null</code>, bốn thẻ vẫn đúng.</li>
+    <li>Gọi hai lần trong ngày → nhà cung cấp AI được gọi <strong>đúng một lần</strong>.</li>
+    <li>Đổi <code>Accept-Language</code> sang <code>en</code> → sinh thêm một hàng <code>ai_analyses</code>, hàng <code>vi</code> vẫn còn.</li>
+  </ul>
+</section>
+
+<footer>
+  <div>Meridian Journal · Tổng quan phiên</div>
+  <div>Màn hình: Tổng quan</div>
+  <div>23/08/2026</div>
+</footer>

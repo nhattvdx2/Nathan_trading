@@ -1,0 +1,589 @@
+<title>Dữ liệu thị trường · Backend Meridian Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+
+<style>
+:root{
+  --bg:#070A11;
+  --surface:#101828;
+  --alt:#0C1120;
+  --border:#1E293B;
+  --ink:#E7E8EE;
+  --muted:#8B96AD;
+  --faint:#5E7488;
+  --accent:#2F6BFF;
+  --accent-tint:#101F3D;
+  --pos:#3DD9A4;
+  --pos-tint:#0F2A20;
+  --neg:#E8402C;
+  --neg-tint:#3A1620;
+  --warn:#E0942F;
+  --warn-tint:#2E2213;
+  --violet:#9B8CFF;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#F5F6FA;
+    --surface:#FFFFFF;
+    --alt:#F1F3F8;
+    --border:#E3E7F0;
+    --ink:#111827;
+    --muted:#6B7280;
+    --faint:#8A93A5;
+    --accent:#2453D6;
+    --accent-tint:#E7EDFD;
+    --pos:#0F9D74;
+    --pos-tint:#DCFCE9;
+    --neg:#D6331E;
+    --neg-tint:#FDE4E1;
+    --warn:#A9691A;
+    --warn-tint:#FBEEDA;
+    --violet:#6A57DE;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#F5F6FA;
+  --surface:#FFFFFF;
+  --alt:#F1F3F8;
+  --border:#E3E7F0;
+  --ink:#111827;
+  --muted:#6B7280;
+  --faint:#8A93A5;
+  --accent:#2453D6;
+  --accent-tint:#E7EDFD;
+  --pos:#0F9D74;
+  --pos-tint:#DCFCE9;
+  --neg:#D6331E;
+  --neg-tint:#FDE4E1;
+  --warn:#A9691A;
+  --warn-tint:#FBEEDA;
+  --violet:#6A57DE;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:"Manrope","Segoe UI",system-ui,sans-serif;
+  font-size:15px;
+  line-height:1.62;
+  -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+
+/* ---------- shell ---------- */
+.shell{
+  display:grid;
+  grid-template-columns:250px minmax(0,1fr);
+  max-width:1360px;
+  margin:0 auto;
+}
+.rail{
+  position:sticky;top:0;align-self:start;
+  height:100vh;overflow-y:auto;
+  padding:34px 22px 40px 28px;
+  border-right:1px solid var(--border);
+}
+.rail-brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.rail-mark{
+  width:26px;height:26px;border-radius:7px;background:var(--accent);color:#fff;
+  font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none;
+}
+.rail-name{font-size:13.5px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.rail-name span{display:block;color:var(--faint);font-weight:500;font-size:11px}
+.rail-group{
+  font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--faint);margin:24px 0 9px;
+}
+.rail a{
+  display:flex;align-items:baseline;gap:8px;
+  padding:5px 0;color:var(--muted);text-decoration:none;font-size:13px;font-weight:500;
+}
+.rail a:hover{color:var(--ink)}
+.rail a.here{color:var(--ink);font-weight:700}
+.rail a .r{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--faint);flex:none;
+}
+.rail a.here .r{color:var(--accent)}
+.rail .back{
+  display:inline-flex;align-items:center;gap:7px;margin-bottom:22px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;
+  color:var(--accent);text-decoration:none;
+}
+.rail .back:hover{text-decoration:underline}
+.main{padding:34px 40px 120px 44px;min-width:0}
+
+/* ---------- masthead ---------- */
+.masthead{border-bottom:1px solid var(--border);padding-bottom:26px;margin-bottom:8px}
+.eyebrow{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);
+  margin-bottom:14px;
+}
+h1{
+  font-size:clamp(1.65rem,3.2vw,2.25rem);font-weight:800;letter-spacing:-.028em;
+  line-height:1.1;margin:0 0 14px;text-wrap:balance;max-width:24ch;
+}
+.standfirst{color:var(--muted);font-size:16px;max-width:66ch;margin:0}
+.facts{
+  display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:20px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;color:var(--faint);
+}
+.facts b{display:block;color:var(--ink);font-weight:500;font-size:11.5px;margin-top:2px}
+
+/* ---------- sections ---------- */
+section{margin-top:52px;scroll-margin-top:24px}
+.sec-head{border-bottom:2px solid var(--ink);padding-bottom:9px;margin-bottom:20px}
+.sec-route{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:11px;color:var(--accent);letter-spacing:.04em;margin-bottom:5px;
+}
+h2{font-size:1.38rem;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.2;text-wrap:balance}
+h3{font-size:1.02rem;font-weight:700;letter-spacing:-.008em;margin:32px 0 10px;text-wrap:balance}
+h4{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--muted);margin:26px 0 9px;
+}
+p{margin:0 0 12px;max-width:74ch}
+ul,ol{margin:0 0 14px;padding-left:20px;max-width:74ch}
+li{margin-bottom:5px}
+li::marker{color:var(--faint)}
+strong{font-weight:700}
+a{color:var(--accent)}
+code{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.855em;
+  background:var(--alt);border:1px solid var(--border);
+  padding:.06em .34em;border-radius:5px;
+}
+
+/* ---------- chips ---------- */
+.chip{
+  display:inline-block;font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;
+  padding:2px 7px;border-radius:5px;white-space:nowrap;
+}
+.c-get{background:var(--pos-tint);color:var(--pos)}
+.c-post{background:var(--accent-tint);color:var(--accent)}
+.c-put{background:var(--warn-tint);color:var(--warn)}
+.c-del{background:var(--neg-tint);color:var(--neg)}
+.c-nav{background:var(--alt);color:var(--muted);border:1px solid var(--border)}
+.c-local{background:var(--alt);color:var(--faint);border:1px solid var(--border)}
+.c-api{background:var(--accent-tint);color:var(--accent)}
+
+/* ---------- endpoint ---------- */
+.ep{
+  display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;
+  background:var(--surface);border:1px solid var(--border);border-radius:9px;
+  padding:9px 13px;margin:16px 0 10px;
+}
+.ep .path{font-weight:500}
+
+/* ---------- code ---------- */
+pre{
+  margin:10px 0 16px;padding:14px 16px;overflow-x:auto;
+  background:var(--alt);border:1px solid var(--border);border-radius:9px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.4px;line-height:1.6;
+  color:var(--ink);
+}
+pre .cm{color:var(--faint)}
+
+/* ---------- tables ---------- */
+.tw{
+  overflow-x:auto;margin:14px 0 18px;
+  border:1px solid var(--border);border-radius:9px;background:var(--surface);
+}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+thead th{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-weight:600;font-size:10px;letter-spacing:.11em;text-transform:uppercase;
+  color:var(--muted);background:var(--alt);white-space:nowrap;
+}
+tbody tr:last-child td{border-bottom:0}
+td.m{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;font-variant-numeric:tabular-nums}
+td.k{white-space:nowrap;font-weight:600}
+.dim{color:var(--muted)}
+
+/* ---------- flow steps ---------- */
+ol.flow{counter-reset:s;list-style:none;padding-left:0;margin:14px 0 18px;max-width:76ch}
+ol.flow li{counter-increment:s;position:relative;padding:0 0 12px 34px;margin:0}
+ol.flow li::before{
+  content:counter(s,decimal-leading-zero);
+  position:absolute;left:0;top:.24em;
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;font-weight:600;color:var(--accent);
+}
+
+/* ---------- severity ---------- */
+.sev{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.sev i{width:7px;height:7px;border-radius:50%;flex:none;display:block}
+.sev-field i{background:var(--warn)}
+.sev-block i{background:var(--accent)}
+.sev-session i{background:var(--neg)}
+
+/* ---------- note ---------- */
+.note{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:9px;padding:15px 18px;margin:18px 0;max-width:78ch;
+}
+.note-label{
+  display:inline-block;font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:9.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--violet);border:1px solid var(--violet);border-radius:4px;
+  padding:1px 6px;margin-bottom:9px;
+}
+.note.warn .note-label{color:var(--warn);border-color:var(--warn)}
+.note.i18n .note-label{color:var(--pos);border-color:var(--pos)}
+.note p:last-child,.note ul:last-child{margin-bottom:0}
+
+/* ---------- doc cards (hub) ---------- */
+.cards{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));
+  gap:14px;margin:18px 0 8px;
+}
+.card{
+  display:block;text-decoration:none;color:inherit;
+  background:var(--surface);border:1px solid var(--border);border-radius:11px;
+  padding:16px 18px;
+}
+.card:hover{border-color:var(--accent)}
+.card .r{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--accent);letter-spacing:.04em;
+}
+.card .t{font-size:14.5px;font-weight:700;margin-top:5px}
+.card .d{font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.5}
+.card .ab{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--faint);margin-top:9px;
+}
+
+hr{border:0;border-top:1px solid var(--border);margin:44px 0}
+
+footer{
+  margin-top:80px;padding-top:22px;border-top:1px solid var(--border);
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;color:var(--faint);
+  display:flex;flex-wrap:wrap;gap:8px 26px;justify-content:space-between;
+}
+
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+@media (max-width:1080px){
+  .shell{grid-template-columns:1fr}
+  .rail{position:static;height:auto;border-right:0;border-bottom:1px solid var(--border);padding:26px 24px}
+  .main{padding:30px 24px 100px}
+}
+
+/* ---------- bổ sung cho tài liệu backend ---------- */
+.c-patch{background:var(--warn-tint);color:var(--warn)}
+.c-svc{background:var(--alt);color:var(--violet);border:1px solid var(--border)}
+.c-db{background:var(--alt);color:var(--pos);border:1px solid var(--border)}
+.c-ext{background:var(--neg-tint);color:var(--neg)}
+.c-off{background:var(--alt);color:var(--faint);border:1px solid var(--border)}
+.tree{
+  margin:10px 0 16px;padding:14px 16px;overflow-x:auto;
+  background:var(--alt);border:1px solid var(--border);border-radius:9px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.4px;line-height:1.72;
+  color:var(--ink);
+}
+.tree .cm{color:var(--faint)}
+.tree b{color:var(--accent);font-weight:600}
+</style>
+
+<div class="shell">
+
+<nav class="rail">
+  <a class="back" href="./tong-quan-backend.html">&#8592; Tổng quan backend</a>
+  <div class="rail-brand">
+    <div class="rail-mark">M</div>
+    <div class="rail-name">Dữ liệu thị trường<span>/market</span></div>
+  </div>
+  <div class="rail-group">Trong trang</div>
+  <a href="#nguyen-tac"><span class="r">§</span> Đọc là đọc cache</a>
+  <a href="#ai"><span class="r">§</span> Phân tích AI</a>
+  <a href="#tin-tuc"><span class="r">§</span> Tin tức</a>
+  <a href="#lich"><span class="r">§</span> Lịch kinh tế</a>
+  <a href="#provider"><span class="r">§</span> Cổng ra bên ngoài</a>
+  <a href="#kiem-thu"><span class="r">§</span> Những gì test_market.py phải phủ</a>
+</nav>
+
+<main class="main">
+<header class="masthead">
+  <div class="eyebrow">Thiết kế API · nhóm chức năng</div>
+  <h1>Dữ liệu thị trường</h1>
+  <p class="standfirst">Phân tích AI, tin tức và lịch kinh tế — ba khối cuối của màn hình Tổng quan. Nhóm duy nhất gọi ra thế giới bên ngoài, và vì thế nhóm duy nhất có một nguyên tắc riêng: đọc thì lấy từ cache, gọi nhà cung cấp chỉ khi người dùng bấm nút.</p>
+  <div class="facts">
+    <div>Router<b>app/api/v1/market.py</b></div>
+    <div>Service<b>market_service</b></div>
+    <div>Provider<b>ai · news · calendar · translation</b></div>
+    <div>Bảng<b>ai_analyses · news_articles · news_translations · calendar_events · calendar_event_translations</b></div>
+    <div>Màn hình<b>Tổng quan</b></div>
+  </div>
+</header>
+
+<section id="nguyen-tac">
+  <div class="sec-head">
+    <div class="sec-route">nguyên tắc</div>
+    <h2>Đọc là đọc cache</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Phương thức</th><th>Đường dẫn</th><th>Gọi ra ngoài</th><th>Trả về</th></tr></thead>
+      <tbody>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/market/ai-analysis</td><td class="dim">không</td><td>200 · 204</td></tr>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/market/ai-analysis/refresh</td><td><span class="chip c-ext">có</span></td><td>202</td></tr>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/market/news</td><td class="dim">không</td><td>200</td></tr>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/market/news/refresh</td><td><span class="chip c-ext">có</span></td><td>202</td></tr>
+        <tr><td><span class="chip c-put">PUT</span></td><td class="k m">/api/v1/market/news/{id}/saved</td><td class="dim">không</td><td>200</td></tr>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/market/calendar</td><td class="dim">không</td><td>200</td></tr>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/market/calendar/refresh</td><td><span class="chip c-ext">có</span></td><td>202</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">Ba endpoint <code>GET</code> không bao giờ gọi nhà cung cấp</div>
+    <p>Đó là nguyên tắc mà backend hiện tại đã theo và tài liệu này giữ nguyên. Lý do: một <code>GET</code> có thể gọi mạng ngoài là một <code>GET</code> có thể mất mười giây, hết hạn mức API của nhà cung cấp, hoặc tính tiền. Màn hình Tổng quan gọi ba endpoint này mỗi lần vào route.</p>
+    <p>Hệ quả phải chấp nhận: <strong>người dùng mới hoàn toàn thấy ba khối rỗng</strong> cho tới khi bấm “Làm mới”, hoặc cho tới khi một tác vụ nền nạp dữ liệu. Đó là đánh đổi có ý thức, không phải thiếu sót — và trạng thái rỗng của ba khối này đã có trong bản thiết kế.</p>
+    <p>Ngoại lệ duy nhất trong toàn hệ thống là <code>guidance</code> ở <a href="./api-overview.html">màn hình Tổng quan</a>, vì bản thiết kế không cho nó một cái nút nào.</p>
+  </div>
+</section>
+
+<section id="ai">
+  <div class="sec-head">
+    <div class="sec-route">/market/ai-analysis</div>
+    <h2>Phân tích AI</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/market/ai-analysis</span></div>
+  <pre><span class="cm">// nhận về 200</span>
+{
+  "id": "ai_88",
+  "verdict": "partial_match",          <span class="cm">// enum → khoá market.verdict.partial_match</span>
+  "lang": "vi", "isFallbackLang": false,
+  "summary": "Dự đoán tăng cho XAU đang đúng…",
+  "model": "deepseek-chat",
+  "createdAt": "2026-08-22T01:00:00Z",
+  "impacts": [
+    { "articleId": "n_31", "sentiment": "negative",
+      "title": "Số đơn xin trợ cấp thất nghiệp Mỹ thấp hơn dự báo",
+      "note": "USD mạnh lên — bất lợi cho vị thế bán EUR/USD" }
+  ]
+}
+
+<span class="cm">// nhận về 204 khi chưa có phân tích cho hôm nay + ngôn ngữ này</span></pre>
+
+  <p>Tra theo khoá duy nhất <code>(account_id, 'market', ngày địa phương hôm nay, locale)</code>. Không có → <strong>204 No Content</strong>, không phải 404. Giao diện hiện trạng thái chờ với nút “Làm mới phân tích”; 404 sẽ khiến nó hiện lỗi.</p>
+
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/market/ai-analysis/refresh</span></div>
+  <pre><span class="cm">// gửi đi: body rỗng. Ngôn ngữ lấy từ header Accept-Language.</span>
+<span class="cm">// nhận về 202 — bản phân tích mới, cùng hình dạng với GET</span></pre>
+
+  <ol class="flow">
+    <li><strong>Kiểm giới hạn tần suất</strong> theo <code>account_id</code>: 1 lần mỗi 60 giây. Vượt → 429 <code>ai_rate_limited</code> kèm <code>params.retryAfter</code>. Nội dung cache cũ <strong>giữ nguyên</strong> trên màn hình.</li>
+    <li><strong>Gom đầu vào:</strong> tin tức 24 giờ gần nhất, sự kiện lịch trong ngày, kế hoạch đang chạy và các lệnh đang mở.</li>
+    <li><strong>Gọi nhà cung cấp</strong> với hạn 20 giây. Đây là <code>POST</code> do người dùng chủ động bấm nên hạn dài hơn nhiều so với 5 giây của <code>guidance</code>.</li>
+    <li><strong>Ghi đè</strong> hàng của <code>(account, 'market', hôm nay, locale)</code> và trả 202 kèm bản mới.</li>
+    <li><strong>Nhà cung cấp hỏng</strong> → 503 <code>ai_provider_unavailable</code>. <strong>Không xoá cache cũ.</strong></li>
+  </ol>
+
+  <div class="note">
+    <div class="note-label">Vì sao 202 chứ không phải 200</div>
+    <p>Bản thiết kế đã ghi 202 và front-end đã đọc nó như vậy. Về ngữ nghĩa nó cũng đúng: kết quả trả về là bản phân tích tại thời điểm đó, và việc “làm mới” là một hành động có tác dụng phụ lên trạng thái dùng chung chứ không phải một phép đọc. Endpoint vẫn <strong>đồng bộ</strong> — trả về khi đã có kết quả, không phải một mã theo dõi tác vụ nền.</p>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">Cache theo ngôn ngữ, không dịch lại bản đã có</div>
+    <p>Khoá duy nhất có <code>locale</code> là toàn bộ cơ chế cache: một tài khoản, một ngày, một ngôn ngữ thì <strong>chỉ gọi nhà cung cấp một lần</strong>. Người dùng đổi sang tiếng Anh sẽ sinh thêm một hàng cho <code>en</code>, không ghi đè bản tiếng Việt — và đổi ngược lại thì bản tiếng Việt vẫn còn, không tốn thêm lời gọi nào.</p>
+    <p>Phân tích AI <strong>sinh trực tiếp bằng ngôn ngữ đích</strong>, không dịch từ bản kia. Dịch một bản phân tích đã dịch là hai lần mất mát, mà giá của một lần sinh cũng ngang một lần dịch.</p>
+  </div>
+
+  <p><code>verdict: "no_data"</code> là giá trị hợp lệ, không phải lỗi: nhà cung cấp trả lời được nhưng không đủ dữ liệu để kết luận. Giao diện có nhãn riêng cho nó — <code>market.verdict.no_data</code>.</p>
+</section>
+
+<section id="tin-tuc">
+  <div class="sec-head">
+    <div class="sec-route">/market/news</div>
+    <h2>Tin tức</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/market/news?limit=3&amp;saved=</span></div>
+  <pre><span class="cm">// nhận về 200 — sắp xếp publishedAt giảm dần</span>
+{
+  "items": [
+    { "id": "n_31",
+      "source": "Reuters", "url": "https://…",
+      "publishedAt": "2026-08-22T03:40:00Z",
+      "sentiment": "negative",
+      "isSaved": false,
+      "lang": "vi", "isFallbackLang": false,
+      "title": "Số đơn xin trợ cấp thất nghiệp Mỹ thấp hơn dự báo",
+      "summary": "…" }
+  ]
+}</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tham số</th><th>Giá trị</th><th>Mặc định</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">limit</td><td class="m">1..50</td><td class="m">20</td></tr>
+        <tr><td class="k m">saved</td><td class="m">true · false</td><td class="dim">tất cả</td></tr>
+        <tr><td class="k m">from · to</td><td>Ngày ISO theo <code>X-Timezone</code></td><td class="dim">không giới hạn</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Khối “Tin vừa ra” ở màn hình Tổng quan gọi <code>?limit=3</code>. Tin tức là dữ liệu <strong>dùng chung</strong>, không thuộc tài khoản nào — hai người dùng đọc cùng một danh sách.</p>
+
+  <h3>Bản dịch và cờ rơi về bản gốc</h3>
+  <pre>SELECT a.*, t.title AS t_title, t.summary AS t_summary
+  FROM news_articles a
+  LEFT JOIN news_translations t
+         ON t.article_id = a.id AND t.locale = :locale
+ ORDER BY a.published_at DESC
+ LIMIT :limit;</pre>
+
+  <p>Có bản dịch → dùng nó, <code>lang = locale</code>, <code>isFallbackLang = false</code>. Không có → trả <code>a.title</code> và <code>a.summary</code> nguyên văn, <code>lang = a.source_lang</code>, <code>isFallbackLang = true</code>, kèm <code>sourceLang</code>. Giao diện gắn chip “Bản gốc · EN” cạnh tiêu đề.</p>
+
+  <div class="note i18n">
+    <div class="note-label">source_hash làm bản dịch tự hết hạn</div>
+    <p>Bảng <code>news_translations</code> lưu <code>source_hash</code> — mã băm của nội dung gốc tại thời điểm dịch. Nhà cung cấp sửa lại tiêu đề bài báo thì hash đổi, bản dịch cũ bị coi là hết hạn và được dịch lại ở lần làm mới kế tiếp. Cơ chế này đã có sẵn ở backend cũ; thay đổi duy nhất là <strong>thêm <code>locale</code> vào khoá chính</strong> để cache theo từng ngôn ngữ.</p>
+    <p>Truy vấn đọc <strong>không</strong> so hash. Nó chỉ đọc thứ đang có. So hash và dịch lại là việc của luồng làm mới — nhét vào <code>GET</code> là biến một phép đọc thành một phép gọi mạng.</p>
+  </div>
+
+  <h3>Làm mới và lưu tin</h3>
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/market/news/refresh</span></div>
+  <ol class="flow">
+    <li>Gọi các nguồn tin đã cấu hình. Nguồn nào hỏng thì <strong>bỏ qua nguồn đó</strong> và ghi log — một nguồn chết không làm hỏng cả lần làm mới.</li>
+    <li>Chèn hoặc cập nhật <code>news_articles</code>, chống trùng theo <code>url</code>.</li>
+    <li>Với mỗi bài chưa có bản dịch cho <code>locale</code> hiện tại, hoặc có nhưng <code>source_hash</code> đã lệch: gọi provider dịch, ghi vào <code>news_translations</code>.</li>
+    <li>Xoá bài cũ hơn hạn lưu trữ (<code>NEWS_RETENTION_DAYS</code>, mặc định 90) — <strong>trừ bài có <code>is_saved = 1</code></strong>.</li>
+    <li>Trả 202 với danh sách mới. Mọi nguồn đều hỏng → 503 <code>news_provider_unavailable</code>.</li>
+  </ol>
+
+  <div class="ep"><span class="chip c-put">PUT</span><span class="path">/api/v1/market/news/{id}/saved</span></div>
+  <pre><span class="cm">// gửi đi</span>
+{ "isSaved": true }
+<span class="cm">// nhận về 200 — bài viết sau khi cập nhật</span></pre>
+
+  <p>Cờ <code>is_saved</code> nằm trên bảng dùng chung, nên nó là <strong>cờ toàn hệ thống, không phải bookmark của từng người</strong>. Với một người dùng thì không phân biệt được; với nhiều người thì cần bảng <code>user_saved_news</code>. Ghi lại ở đây để lúc đó không ai tưởng là đã có sẵn.</p>
+</section>
+
+<section id="lich">
+  <div class="sec-head">
+    <div class="sec-route">/market/calendar</div>
+    <h2>Lịch kinh tế</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/market/calendar?from=&amp;to=</span></div>
+  <pre><span class="cm">// nhận về 200 — sắp xếp occursAt tăng dần</span>
+{
+  "items": [
+    { "id": "c_12",
+      "occursAt": "2026-08-22T07:30:00Z",   <span class="cm">// UTC — client quy đổi sang giờ người dùng</span>
+      "country": "US", "rating": 3,          <span class="cm">// 1..3 → số sao</span>
+      "lang": "vi", "isFallbackLang": false,
+      "title": "PMI sản xuất Mỹ (sơ bộ)",
+      "note": "Có thể tạo biến động mạnh cho XAU và NAS100",
+      "actual": null, "forecast": "52.1", "previous": "51.6" }
+  ]
+}</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tham số</th><th>Giá trị</th><th>Mặc định</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">from · to</td><td>Ngày ISO theo <code>X-Timezone</code></td><td>Từ <code>ctx.now</code> tới 7 ngày sau</td></tr>
+        <tr><td class="k m">minRating</td><td class="m">1..3</td><td class="m">1</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Mặc định là <strong>sự kiện sắp tới</strong>, không phải sự kiện trong ngày — khối trên màn hình tên là “Lịch kinh tế sắp tới”. Cần xem lại quá khứ thì truyền <code>from</code>.</p>
+
+  <p><code>actual</code>, <code>forecast</code> và <code>previous</code> là <strong>chuỗi</strong>, không phải số. Nhà cung cấp trả “52.1”, “3.2%”, “-0.4M” — mỗi chỉ số một đơn vị riêng, và ép về số là mất đơn vị. Không màn hình nào tính toán trên chúng.</p>
+
+  <p><code>actual = null</code> nghĩa là sự kiện chưa diễn ra hoặc chưa công bố số. Đó là trạng thái bình thường của mọi sự kiện sắp tới.</p>
+
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/market/calendar/refresh</span></div>
+  <p>Chống trùng theo <code>source_key</code> — khoá của nhà cung cấp. Nạp lại cùng một khoảng thời gian phải <strong>cập nhật</strong> các hàng đã có, không tạo bản sao. Đó cũng là cách <code>actual</code> được điền vào sau khi số liệu công bố.</p>
+
+  <div class="note">
+    <div class="note-label">Tên sự kiện dịch một lần, không dịch mỗi lần nạp</div>
+    <p>“PMI sản xuất Mỹ (sơ bộ)” lặp lại mỗi tháng với cùng một tên. Bảng <code>calendar_event_translations</code> khoá theo <code>(event_id, locale)</code> nên mỗi sự kiện dịch một lần — nhưng vì tên gần như lặp lại, một cache phụ theo <em>tiêu đề gốc</em> cắt được phần lớn lời gọi dịch. Không bắt buộc ở phiên bản đầu; ghi lại vì đây là chỗ tốn lời gọi nhất mà ít ai để ý.</p>
+  </div>
+</section>
+
+<section id="provider">
+  <div class="sec-head">
+    <div class="sec-route">provider</div>
+    <h2>Cổng ra bên ngoài</h2>
+  </div>
+
+  <p>Bốn provider, mỗi cái một file trong <code>app/providers/</code>, và <strong>không service nào gọi mạng trực tiếp</strong>.</p>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Provider</th><th>Giao diện</th><th>Nguồn hiện có</th><th>Hạn</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">news</td><td class="m">fetch(since) -&gt; list[Article]</td><td>Alpha Vantage · RSS của Fed, SEC, BLS, ECB</td><td class="m">15s</td></tr>
+        <tr><td class="k m">calendar</td><td class="m">fetch(from, to) -&gt; list[Event]</td><td>Nguồn lịch hiện dùng ở backend cũ</td><td class="m">15s</td></tr>
+        <tr><td class="k m">translation</td><td class="m">translate(text, to_lang) -&gt; str</td><td>Dịch vụ dịch hiện dùng</td><td class="m">20s</td></tr>
+        <tr><td class="k m">ai</td><td class="m">analyse(payload, lang) -&gt; Analysis</td><td class="m">deepseek-chat</td><td class="m">20s · 5s cho guidance</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <ul>
+    <li><strong>Không có API key thì provider tự tắt</strong>, không ném lỗi lúc khởi động. Nguồn RSS chạy không cần key; Alpha Vantage và AI thì cần. Thiếu key nghĩa là khối đó rỗng, không phải cả ứng dụng không chạy.</li>
+    <li><strong>Mọi lời gọi có hạn thời gian.</strong> Không có hạn nghĩa là một nhà cung cấp treo sẽ giữ luôn một worker.</li>
+    <li><strong>Ngoại lệ của provider không lọt lên router.</strong> Service bắt và dịch thành <code>*_provider_unavailable</code>, kèm nguyên nhân thật trong log.</li>
+    <li><strong>Provider trả kiểu dữ liệu của mình</strong>, không trả JSON thô của nhà cung cấp. Đổi nhà cung cấp là sửa một file.</li>
+  </ul>
+
+  <div class="note">
+    <div class="note-label">Phần dùng lại được từ backend cũ</div>
+    <p>Bốn module <code>market_news.py</code>, <code>economic_calendar.py</code>, <code>news_translation.py</code> và hai store tương ứng đã làm đúng việc này rồi: gọi nguồn, chuẩn hoá, chống trùng, cache theo hash nội dung. Chúng chuyển thành <code>providers/</code> cộng <code>repositories/</code> với <strong>hai thay đổi</strong>: thêm chiều <code>locale</code> vào khoá cache dịch, và bỏ phần tự ghi SQLite riêng để dùng chung cơ sở dữ liệu mới.</p>
+    <p>Đây là phần duy nhất của mã nguồn cũ được chuyển sang thay vì viết lại. Chi tiết ở <a href="./van-hanh.html">Vận hành và kiểm thử</a>.</p>
+  </div>
+</section>
+
+<section id="kiem-thu">
+  <div class="sec-head">
+    <div class="sec-route">kiểm thử</div>
+    <h2>Những gì test_market.py phải phủ</h2>
+  </div>
+
+  <p>Mọi test ở nhóm này chạy với provider giả. <strong>Không test nào được gọi mạng thật</strong> — chúng sẽ hỏng khi mất mạng, hỏng khi nhà cung cấp đổi định dạng, và hỏng khi hết hạn mức API.</p>
+
+  <ul>
+    <li>Chưa có phân tích cho hôm nay → <code>GET /market/ai-analysis</code> trả 204, không phải 404.</li>
+    <li>Làm mới → 202; gọi lại ngay → 429 <code>ai_rate_limited</code> kèm <code>retryAfter</code>.</li>
+    <li>Provider AI ném ngoại lệ → 503 <code>ai_provider_unavailable</code>, và <strong>bản cache cũ vẫn đọc được</strong>.</li>
+    <li>Làm mới với <code>Accept-Language: en</code> → thêm một hàng, hàng <code>vi</code> không bị ghi đè.</li>
+    <li>Bài viết không có bản dịch → <code>isFallbackLang: true</code>, <code>sourceLang</code> có mặt, nội dung là bản gốc.</li>
+    <li>Có bản dịch → <code>isFallbackLang: false</code> và <code>sourceLang</code> vắng mặt.</li>
+    <li>Đổi tiêu đề gốc → <code>source_hash</code> lệch → lần làm mới sau dịch lại.</li>
+    <li>Làm mới hai lần cùng dữ liệu → không có bài trùng (chống trùng theo <code>url</code>), không có sự kiện lịch trùng (theo <code>source_key</code>).</li>
+    <li>Một nguồn tin hỏng, một nguồn chạy → 202 với dữ liệu của nguồn chạy.</li>
+    <li>Mọi nguồn hỏng → 503 <code>news_provider_unavailable</code>.</li>
+    <li>Dọn dữ liệu cũ → bài quá hạn bị xoá, bài <code>isSaved</code> thì không.</li>
+    <li><code>GET /market/calendar</code> mặc định chỉ trả sự kiện từ hiện tại trở đi.</li>
+    <li>Ba endpoint <code>GET</code> chạy được với provider bị vô hiệu hoàn toàn — <strong>khẳng định chúng không gọi ra ngoài</strong>.</li>
+  </ul>
+</section>
+
+<footer>
+  <div>Meridian Journal · Dữ liệu thị trường</div>
+  <div>Màn hình: Tổng quan</div>
+  <div>23/08/2026</div>
+</footer>
+</main>
+</div>

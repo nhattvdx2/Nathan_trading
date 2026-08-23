@@ -1,0 +1,616 @@
+<title>Lược đồ và tầng dữ liệu · Backend Meridian Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+
+<style>
+:root{
+  --bg:#070A11;
+  --surface:#101828;
+  --alt:#0C1120;
+  --border:#1E293B;
+  --ink:#E7E8EE;
+  --muted:#8B96AD;
+  --faint:#5E7488;
+  --accent:#2F6BFF;
+  --accent-tint:#101F3D;
+  --pos:#3DD9A4;
+  --pos-tint:#0F2A20;
+  --neg:#E8402C;
+  --neg-tint:#3A1620;
+  --warn:#E0942F;
+  --warn-tint:#2E2213;
+  --violet:#9B8CFF;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#F5F6FA;
+    --surface:#FFFFFF;
+    --alt:#F1F3F8;
+    --border:#E3E7F0;
+    --ink:#111827;
+    --muted:#6B7280;
+    --faint:#8A93A5;
+    --accent:#2453D6;
+    --accent-tint:#E7EDFD;
+    --pos:#0F9D74;
+    --pos-tint:#DCFCE9;
+    --neg:#D6331E;
+    --neg-tint:#FDE4E1;
+    --warn:#A9691A;
+    --warn-tint:#FBEEDA;
+    --violet:#6A57DE;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#F5F6FA;
+  --surface:#FFFFFF;
+  --alt:#F1F3F8;
+  --border:#E3E7F0;
+  --ink:#111827;
+  --muted:#6B7280;
+  --faint:#8A93A5;
+  --accent:#2453D6;
+  --accent-tint:#E7EDFD;
+  --pos:#0F9D74;
+  --pos-tint:#DCFCE9;
+  --neg:#D6331E;
+  --neg-tint:#FDE4E1;
+  --warn:#A9691A;
+  --warn-tint:#FBEEDA;
+  --violet:#6A57DE;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:"Manrope","Segoe UI",system-ui,sans-serif;
+  font-size:15px;
+  line-height:1.62;
+  -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+
+/* ---------- shell ---------- */
+.shell{
+  display:grid;
+  grid-template-columns:250px minmax(0,1fr);
+  max-width:1360px;
+  margin:0 auto;
+}
+.rail{
+  position:sticky;top:0;align-self:start;
+  height:100vh;overflow-y:auto;
+  padding:34px 22px 40px 28px;
+  border-right:1px solid var(--border);
+}
+.rail-brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.rail-mark{
+  width:26px;height:26px;border-radius:7px;background:var(--accent);color:#fff;
+  font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none;
+}
+.rail-name{font-size:13.5px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.rail-name span{display:block;color:var(--faint);font-weight:500;font-size:11px}
+.rail-group{
+  font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--faint);margin:24px 0 9px;
+}
+.rail a{
+  display:flex;align-items:baseline;gap:8px;
+  padding:5px 0;color:var(--muted);text-decoration:none;font-size:13px;font-weight:500;
+}
+.rail a:hover{color:var(--ink)}
+.rail a.here{color:var(--ink);font-weight:700}
+.rail a .r{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--faint);flex:none;
+}
+.rail a.here .r{color:var(--accent)}
+.rail .back{
+  display:inline-flex;align-items:center;gap:7px;margin-bottom:22px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;
+  color:var(--accent);text-decoration:none;
+}
+.rail .back:hover{text-decoration:underline}
+.main{padding:34px 40px 120px 44px;min-width:0}
+
+/* ---------- masthead ---------- */
+.masthead{border-bottom:1px solid var(--border);padding-bottom:26px;margin-bottom:8px}
+.eyebrow{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);
+  margin-bottom:14px;
+}
+h1{
+  font-size:clamp(1.65rem,3.2vw,2.25rem);font-weight:800;letter-spacing:-.028em;
+  line-height:1.1;margin:0 0 14px;text-wrap:balance;max-width:24ch;
+}
+.standfirst{color:var(--muted);font-size:16px;max-width:66ch;margin:0}
+.facts{
+  display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:20px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;color:var(--faint);
+}
+.facts b{display:block;color:var(--ink);font-weight:500;font-size:11.5px;margin-top:2px}
+
+/* ---------- sections ---------- */
+section{margin-top:52px;scroll-margin-top:24px}
+.sec-head{border-bottom:2px solid var(--ink);padding-bottom:9px;margin-bottom:20px}
+.sec-route{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:11px;color:var(--accent);letter-spacing:.04em;margin-bottom:5px;
+}
+h2{font-size:1.38rem;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.2;text-wrap:balance}
+h3{font-size:1.02rem;font-weight:700;letter-spacing:-.008em;margin:32px 0 10px;text-wrap:balance}
+h4{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--muted);margin:26px 0 9px;
+}
+p{margin:0 0 12px;max-width:74ch}
+ul,ol{margin:0 0 14px;padding-left:20px;max-width:74ch}
+li{margin-bottom:5px}
+li::marker{color:var(--faint)}
+strong{font-weight:700}
+a{color:var(--accent)}
+code{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.855em;
+  background:var(--alt);border:1px solid var(--border);
+  padding:.06em .34em;border-radius:5px;
+}
+
+/* ---------- chips ---------- */
+.chip{
+  display:inline-block;font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;
+  padding:2px 7px;border-radius:5px;white-space:nowrap;
+}
+.c-get{background:var(--pos-tint);color:var(--pos)}
+.c-post{background:var(--accent-tint);color:var(--accent)}
+.c-put{background:var(--warn-tint);color:var(--warn)}
+.c-del{background:var(--neg-tint);color:var(--neg)}
+.c-nav{background:var(--alt);color:var(--muted);border:1px solid var(--border)}
+.c-local{background:var(--alt);color:var(--faint);border:1px solid var(--border)}
+.c-api{background:var(--accent-tint);color:var(--accent)}
+
+/* ---------- endpoint ---------- */
+.ep{
+  display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;
+  background:var(--surface);border:1px solid var(--border);border-radius:9px;
+  padding:9px 13px;margin:16px 0 10px;
+}
+.ep .path{font-weight:500}
+
+/* ---------- code ---------- */
+pre{
+  margin:10px 0 16px;padding:14px 16px;overflow-x:auto;
+  background:var(--alt);border:1px solid var(--border);border-radius:9px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.4px;line-height:1.6;
+  color:var(--ink);
+}
+pre .cm{color:var(--faint)}
+
+/* ---------- tables ---------- */
+.tw{
+  overflow-x:auto;margin:14px 0 18px;
+  border:1px solid var(--border);border-radius:9px;background:var(--surface);
+}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+thead th{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-weight:600;font-size:10px;letter-spacing:.11em;text-transform:uppercase;
+  color:var(--muted);background:var(--alt);white-space:nowrap;
+}
+tbody tr:last-child td{border-bottom:0}
+td.m{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;font-variant-numeric:tabular-nums}
+td.k{white-space:nowrap;font-weight:600}
+.dim{color:var(--muted)}
+
+/* ---------- flow steps ---------- */
+ol.flow{counter-reset:s;list-style:none;padding-left:0;margin:14px 0 18px;max-width:76ch}
+ol.flow li{counter-increment:s;position:relative;padding:0 0 12px 34px;margin:0}
+ol.flow li::before{
+  content:counter(s,decimal-leading-zero);
+  position:absolute;left:0;top:.24em;
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;font-weight:600;color:var(--accent);
+}
+
+/* ---------- severity ---------- */
+.sev{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.sev i{width:7px;height:7px;border-radius:50%;flex:none;display:block}
+.sev-field i{background:var(--warn)}
+.sev-block i{background:var(--accent)}
+.sev-session i{background:var(--neg)}
+
+/* ---------- note ---------- */
+.note{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:9px;padding:15px 18px;margin:18px 0;max-width:78ch;
+}
+.note-label{
+  display:inline-block;font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:9.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--violet);border:1px solid var(--violet);border-radius:4px;
+  padding:1px 6px;margin-bottom:9px;
+}
+.note.warn .note-label{color:var(--warn);border-color:var(--warn)}
+.note.i18n .note-label{color:var(--pos);border-color:var(--pos)}
+.note p:last-child,.note ul:last-child{margin-bottom:0}
+
+/* ---------- doc cards (hub) ---------- */
+.cards{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));
+  gap:14px;margin:18px 0 8px;
+}
+.card{
+  display:block;text-decoration:none;color:inherit;
+  background:var(--surface);border:1px solid var(--border);border-radius:11px;
+  padding:16px 18px;
+}
+.card:hover{border-color:var(--accent)}
+.card .r{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--accent);letter-spacing:.04em;
+}
+.card .t{font-size:14.5px;font-weight:700;margin-top:5px}
+.card .d{font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.5}
+.card .ab{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--faint);margin-top:9px;
+}
+
+hr{border:0;border-top:1px solid var(--border);margin:44px 0}
+
+footer{
+  margin-top:80px;padding-top:22px;border-top:1px solid var(--border);
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;color:var(--faint);
+  display:flex;flex-wrap:wrap;gap:8px 26px;justify-content:space-between;
+}
+
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+@media (max-width:1080px){
+  .shell{grid-template-columns:1fr}
+  .rail{position:static;height:auto;border-right:0;border-bottom:1px solid var(--border);padding:26px 24px}
+  .main{padding:30px 24px 100px}
+}
+
+/* ---------- bổ sung cho tài liệu backend ---------- */
+.c-patch{background:var(--warn-tint);color:var(--warn)}
+.c-svc{background:var(--alt);color:var(--violet);border:1px solid var(--border)}
+.c-db{background:var(--alt);color:var(--pos);border:1px solid var(--border)}
+.c-ext{background:var(--neg-tint);color:var(--neg)}
+.c-off{background:var(--alt);color:var(--faint);border:1px solid var(--border)}
+.tree{
+  margin:10px 0 16px;padding:14px 16px;overflow-x:auto;
+  background:var(--alt);border:1px solid var(--border);border-radius:9px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.4px;line-height:1.72;
+  color:var(--ink);
+}
+.tree .cm{color:var(--faint)}
+.tree b{color:var(--accent);font-weight:600}
+</style>
+
+<div class="shell">
+
+<nav class="rail">
+  <a class="back" href="./tong-quan-backend.html">&#8592; Tổng quan backend</a>
+  <div class="rail-brand">
+    <div class="rail-mark">M</div>
+    <div class="rail-name">Lược đồ và tầng dữ liệu<span>§</span></div>
+  </div>
+  <div class="rail-group">Trong trang</div>
+  <a href="#lo-do"><span class="r">§</span> Mười tám bảng, năm nhóm</a>
+  <a href="#ket-noi"><span class="r">§</span> Một hàm mở kết nối, không có cái thứ hai</a>
+  <a href="#repository"><span class="r">§</span> Khuôn mẫu một repository</a>
+  <a href="#migration"><span class="r">§</span> Migration đơn giản nhất còn dùng được</a>
+  <a href="#chuyen-du-lieu"><span class="r">§</span> Chuyển dữ liệu cũ</a>
+  <a href="#postgres"><span class="r">§</span> Sáu chỗ phải sửa khi sang PostgreSQL</a>
+</nav>
+
+<main class="main">
+<header class="masthead">
+  <div class="eyebrow">Tài liệu nền tảng</div>
+  <h1>Lược đồ và tầng dữ liệu</h1>
+  <p class="standfirst">Mười tám bảng trong một file SQLite, vòng đời kết nối, luật transaction, khuôn mẫu repository và script chuyển dữ liệu cũ. Tài liệu này là bản triển khai của <em>Cơ sở dữ liệu</em> bên front-end — cùng lược đồ, thêm phần code phải viết.</p>
+  <div class="facts">
+    <div>Hệ quản trị<b>SQLite → PostgreSQL</b></div>
+    <div>Số bảng<b>18</b></div>
+    <div>Khoá chính<b>TEXT chứa UUID</b></div>
+    <div>Mốc thời gian<b>ISO 8601 UTC</b></div>
+    <div>Module<b>app/db · app/repositories</b></div>
+  </div>
+</header>
+
+<section id="lo-do">
+  <div class="sec-head">
+    <div class="sec-route">lược đồ</div>
+    <h2>Mười tám bảng, năm nhóm</h2>
+  </div>
+
+  <p>Lược đồ đầy đủ nằm ở <code>app/db/schema.sql</code> và được sao đúng nguyên văn từ tài liệu <em>Cơ sở dữ liệu</em> bên front-end. Không sửa cột nào ở phía backend mà không cập nhật cả hai tài liệu — lược đồ là hợp đồng chung, không phải chi tiết nội bộ.</p>
+
+  <pre>users ─┬─ refresh_tokens   (1:n)  phiên đăng nhập
+       ├─ settings         (1:n)  key-value tuỳ chọn
+       └─ accounts ─┬─ cash_flows       (1:n)  nạp / rút vốn
+                    ├─ plans ──┬─ plan_daily       (1:0..1)
+                    │          ├─ plan_monthly     (1:0..1)
+                    │          └─ plan_allocations (1:n, chỉ kế hoạch tháng)
+                    ├─ trades          (1:n)  plan_id nullable
+                    └─ ai_analyses     (1:n)  khoá theo (scope, ngày, locale)
+symbols ─┬─ symbol_names   (1:n)  display_name theo locale
+         ├─ quotes         (1:1)  báo giá mới nhất
+         ├─ plans          (n:1)
+         ├─ plan_allocations (n:1)
+         └─ trades         (n:1)
+news_articles   ── news_translations           (1:n theo locale)
+calendar_events ── calendar_event_translations (1:n theo locale)</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Nhóm</th><th>Bảng</th><th>Repository</th><th>Tài liệu API</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Nhận dạng</td><td class="m">users · refresh_tokens · settings</td><td class="m">user_repo · settings_repo</td><td><a href="./api-auth.html">Xác thực</a> · <a href="./api-settings.html">Cài đặt</a></td></tr>
+        <tr><td class="k">Danh mục và vốn</td><td class="m">symbols · symbol_names · quotes · accounts · cash_flows</td><td class="m">symbol_repo · quote_repo · account_repo</td><td><a href="./api-symbols.html">Danh mục</a> · <a href="./api-accounts.html">Tài khoản</a></td></tr>
+        <tr><td class="k">Kế hoạch</td><td class="m">plans · plan_daily · plan_monthly · plan_allocations</td><td class="m">plan_repo</td><td><a href="./api-plans.html">Kế hoạch</a></td></tr>
+        <tr><td class="k">Lệnh và AI</td><td class="m">trades · ai_analyses</td><td class="m">trade_repo · ai_repo</td><td><a href="./api-trades.html">Lệnh</a> · <a href="./api-market.html">Thị trường</a></td></tr>
+        <tr><td class="k">Dữ liệu thị trường</td><td class="m">news_articles · news_translations · calendar_events · calendar_event_translations</td><td class="m">news_repo · calendar_repo</td><td><a href="./api-market.html">Thị trường</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Quy ước xuyên suốt</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Thứ</th><th>Quy ước</th><th>Ở Python</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Khoá chính</td><td class="m">TEXT chứa UUID v4</td><td><code>str(uuid4())</code>, sinh ở service không sinh ở SQL</td></tr>
+        <tr><td class="k">Mốc thời gian</td><td class="m">TEXT ISO 8601 UTC</td><td><code>ctx.now</code> đã là UTC; ghi bằng <code>iso_utc()</code></td></tr>
+        <tr><td class="k">Ngày</td><td class="m">TEXT YYYY-MM-DD</td><td><code>date.isoformat()</code></td></tr>
+        <tr><td class="k">Giờ trong ngày</td><td class="m">TEXT HH:MM</td><td>Chuỗi thuần — <strong>không</strong> đổi sang <code>time</code> rồi định dạng lại</td></tr>
+        <tr><td class="k">Boolean</td><td class="m">INTEGER 0/1</td><td><code>bool()</code> khi đọc, <code>int()</code> khi ghi — ở repository</td></tr>
+        <tr><td class="k">Enum</td><td class="m">TEXT + CHECK</td><td><code>Literal["pending","active",…]</code> trong schema Pydantic</td></tr>
+        <tr><td class="k">Tiền và giá</td><td class="m">REAL</td><td>Làm tròn ở <code>core/money.py</code> trước khi trả về</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">REAL cho tiền là đánh đổi có thời hạn</div>
+    <p><code>0.1 + 0.2 ≠ 0.3</code>. Với một nhật ký một người dùng, sai số này không tích luỹ đủ để thành vấn đề: mỗi giá trị được ghi một lần lúc đóng lệnh và về sau chỉ được cộng lại. Nhưng khi chuyển sang PostgreSQL thì đổi mọi cột tiền sang <code>NUMERIC(18,4)</code>, và đổi <em>trước</em> khi có dữ liệu thật đáng kể — chuyển muộn nghĩa là phải quyết định làm tròn thế nào với những giá trị đã tích luỹ sai số.</p>
+  </div>
+</section>
+
+<section id="ket-noi">
+  <div class="sec-head">
+    <div class="sec-route">kết nối</div>
+    <h2>Một hàm mở kết nối, không có cái thứ hai</h2>
+  </div>
+
+  <pre><span class="cm"># app/db/connection.py</span>
+def connect(path: str) -&gt; sqlite3.Connection:
+    conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode = WAL")     <span class="cm"># một người ghi, nhiều người đọc</span>
+    conn.execute("PRAGMA foreign_keys = ON")      <span class="cm"># MẶC ĐỊNH TẮT — phải bật ở mỗi kết nối</span>
+    conn.execute("PRAGMA busy_timeout = 5000")
+    return conn</pre>
+
+  <div class="note warn">
+    <div class="note-label">Cái bẫy quen thuộc của SQLite</div>
+    <p><code>PRAGMA foreign_keys</code> mặc định là <code>OFF</code> và đặt theo <em>từng kết nối</em>, không theo file. Quên bật ở một chỗ mở kết nối là mọi <code>REFERENCES</code> trong lược đồ trở thành chú thích trang trí — và <code>ON DELETE CASCADE</code> im lặng không chạy. Vì thế <code>connect()</code> là hàm <strong>duy nhất</strong> được gọi <code>sqlite3.connect</code> trong toàn bộ mã nguồn, kể cả trong test và trong script chuyển dữ liệu.</p>
+  </div>
+
+  <p><code>isolation_level=None</code> tắt chế độ tự mở transaction của thư viện <code>sqlite3</code>. Không có nó, thư viện lén mở transaction trước câu <code>INSERT</code> đầu tiên và <code>BEGIN IMMEDIATE</code> viết tay sẽ báo lỗi lồng transaction. Tắt đi thì việc mở và đóng transaction do code quyết định, và đó là điều tài liệu này muốn.</p>
+
+  <h3>Vòng đời trong một request</h3>
+  <pre><span class="cm"># app/api/deps.py</span>
+def get_db() -&gt; Iterator[sqlite3.Connection]:
+    conn = connect(settings.db_path)
+    try:
+        yield conn
+    finally:
+        conn.close()</pre>
+
+  <p>Một kết nối cho một request, đóng khi request kết thúc dù thành công hay lỗi. Với SQLite mở file cục bộ, chi phí mở kết nối là vài chục micro giây — không đáng để dựng connection pool và nhận thêm một nguồn lỗi.</p>
+
+  <h3>Transaction</h3>
+  <pre><span class="cm"># app/db/connection.py</span>
+@contextmanager
+def transaction(conn: sqlite3.Connection):
+    conn.execute("BEGIN IMMEDIATE")   <span class="cm"># lấy khoá ghi NGAY, không đợi câu ghi đầu tiên</span>
+    try:
+        yield conn
+        conn.execute("COMMIT")
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise</pre>
+
+  <div class="note">
+    <div class="note-label">Vì sao IMMEDIATE chứ không phải BEGIN thường</div>
+    <p><code>BEGIN</code> thường chỉ lấy khoá ghi khi gặp câu ghi đầu tiên. Một transaction bắt đầu bằng câu đọc — <em>“kế hoạch nào đang active?”</em> — rồi mới ghi có thể bị huỷ giữa chừng vì đụng độ, và SQLite trả <code>SQLITE_BUSY</code> ở đúng chỗ khó xử lý nhất. <code>BEGIN IMMEDIATE</code> xếp hàng ngay từ đầu.</p>
+  </div>
+
+  <h4>Ba chỗ bắt buộc dùng transaction</h4>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Thao tác</th><th>Vì sao</th><th>Service</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Kích hoạt kế hoạch</td><td>Hạ kế hoạch cũ và nâng kế hoạch mới phải cùng thành công hoặc cùng thất bại</td><td class="m">plan_service.activate</td></tr>
+        <tr><td class="k">Tạo kế hoạch tháng</td><td>Ghi <code>plans</code> + <code>plan_monthly</code> + n dòng <code>plan_allocations</code>, và kiểm tổng trọng số bên trong transaction</td><td class="m">plan_service.create</td></tr>
+        <tr><td class="k">Đổi mật khẩu</td><td>Ghi mã băm mới, thu hồi mọi refresh token khác, cấp token mới cho phiên hiện tại</td><td class="m">auth_service.change_password</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Mọi thao tác ghi khác chạm đúng một bảng và một hàng nên câu lệnh đơn tự nó đã nguyên tử. Bọc transaction quanh chúng chỉ thêm chữ mà không thêm bảo đảm.</p>
+</section>
+
+<section id="repository">
+  <div class="sec-head">
+    <div class="sec-route">repository</div>
+    <h2>Khuôn mẫu một repository</h2>
+  </div>
+
+  <pre><span class="cm"># app/repositories/plan_repo.py</span>
+def get(conn, account_id: str, plan_id: str) -&gt; sqlite3.Row | None:
+    return conn.execute(
+        "SELECT * FROM plans WHERE account_id = ? AND id = ?",
+        (account_id, plan_id),
+    ).fetchone()
+
+def list_by(conn, account_id: str, *, timeframe: str | None,
+            status: str | None) -&gt; list[sqlite3.Row]:
+    sql = ["SELECT p.*, (SELECT COUNT(*) FROM trades t WHERE t.plan_id = p.id) AS trade_count",
+           "FROM plans p WHERE p.account_id = ?"]
+    args: list = [account_id]
+    if timeframe:
+        sql.append("AND p.timeframe = ?"); args.append(timeframe)
+    if status:
+        sql.append("AND p.status = ?"); args.append(status)
+    sql.append("ORDER BY p.created_at DESC")
+    return conn.execute(" ".join(sql), args).fetchall()</pre>
+
+  <h4>Bốn luật của tầng repository</h4>
+  <ol class="flow">
+    <li><strong><code>account_id</code> là tham số đầu tiên sau <code>conn</code>.</strong> Không có hàm nào đọc dữ liệu người dùng mà thiếu nó.</li>
+    <li><strong>Chỉ dùng tham số ràng buộc.</strong> Không nối chuỗi giá trị vào SQL, kể cả khi giá trị đó vừa qua <code>Literal</code> của Pydantic. Tên cột trong <code>ORDER BY</code> lấy từ <em>danh sách trắng</em>, không lấy thẳng từ tham số truy vấn.</li>
+    <li><strong>Trả <code>sqlite3.Row</code> hoặc dataclass, không trả Pydantic model.</strong> Repository không biết gì về hình dạng API; đổi tên trường trong response không được kéo theo sửa SQL.</li>
+    <li><strong>Không bắt ngoại lệ.</strong> <code>IntegrityError</code> đi thẳng lên service — chỉ ở đó mới biết vi phạm ràng buộc nào tương ứng với mã lỗi nghiệp vụ nào.</li>
+  </ol>
+
+  <div class="note warn">
+    <div class="note-label">Đừng dựng ORM cho mười tám bảng</div>
+    <p>Ba truy vấn nặng nhất của hệ thống — vốn hiện có, tiến độ kế hoạch, gom nhóm báo cáo — đều là SQL có truy vấn con và hàm gom nhóm phụ thuộc múi giờ. Viết chúng bằng ORM nghĩa là viết SQL qua một lớp phiên dịch rồi phải đọc lại SQL sinh ra để kiểm. Bốn mươi hàm repository bằng <code>sqlite3</code> thuần ngắn hơn và đọc thẳng được.</p>
+  </div>
+
+  <h3>Bảy chỉ mục, mỗi cái phục vụ một truy vấn có thật</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Chỉ mục</th><th>Phục vụ</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">trades (account_id, closed_at)</td><td>Tách lệnh đang mở khỏi lệnh đã đóng — dùng ở mọi màn hình</td></tr>
+        <tr><td class="k m">trades (account_id, opened_at)</td><td>Gom nhóm theo khung thời gian ở Báo cáo</td></tr>
+        <tr><td class="k m">trades (plan_id)</td><td>Tiến độ kế hoạch và kiểm tra trước khi xoá kế hoạch</td></tr>
+        <tr><td class="k m">plans (account_id, timeframe, status)</td><td>Hai tab Kế hoạch và danh sách chờ ở bảng phải</td></tr>
+        <tr><td class="k m">ux_plans_one_active</td><td>Chỉ mục một phần — ràng buộc một kế hoạch active mỗi khung thời gian</td></tr>
+        <tr><td class="k m">calendar_events (occurs_at)</td><td>Lịch kinh tế sắp tới</td></tr>
+        <tr><td class="k m">news_articles (published_at DESC)</td><td>Khối “Tin vừa ra”</td></tr>
+        <tr><td class="k m">refresh_tokens (user_id, revoked_at)</td><td>Thu hồi mọi phiên khác khi đổi mật khẩu</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Đừng thêm chỉ mục “phòng xa”. Chúng làm chậm ghi và che mất truy vấn thực sự cần tối ưu.</p>
+
+  <h3>Ràng buộc nào ở đâu</h3>
+  <p>Ba lớp kiểm tra không phải là thừa. Chúng trả lời ba câu hỏi khác nhau.</p>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Lớp</th><th>Trả lời</th><th>Ví dụ</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Pydantic</td><td>Dữ liệu có đúng hình dạng không?</td><td><code>size &gt; 0</code>, <code>timeframe</code> thuộc hai giá trị, <code>name</code> ≤ 80 ký tự</td></tr>
+        <tr><td class="k">Service</td><td>Thao tác này có hợp lý trong ngữ cảnh không?</td><td>Trùng khoảng hiệu lực, tổng phân bổ bằng 100%, mã còn hoạt động</td></tr>
+        <tr><td class="k">CHECK trong SQL</td><td>Hàng này có tự mâu thuẫn không?</td><td><code>end_capital &gt; start_capital</code>, ba trường đóng lệnh cùng có hoặc cùng vắng</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Ràng buộc liên hàng — tổng trọng số bằng 1, chỉ một kế hoạch active — <code>CHECK</code> không làm được. Cái thứ nhất kiểm ở service <em>bên trong transaction</em>; cái thứ hai giao cho chỉ mục một phần <code>ux_plans_one_active</code> vì service không thắng được cuộc đua hai request đồng thời.</p>
+</section>
+
+<section id="migration">
+  <div class="sec-head">
+    <div class="sec-route">migration</div>
+    <h2>Migration đơn giản nhất còn dùng được</h2>
+  </div>
+
+  <pre>app/db/migrations/
+  0001_init.sql          <span class="cm"># mười tám bảng + tám chỉ mục</span>
+  0002_&lt;mô tả&gt;.sql</pre>
+
+  <pre><span class="cm"># app/db/migrate.py — chạy lúc khởi động, và chạy được tay</span>
+def migrate(conn) -&gt; None:
+    conn.execute("CREATE TABLE IF NOT EXISTS schema_migrations ("
+                 "  version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)")
+    done = {r["version"] for r in conn.execute("SELECT version FROM schema_migrations")}
+    for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
+        if path.stem in done:
+            continue
+        with transaction(conn):
+            conn.executescript(path.read_text(encoding="utf-8"))
+            conn.execute("INSERT INTO schema_migrations VALUES (?, ?)",
+                         (path.stem, iso_utc(utcnow())))</pre>
+
+  <p>Không dùng Alembic. Nó sinh migration bằng cách so sánh model ORM với lược đồ, mà ở đây không có model ORM — đầu vào của nó không tồn tại. Ba mươi dòng trên làm đúng việc cần làm và không cần ai học thêm gì.</p>
+
+  <div class="note">
+    <div class="note-label">Luật viết migration</div>
+    <p>File đã chạy trên bất kỳ máy nào thì <strong>không sửa nữa</strong> — viết file mới. <code>schema.sql</code> giữ ảnh chụp lược đồ hiện tại để đọc cho nhanh, nhưng <strong>không phải nguồn thi hành</strong>; chỉ <code>migrations/</code> mới được chạy. Hai thứ lệch nhau là dấu hiệu ai đó sửa nhầm chỗ.</p>
+  </div>
+</section>
+
+<section id="chuyen-du-lieu">
+  <div class="sec-head">
+    <div class="sec-route">một lần</div>
+    <h2>Chuyển dữ liệu cũ</h2>
+  </div>
+
+  <p>Một script chạy một lần: <code>scripts/import_legacy.py</code>. Đọc từ ba nguồn hiện có trong <code>state/</code> và ghi vào cơ sở dữ liệu mới.</p>
+
+  <ol class="flow">
+    <li><strong>Tạo người dùng và tài khoản mặc định.</strong> Dữ liệu cũ không có khái niệm người dùng; mọi thứ thuộc về một tài khoản duy nhất.</li>
+    <li><strong>Nạp <code>symbols</code> từ danh mục mới</strong> — bảy mã trong bản thiết kế, không phải ba mã cứng của backend cũ.</li>
+    <li><strong>Ánh xạ mã cũ:</strong> <code>XAU</code> → <code>XAU/USD</code>, <code>NAS100</code> giữ nguyên, <code>SP500</code> → <code>SPX500</code>. Ba mã này là thay đổi bắt buộc, không phải tuỳ chọn.</li>
+    <li><strong>Chuyển <code>state/trading_journal.json</code> → <code>trades</code>.</strong> Điền <code>contract_size</code> từ bảng <code>symbols</code> tại thời điểm chuyển — dữ liệu cũ không lưu nó, và đây là lần duy nhất được phép suy ra.</li>
+    <li><strong>Chuyển <code>state/market_news.sqlite3</code></strong> → <code>news_articles</code>, <code>news_translations</code> (đặt <code>locale = 'vi'</code> cho mọi bản dịch hiện có), <code>calendar_events</code>.</li>
+    <li><strong>Kế hoạch cũ không chuyển được.</strong> Mô hình cũ xoay quanh kịch bản vào lệnh riêng cho XAUUSD (<code>scenarios</code>, <code>checklist</code>, <code>take_profits</code>) — không có bảng tương ứng. Xuất ra một file JSON lưu trữ thay vì cố ép vào mô hình mới.</li>
+    <li><strong>Đối chiếu.</strong> Số lệnh và tổng P&amp;L sau khi chuyển phải khớp với dữ liệu cũ. Script tự in ra hai con số và <strong>dừng với mã thoát khác 0 nếu lệch</strong>.</li>
+  </ol>
+
+  <div class="note warn">
+    <div class="note-label">Script chỉ chạy trên cơ sở dữ liệu rỗng</div>
+    <p>Kiểm <code>SELECT COUNT(*) FROM trades</code> ở đầu và dừng ngay nếu khác 0. Chạy lại lần hai trên cơ sở dữ liệu đã có dữ liệu sẽ nhân đôi lịch sử giao dịch — và không có cách nào phát hiện sau đó ngoài việc thấy tổng P&amp;L gấp đôi.</p>
+  </div>
+</section>
+
+<section id="postgres">
+  <div class="sec-head">
+    <div class="sec-route">về sau</div>
+    <h2>Sáu chỗ phải sửa khi sang PostgreSQL</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>SQLite</th><th>PostgreSQL</th><th>Ghi chú</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">TEXT PRIMARY KEY (UUID)</td><td class="m">UUID PRIMARY KEY</td><td>Đổi kiểu, giá trị giữ nguyên. Để <code>TEXT</code> cũng chạy.</td></tr>
+        <tr><td class="k m">REAL (tiền)</td><td class="m">NUMERIC(18,4)</td><td><strong>Bắt buộc.</strong> Đây là lý do chính để chuyển, không phải hiệu năng.</td></tr>
+        <tr><td class="k m">TEXT (mốc thời gian)</td><td class="m">TIMESTAMPTZ</td><td>Mở ra <code>AT TIME ZONE</code> và so sánh ngày đúng nghĩa</td></tr>
+        <tr><td class="k m">INTEGER 0/1</td><td class="m">BOOLEAN</td><td><code>is_demo</code>, <code>is_active</code>, <code>is_saved</code></td></tr>
+        <tr><td class="k m">strftime('%Y-%m', …)</td><td class="m">date_trunc + to_char</td><td>Mọi truy vấn gom nhóm ở Báo cáo</td></tr>
+        <tr><td class="k m">value_json TEXT</td><td class="m">JSONB</td><td>Cho phép truy vấn vào trong tuỳ chọn nếu cần</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Không phải sửa: chỉ mục một phần (<code>WHERE status = 'active'</code>), <code>CHECK</code>, <code>ON DELETE CASCADE</code> và <code>SET NULL</code> — cả hai hệ đều hỗ trợ đầy đủ.</p>
+
+  <p>Khi nào chuyển: nhiều người dùng ghi đồng thời, cần replica đọc cho báo cáo, hoặc cần lưu chuỗi giá tick-level. Trước đó thì SQLite với WAL bật là đủ và rẻ hơn nhiều.</p>
+
+  <div class="note">
+    <div class="note-label">Kiến trúc đã chuẩn bị sẵn cho việc này</div>
+    <p>SQL chỉ tồn tại trong <code>app/repositories/</code> và <code>app/db/</code>. Đổi hệ quản trị là sửa hai thư mục đó — service, router và schema không đổi một dòng. Đó cũng là lý do repository trả <code>Row</code> chứ không trả Pydantic model: ranh giới càng mỏng thì càng dễ thay cái phía sau nó.</p>
+  </div>
+</section>
+
+<footer>
+  <div>Meridian Journal · Lược đồ và tầng dữ liệu</div>
+  <div>Nguồn: FE_Trade_journal/docs/co-so-du-lieu.html</div>
+  <div>23/08/2026</div>
+</footer>
+</main>
+</div>

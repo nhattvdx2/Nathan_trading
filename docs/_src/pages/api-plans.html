@@ -1,0 +1,373 @@
+<header class="masthead">
+  <div class="eyebrow">Thiết kế API · nhóm chức năng</div>
+  <h1>Kế hoạch giao dịch</h1>
+  <p class="standfirst">Hai khung thời gian với hai bộ trường khác hẳn nhau, mười lăm luật kiểm tra, một thao tác đổi hai bản ghi trong cùng một transaction và ba nhánh 409 khi xoá. Nhóm phức tạp nhất của hệ thống về mặt nghiệp vụ.</p>
+  <div class="facts">
+    <div>Router<b>app/api/v1/plans.py</b></div>
+    <div>Service<b>plan_service</b></div>
+    <div>Bảng<b>plans · plan_daily · plan_monthly · plan_allocations</b></div>
+    <div>Màn hình<b>Kế hoạch · Form kế hoạch</b></div>
+  </div>
+</header>
+
+<section id="tong-quat">
+  <div class="sec-head">
+    <div class="sec-route">tổng quát</div>
+    <h2>Sáu endpoint</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Phương thức</th><th>Đường dẫn</th><th>Trả về</th><th>Dùng ở</th></tr></thead>
+      <tbody>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/plans</td><td>200 — danh sách</td><td>Hai tab màn hình Kế hoạch, bảng phải của AppShell</td></tr>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/plans/{id}</td><td>200 — một kế hoạch</td><td>Vào thẳng <code>/plans?planId=</code></td></tr>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/plans</td><td>201 — bản ghi hoàn chỉnh</td><td>Form tạo kế hoạch</td></tr>
+        <tr><td><span class="chip c-patch">PATCH</span></td><td class="k m">/api/v1/plans/{id}</td><td>200 — bản ghi sau khi sửa</td><td>Chưa có màn hình — xem ghi chú</td></tr>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/plans/{id}/activate</td><td>200 — cặp activated + demoted</td><td>Nút “Đánh dấu đang thực hiện”</td></tr>
+        <tr><td><span class="chip c-del">DELETE</span></td><td class="k m">/api/v1/plans/{id}</td><td>204</td><td>Nút “Xóa”</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <div class="note-label">PATCH chưa có màn hình — và vẫn nằm trong phạm vi</div>
+    <p>Bản thiết kế có nhãn cho cả bốn trạng thái <code>pending · active · done · cancelled</code>, nhưng không nút nào tạo ra <code>done</code> hay <code>cancelled</code>. Chính tài liệu front-end lại khuyên “gợi ý chuyển sang <code>cancelled</code> thay vì xoá” khi kế hoạch đã có lệnh gắn vào — mà không có endpoint nào làm được việc đó.</p>
+    <p><code>PATCH</code> lấp chỗ đó. Nó cũng là chỗ sửa kế hoạch nhập sai — hiện tại người dùng phải xoá rồi tạo lại, và xoá thì vướng đúng nhánh 409 vừa nói.</p>
+  </div>
+</section>
+
+<section id="doc-danh-sach">
+  <div class="sec-head">
+    <div class="sec-route">GET /plans</div>
+    <h2>Danh sách kế hoạch</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/plans?timeframe=daily&amp;status=</span></div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tham số</th><th>Giá trị</th><th>Mặc định</th><th>Ghi chú</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">timeframe</td><td class="m">daily · monthly</td><td class="dim">cả hai</td><td>Hai tab màn hình Kế hoạch luôn truyền tham số này</td></tr>
+        <tr><td class="k m">status</td><td class="m">pending · active · done · cancelled</td><td class="dim">tất cả</td><td>Bảng phải gọi <code>?status=pending</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <pre><span class="cm">// nhận về 200 — sắp xếp createdAt giảm dần</span>
+{
+  "items": [
+    {
+      "id": "p_04", "timeframe": "daily", "status": "active",
+      "name": "Kế hoạch ngày",
+      "symbolCode": "XAU/USD", "direction": "both",
+      "strategy": "Bán tại kháng cự khi có phân kỳ RSI, tối đa 2 lệnh/ngày.",
+      "effectiveFrom": "2026-08-22", "effectiveTo": "2026-08-22",
+      "activatedAt": "2026-08-22T02:00:00Z",
+      "createdAt": "2026-08-21T15:30:00Z",
+      "daily": {
+        "targetProfit": 800.00, "maxDrawdown": 400.00, "size": 1.0,
+        "timeStart": "09:00", "timeEnd": "12:00",   <span class="cm">// giờ địa phương, KHÔNG quy đổi</span>
+        "maxTradesPerHour": 1, "maxTrades": 3, "maxLosses": 2
+      },
+      "tradeCount": 11
+    }
+  ]
+}</pre>
+
+  <p>Kế hoạch tháng thay khối <code>daily</code> bằng <code>monthly</code>:</p>
+  <pre>"monthly": {
+  "startCapital": 50000.00, "endCapital": 57000.00,
+  "dailyTarget": 350.00, "dailyMaxDrawdown": 180.00,
+  "maxSize": 2.0,
+  "allocation": [
+    { "symbolCode": "XAU/USD", "weight": 0.50 },
+    { "symbolCode": "NAS100",  "weight": 0.30 },
+    { "symbolCode": "SPX500",  "weight": 0.20 }
+  ]
+}</pre>
+
+  <div class="note">
+    <div class="note-label">Đúng một trong hai khối có mặt</div>
+    <p><code>daily</code> và <code>monthly</code> loại trừ nhau, quyết định bởi <code>timeframe</code>. Khối không dùng <strong>vắng mặt hoàn toàn</strong>, không phải <code>null</code>. Front-end đọc <code>plan.daily.targetProfit</code> sau khi đã kiểm <code>timeframe</code>, nên một khối <code>null</code> chỉ thêm một trạng thái không ai xử lý.</p>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">tradeCount là COUNT, không phải cột</div>
+    <p><code>SELECT COUNT(*) FROM trades WHERE plan_id = p.id</code> chạy như truy vấn con trong cùng câu lệnh. Lưu thành cột nghĩa là phải nhớ cập nhật ở bốn chỗ: mở lệnh, xoá lệnh, đổi <code>plan_id</code> của lệnh, và xoá kế hoạch. Quên một chỗ thì nút “Xóa” cho phép xoá một kế hoạch đang có lệnh — đúng thứ mà <code>tradeCount</code> sinh ra để chặn.</p>
+  </div>
+
+  <p>Bảng phải ở AppShell gọi <code>?status=pending</code> và chỉ dùng ba trường mỗi kế hoạch. Vẫn trả bản ghi đầy đủ — <strong>không làm endpoint rút gọn thứ hai</strong>. Hai hình dạng cho cùng một thực thể là hai chỗ phải sửa mỗi lần thêm trường, đổi lấy vài trăm byte.</p>
+</section>
+
+<section id="tao">
+  <div class="sec-head">
+    <div class="sec-route">POST /plans</div>
+    <h2>Tạo kế hoạch</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/plans</span></div>
+  <pre><span class="cm">// gửi đi — tab ngày</span>
+{
+  "timeframe": "daily",
+  "name": "Kế hoạch ngày 22/08",
+  "symbolCode": "XAU/USD", "direction": "both",
+  "effectiveFrom": "2026-08-22", "effectiveTo": "2026-08-22",
+  "strategy": "Breakout khung H4, chỉ vào lệnh khi có nến xác nhận",
+  "targetProfit": 1200, "maxDrawdown": 600, "size": 0.5,
+  "timeStart": "14:00", "timeEnd": "18:00",
+  "maxTradesPerHour": 2, "maxTrades": 6, "maxLosses": 3
+}
+
+<span class="cm">// gửi đi — tab tháng</span>
+{
+  "timeframe": "monthly",
+  "name": "Kế hoạch tháng 08/2026",
+  "symbolCode": "XAU/USD", "direction": "both",
+  "effectiveFrom": "2026-08-01", "effectiveTo": "2026-08-31",
+  "strategy": "Theo xu hướng chính khung daily…",
+  "startCapital": 50000, "endCapital": 57000,
+  "dailyTarget": 350, "dailyMaxDrawdown": 180, "maxSize": 2,
+  "allocation": [
+    { "symbolCode": "XAU/USD", "weight": 0.50 },
+    { "symbolCode": "NAS100",  "weight": 0.30 },
+    { "symbolCode": "SPX500",  "weight": 0.20 }
+  ]
+}
+
+<span class="cm">// nhận về 201 — bản ghi hoàn chỉnh, y hệt phần tử trong GET /plans</span></pre>
+
+  <p>Body <strong>phẳng</strong> khi gửi lên nhưng response <strong>lồng</strong> theo khung thời gian. Đó là khác biệt có chủ ý và nó đến từ phía front-end: form là một <code>FormGroup</code> phẳng, còn thẻ hiển thị đọc theo nhóm. Backend nhận theo hình dạng thuận cho form và trả theo hình dạng thuận cho thẻ.</p>
+
+  <h3>Hai model, không phải một model có mười trường tuỳ chọn</h3>
+  <pre><span class="cm"># app/schemas/plans.py</span>
+class PlanCreateDaily(PlanCreateBase):
+    timeframe: Literal["daily"]
+    target_profit: float = Field(gt=0)
+    max_drawdown: float = Field(gt=0)
+    size: float = Field(gt=0)
+    time_start: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    time_end: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    max_trades_per_hour: int = Field(ge=1)
+    max_trades: int = Field(ge=1)
+    max_losses: int = Field(ge=1)
+
+class PlanCreateMonthly(PlanCreateBase):
+    timeframe: Literal["monthly"]
+    start_capital: float = Field(gt=0)
+    end_capital: float
+    daily_target: float = Field(gt=0)
+    daily_max_drawdown: float = Field(gt=0)
+    max_size: float = Field(gt=0)
+    allocation: list[AllocationIn] = Field(min_length=1)
+
+PlanCreate = Annotated[PlanCreateDaily | PlanCreateMonthly,
+                       Field(discriminator="timeframe")]</pre>
+
+  <div class="note">
+    <div class="note-label">Vì sao union có phân biệt</div>
+    <p>Một model gộp với mười trường <code>| None</code> thì Pydantic không kiểm được gì cả — nó chấp nhận kế hoạch ngày kèm <code>startCapital</code>, và mọi luật “bắt buộc” phải viết tay ở service. Với union có <code>discriminator</code>, <code>timeframe: "daily"</code> kèm <code>startCapital</code> bị từ chối ngay ở tầng schema với thông báo chỉ đúng trường thừa, và mỗi trường của mỗi nhánh đều thật sự bắt buộc.</p>
+  </div>
+
+  <h3>Mười lăm luật kiểm tra</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Luật</th><th>Kiểm ở</th><th>Mã lỗi khi vi phạm</th><th>field</th></tr></thead>
+      <tbody>
+        <tr><td class="k"><code>name</code> bắt buộc, ≤ 80 ký tự</td><td>Pydantic</td><td class="m">validation_failed</td><td class="m">name</td></tr>
+        <tr><td class="k"><code>strategy</code> ≤ 500 ký tự</td><td>Pydantic</td><td class="m">validation_failed</td><td class="m">strategy</td></tr>
+        <tr><td class="k"><code>direction</code> thuộc ba giá trị</td><td>Pydantic</td><td class="m">validation_failed</td><td class="m">direction</td></tr>
+        <tr><td class="k">Mọi số tiền và khối lượng &gt; 0</td><td>Pydantic + CHECK</td><td class="m">validation_failed</td><td>tên trường</td></tr>
+        <tr><td class="k"><code>timeStart</code> · <code>timeEnd</code> đúng dạng <code>HH:mm</code></td><td>Pydantic</td><td class="m">validation_failed</td><td>tên trường</td></tr>
+        <tr><td class="k"><code>effectiveTo ≥ effectiveFrom</code></td><td>Pydantic + CHECK</td><td class="m">validation_failed</td><td class="m">effectiveTo</td></tr>
+        <tr><td class="k"><code>timeEnd &gt; timeStart</code></td><td>Pydantic + CHECK</td><td class="m">time_end_must_follow_start</td><td class="m">timeEnd</td></tr>
+        <tr><td class="k"><code>maxTrades ≥ maxTradesPerHour</code></td><td>Pydantic + CHECK</td><td class="m">validation_failed</td><td class="m">maxTrades</td></tr>
+        <tr><td class="k"><code>maxLosses ≤ maxTrades</code></td><td>Pydantic + CHECK</td><td class="m">validation_failed</td><td class="m">maxLosses</td></tr>
+        <tr><td class="k"><code>endCapital &gt; startCapital</code></td><td>Pydantic + CHECK</td><td class="m">end_capital_must_exceed_start</td><td class="m">endCapital</td></tr>
+        <tr><td class="k">Tổng trọng số phân bổ = 1</td><td><strong>Service</strong></td><td class="m">allocation_must_total_100</td><td class="m">allocation</td></tr>
+        <tr><td class="k">Mã trong <code>allocation</code> không trùng nhau</td><td>Pydantic</td><td class="m">validation_failed</td><td class="m">allocation</td></tr>
+        <tr><td class="k">Mã giao dịch tồn tại</td><td><strong>Service</strong></td><td class="m">symbol_not_found</td><td class="m">symbolCode</td></tr>
+        <tr><td class="k">Mã giao dịch còn hoạt động</td><td><strong>Service</strong></td><td class="m">symbol_inactive</td><td class="m">symbolCode</td></tr>
+        <tr><td class="k">Không trùng khoảng hiệu lực</td><td><strong>Service</strong></td><td class="m">plan_period_overlaps</td><td class="m">effectiveFrom</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">Lỗi nhóm phải gắn vào ô thứ hai của cặp</div>
+    <p><code>endCapital &gt; startCapital</code> là ràng buộc giữa hai trường, nhưng lỗi <strong>không</strong> được trả với <code>field: null</code>. Front-end duyệt <code>details[]</code> và gọi <code>form.get(field)</code>; <code>null</code> thì lỗi rơi xuống toast và người dùng không biết ô nào sai. Quy tắc: <strong>gắn vào ô người dùng vừa sửa</strong> — <code>endCapital</code> chứ không phải <code>startCapital</code>, <code>timeEnd</code> chứ không phải <code>timeStart</code>, <code>maxLosses</code> chứ không phải <code>maxTrades</code>.</p>
+    <p><code>params</code> mang giá trị đối chiếu để câu dịch nói được điều có ích: <code>end_capital_must_exceed_start</code> kèm <code>{"min": 50000}</code> cho ra “Vốn mục tiêu phải lớn hơn vốn bắt đầu (50000)”.</p>
+  </div>
+
+  <h3>Luật trùng khoảng hiệu lực</h3>
+  <pre>SELECT id, name FROM plans
+ WHERE account_id = :account_id
+   AND timeframe  = :timeframe
+   AND symbol_code = :symbol_code
+   AND status IN ('pending', 'active')
+   AND id &lt;&gt; :exclude_id                <span class="cm">-- khi PATCH; chuỗi rỗng khi POST</span>
+   AND effective_from &lt;= :effective_to
+   AND effective_to   &gt;= :effective_from
+ LIMIT 1;</pre>
+
+  <p>Trùng thì trả 409 <code>plan_period_overlaps</code> với <code>field: "effectiveFrom"</code> và <code>params.name</code> là tên kế hoạch đang chiếm chỗ — front-end hiện “Trùng khoảng hiệu lực với &lsquo;{name}&rsquo;”.</p>
+
+  <div class="note">
+    <div class="note-label">Ba lựa chọn cho phạm vi của luật này</div>
+    <p>Tài liệu chọn <strong>cùng tài khoản + cùng khung thời gian + cùng mã</strong>. Hai kế hoạch ngày cho XAU trong cùng một ngày là mâu thuẫn thật; một kế hoạch cho XAU và một cho NAS100 cùng ngày thì không.</p>
+    <p>Chặt hơn — chỉ theo tài khoản và khung thời gian — sẽ cấm người dùng lập kế hoạch song song cho hai mã, mà bản thiết kế không hề nói vậy. Lỏng hơn — bỏ luật đi — thì <code>done</code> và <code>cancelled</code> chồng chất lên nhau và không ai biết kế hoạch nào áp dụng. Đó cũng là lý do câu truy vấn loại <code>done</code> với <code>cancelled</code> ra khỏi phép so: kế hoạch đã kết thúc không chiếm chỗ của ai.</p>
+  </div>
+
+  <h3>Ghi trong một transaction</h3>
+  <ol class="flow">
+    <li><code>BEGIN IMMEDIATE</code>.</li>
+    <li>Kiểm mã giao dịch tồn tại và còn hoạt động — kể cả mọi mã trong <code>allocation</code>.</li>
+    <li>Kiểm trùng khoảng hiệu lực.</li>
+    <li>Với kế hoạch tháng: kiểm <code>abs(Σweight − 1) ≤ 0.0001</code>. Sai → <code>allocation_must_total_100</code> kèm <code>params.actual</code> là tổng thật.</li>
+    <li>Chèn <code>plans</code> với <code>status = 'pending'</code>, <code>activated_at = NULL</code>.</li>
+    <li>Chèn <code>plan_daily</code> hoặc <code>plan_monthly</code>, và n dòng <code>plan_allocations</code>.</li>
+    <li><code>COMMIT</code>, đọc lại bản ghi hoàn chỉnh và trả 201.</li>
+  </ol>
+
+  <p><strong>Kế hoạch mới luôn ở <code>pending</code>.</strong> Không có tham số nào tạo thẳng kế hoạch <code>active</code> — kích hoạt là một thao tác riêng, có hệ quả riêng, và phải nhìn thấy được.</p>
+</section>
+
+<section id="kich-hoat">
+  <div class="sec-head">
+    <div class="sec-route">POST /plans/{id}/activate</div>
+    <h2>Đánh dấu đang thực hiện</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/plans/{id}/activate</span></div>
+  <pre><span class="cm">// gửi đi: body rỗng</span>
+
+<span class="cm">// nhận về 200 — server chạy trong MỘT transaction</span>
+{
+  "activated": { "id": "p_07", "status": "active", "activatedAt": "2026-08-22T06:10:00Z" },
+  "demoted":   { "id": "p_04", "status": "pending" }   <span class="cm">// null nếu trước đó chưa có kế hoạch active</span>
+}</pre>
+
+  <pre>BEGIN IMMEDIATE;
+
+UPDATE plans SET status = 'pending', activated_at = NULL
+ WHERE account_id = :account_id AND timeframe = :timeframe AND status = 'active';
+
+UPDATE plans SET status = 'active', activated_at = :now
+ WHERE id = :plan_id AND account_id = :account_id;
+
+COMMIT;</pre>
+
+  <div class="note warn">
+    <div class="note-label">Ràng buộc nằm ở chỉ mục, không ở service</div>
+    <p>“Chỉ một kế hoạch active mỗi khung thời gian” được thực thi bởi chỉ mục một phần <code>ux_plans_one_active (account_id, timeframe) WHERE status = 'active'</code>. Hai request đồng thời có thể cùng đọc thấy “chưa có active” rồi cùng ghi — service thua cuộc đua đó, chỉ mục thì không.</p>
+    <p>Nghĩa là service phải <strong>bắt <code>IntegrityError</code> từ câu <code>UPDATE</code> thứ hai</strong> và dịch nó thành 409 <code>plan_already_active</code>. Đây là chỗ duy nhất trong hệ thống mà một ngoại lệ của cơ sở dữ liệu được dịch thành lỗi nghiệp vụ, và nó có lý do chính đáng.</p>
+  </div>
+
+  <h3>Nhánh lỗi</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tình huống</th><th>HTTP</th><th>code</th><th>Front-end</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Kế hoạch không tồn tại hoặc thuộc tài khoản khác</td><td class="m">404</td><td class="m">plan_not_found</td><td>Gỡ thẻ khỏi danh sách, toast nhẹ</td></tr>
+        <tr><td class="k">Kế hoạch đã <code>active</code> sẵn</td><td class="m">409</td><td class="m">plan_already_active</td><td>Toast rồi tải lại danh sách tab hiện tại</td></tr>
+        <tr><td class="k">Kế hoạch ở <code>done</code> hoặc <code>cancelled</code></td><td class="m">409</td><td class="m">plan_already_active</td><td>Như trên — xem ghi chú</td></tr>
+        <tr><td class="k">Đua với một request kích hoạt khác</td><td class="m">409</td><td class="m">plan_already_active</td><td>Như trên</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Kế hoạch đã kết thúc dùng chung mã <code>plan_already_active</code> thay vì thêm mã mới. Cả hai tình huống dẫn tới cùng một hành động phía client — tải lại danh sách — và một mã mới nghĩa là hai file dịch phải thêm khoá cho một trường hợp mà giao diện không phân biệt được. <em>Nếu</em> về sau có nút chuyển trạng thái rõ ràng thì tách ra, không phải bây giờ.</p>
+
+  <div class="note">
+    <div class="note-label">Trả về cả hai bản ghi, không bắt client tải lại</div>
+    <p>Endpoint trả cả <code>activated</code> lẫn <code>demoted</code> để client vẽ lại đúng hai thẻ. Không tải lại cả danh sách — người dùng vừa cuộn xuống thẻ thứ năm không bị nhảy về đầu trang. <code>demoted</code> bằng <code>null</code> khi trước đó chưa có kế hoạch nào <code>active</code>.</p>
+  </div>
+
+  <h3>Hệ quả lan sang màn hình khác</h3>
+  <p>Kích hoạt kế hoạch đổi thẻ “Plan đang thực hiện” ở màn hình Tổng quan và đổi cả khối hướng dẫn chiến lược. Backend <strong>không</strong> có cơ chế đẩy thông báo; front-end tự đánh dấu <code>OverviewStore</code> là hết hạn sau khi kích hoạt thành công. Ghi lại ở đây vì đó là một phụ thuộc thật giữa hai nhóm chức năng, chỉ là nó được xử lý ở phía bên kia.</p>
+</section>
+
+<section id="sua-xoa">
+  <div class="sec-head">
+    <div class="sec-route">PATCH · DELETE</div>
+    <h2>Sửa và xoá</h2>
+  </div>
+
+  <h3>Chuyển trạng thái</h3>
+  <div class="ep"><span class="chip c-patch">PATCH</span><span class="path">/api/v1/plans/{id}</span></div>
+  <pre><span class="cm">// gửi đi — chỉ trường thay đổi</span>
+{ "status": "cancelled" }
+
+<span class="cm">// hoặc sửa nội dung</span>
+{ "name": "Kế hoạch ngày 22/08 (sửa)", "strategy": "…", "targetProfit": 1500 }</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Từ</th><th>Sang</th><th>Cho phép</th><th>Ghi chú</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">pending</td><td class="m">cancelled</td><td>có</td><td>Cách thay thế cho việc xoá khi đã có lệnh gắn vào</td></tr>
+        <tr><td class="k m">pending</td><td class="m">active</td><td class="dim">không</td><td>Phải dùng <code>/activate</code> — nó còn phải hạ kế hoạch cũ</td></tr>
+        <tr><td class="k m">active</td><td class="m">done · cancelled</td><td>có</td><td>Xoá <code>activated_at</code> về <code>NULL</code> theo ràng buộc <code>CHECK</code></td></tr>
+        <tr><td class="k m">active</td><td class="m">pending</td><td>có</td><td>Hạ xuống để xoá được</td></tr>
+        <tr><td class="k m">done · cancelled</td><td>bất kỳ</td><td class="dim">không</td><td>Kế hoạch đã kết thúc là bản ghi lịch sử</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Chuyển trạng thái không hợp lệ → 409 <code>plan_already_active</code>. Sửa nội dung chỉ cho phép khi kế hoạch ở <code>pending</code> hoặc <code>active</code>; sửa <code>effectiveFrom</code> hay <code>effectiveTo</code> chạy lại luật trùng khoảng hiệu lực. <strong>Không cho đổi <code>timeframe</code></strong> — đổi nghĩa là xoá bảng con này và tạo bảng con kia, tức là một kế hoạch khác.</p>
+
+  <h3>Xoá</h3>
+  <div class="ep"><span class="chip c-del">DELETE</span><span class="path">/api/v1/plans/{id}</span></div>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tình huống</th><th>HTTP</th><th>code</th><th>params</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Xoá được</td><td class="m">204</td><td class="dim">—</td><td class="dim">—</td></tr>
+        <tr><td class="k">Kế hoạch đang <code>active</code></td><td class="m">409</td><td class="m">plan_is_active</td><td class="dim">—</td></tr>
+        <tr><td class="k">Đã có lệnh gắn vào</td><td class="m">409</td><td class="m">plan_has_trades</td><td class="m">count</td></tr>
+        <tr><td class="k">Không tồn tại hoặc của tài khoản khác</td><td class="m">404</td><td class="m">plan_not_found</td><td class="dim">—</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Thứ tự kiểm: <code>active</code> trước, <code>tradeCount</code> sau. Kế hoạch vừa đang chạy vừa có lệnh thì báo <code>plan_is_active</code> — đó là thứ người dùng phải xử lý trước, và báo cả hai lỗi cùng lúc không giúp gì.</p>
+
+  <div class="note warn">
+    <div class="note-label">Vì sao chặn xoá khi có lệnh, dù lược đồ đã có SET NULL</div>
+    <p><code>trades.plan_id</code> khai báo <code>ON DELETE SET NULL</code>, nên xoá kế hoạch <em>không</em> làm mất lệnh — cơ sở dữ liệu đã bảo vệ điều quan trọng nhất. Nhưng nó làm mất <strong>mối liên hệ</strong>: mười một lệnh đột nhiên không thuộc kế hoạch nào, và không có cách nào khôi phục. Người dùng bấm “Xóa” hiếm khi có ý đó.</p>
+    <p><code>SET NULL</code> vẫn giữ lại như lưới an toàn cuối cùng, cho trường hợp xoá cả tài khoản hoặc một script chạy tay. Hai lớp bảo vệ khác nhau cho hai kịch bản khác nhau.</p>
+  </div>
+</section>
+
+<section id="kiem-thu">
+  <div class="sec-head">
+    <div class="sec-route">kiểm thử</div>
+    <h2>Những gì test_plans.py phải phủ</h2>
+  </div>
+
+  <ul>
+    <li>Tạo kế hoạch ngày và kế hoạch tháng → 201, response khớp đúng bản ghi trong <code>GET /plans</code>.</li>
+    <li>Kế hoạch ngày kèm <code>startCapital</code> → 422, thông báo chỉ đúng trường thừa.</li>
+    <li><code>endCapital ≤ startCapital</code> → <code>end_capital_must_exceed_start</code> với <code>field: "endCapital"</code> và <code>params.min</code>.</li>
+    <li><code>timeEnd ≤ timeStart</code> → <code>time_end_must_follow_start</code> với <code>field: "timeEnd"</code>.</li>
+    <li>Phân bổ tổng 95% → <code>allocation_must_total_100</code> với <code>params.actual = 0.95</code>.</li>
+    <li>Gửi hai lỗi cùng lúc → <code>details[]</code> có <strong>hai</strong> phần tử, không phải một.</li>
+    <li>Mã đã tắt → <code>symbol_inactive</code>; mã không tồn tại → <code>symbol_not_found</code>.</li>
+    <li>Hai kế hoạch cùng mã, cùng khung, khoảng ngày chồng nhau → <code>plan_period_overlaps</code> kèm tên kế hoạch cũ. Khác mã → tạo được.</li>
+    <li>Kích hoạt kế hoạch thứ hai → kế hoạch đầu về <code>pending</code>, response có cả <code>demoted</code>.</li>
+    <li>Kích hoạt khi chưa có kế hoạch active → <code>demoted</code> bằng <code>null</code>.</li>
+    <li>Hai lần kích hoạt cùng kế hoạch → lần hai trả <code>plan_already_active</code>.</li>
+    <li>Kích hoạt kế hoạch ngày không đụng tới kế hoạch tháng đang active.</li>
+    <li>Xoá kế hoạch <code>active</code> → <code>plan_is_active</code>; hạ xuống <code>pending</code> rồi xoá → 204.</li>
+    <li>Xoá kế hoạch có 11 lệnh → <code>plan_has_trades</code> với <code>params.count = 11</code>, và <strong>bản ghi vẫn còn trong bảng</strong>.</li>
+    <li>Tạo kế hoạch tháng thất bại ở bước phân bổ → <strong>không hàng nào</strong> còn lại trong cả ba bảng.</li>
+    <li>Kế hoạch của tài khoản khác: đọc, sửa, xoá, kích hoạt đều trả 404.</li>
+  </ul>
+</section>
+
+<footer>
+  <div>Meridian Journal · Kế hoạch giao dịch</div>
+  <div>Màn hình: Kế hoạch · Form kế hoạch</div>
+  <div>23/08/2026</div>
+</footer>

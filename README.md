@@ -1,5 +1,12 @@
 # Auto Trade Dashboard
 
+> **Đang dựng lại từ đầu.** Bộ thiết kế backend mới (FastAPI + SQLite, API
+> `/api/v1`) nằm ở `docs/` — mở `docs/tong-quan-backend.html` để đọc rule tổng
+> quan, từ đó có liên kết sang một tài liệu cho mỗi nhóm API. Sửa nội dung ở
+> `docs/_src/pages/` rồi chạy `node docs/_src/build.mjs`. Phần mô tả bên dưới
+> nói về hệ thống cũ và sẽ được thay khi mã nguồn mới lên; danh sách file cũ
+> giữ hay bỏ nằm ở `docs/van-hanh.html`.
+
 Web dashboard nội bộ để theo dõi VPS, quản lý trading journal, đọc tin thị
 trường, lịch kinh tế và tóm tắt video YouTube. Backend dùng thư viện chuẩn
 Python. Frontend được tách thành Angular 18 + Tailwind CSS trong thư mục

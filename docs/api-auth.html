@@ -1,0 +1,582 @@
+<title>Xác thực và phiên · Backend Meridian Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+
+<style>
+:root{
+  --bg:#070A11;
+  --surface:#101828;
+  --alt:#0C1120;
+  --border:#1E293B;
+  --ink:#E7E8EE;
+  --muted:#8B96AD;
+  --faint:#5E7488;
+  --accent:#2F6BFF;
+  --accent-tint:#101F3D;
+  --pos:#3DD9A4;
+  --pos-tint:#0F2A20;
+  --neg:#E8402C;
+  --neg-tint:#3A1620;
+  --warn:#E0942F;
+  --warn-tint:#2E2213;
+  --violet:#9B8CFF;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#F5F6FA;
+    --surface:#FFFFFF;
+    --alt:#F1F3F8;
+    --border:#E3E7F0;
+    --ink:#111827;
+    --muted:#6B7280;
+    --faint:#8A93A5;
+    --accent:#2453D6;
+    --accent-tint:#E7EDFD;
+    --pos:#0F9D74;
+    --pos-tint:#DCFCE9;
+    --neg:#D6331E;
+    --neg-tint:#FDE4E1;
+    --warn:#A9691A;
+    --warn-tint:#FBEEDA;
+    --violet:#6A57DE;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#F5F6FA;
+  --surface:#FFFFFF;
+  --alt:#F1F3F8;
+  --border:#E3E7F0;
+  --ink:#111827;
+  --muted:#6B7280;
+  --faint:#8A93A5;
+  --accent:#2453D6;
+  --accent-tint:#E7EDFD;
+  --pos:#0F9D74;
+  --pos-tint:#DCFCE9;
+  --neg:#D6331E;
+  --neg-tint:#FDE4E1;
+  --warn:#A9691A;
+  --warn-tint:#FBEEDA;
+  --violet:#6A57DE;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:"Manrope","Segoe UI",system-ui,sans-serif;
+  font-size:15px;
+  line-height:1.62;
+  -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+
+/* ---------- shell ---------- */
+.shell{
+  display:grid;
+  grid-template-columns:250px minmax(0,1fr);
+  max-width:1360px;
+  margin:0 auto;
+}
+.rail{
+  position:sticky;top:0;align-self:start;
+  height:100vh;overflow-y:auto;
+  padding:34px 22px 40px 28px;
+  border-right:1px solid var(--border);
+}
+.rail-brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.rail-mark{
+  width:26px;height:26px;border-radius:7px;background:var(--accent);color:#fff;
+  font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none;
+}
+.rail-name{font-size:13.5px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.rail-name span{display:block;color:var(--faint);font-weight:500;font-size:11px}
+.rail-group{
+  font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--faint);margin:24px 0 9px;
+}
+.rail a{
+  display:flex;align-items:baseline;gap:8px;
+  padding:5px 0;color:var(--muted);text-decoration:none;font-size:13px;font-weight:500;
+}
+.rail a:hover{color:var(--ink)}
+.rail a.here{color:var(--ink);font-weight:700}
+.rail a .r{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--faint);flex:none;
+}
+.rail a.here .r{color:var(--accent)}
+.rail .back{
+  display:inline-flex;align-items:center;gap:7px;margin-bottom:22px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;
+  color:var(--accent);text-decoration:none;
+}
+.rail .back:hover{text-decoration:underline}
+.main{padding:34px 40px 120px 44px;min-width:0}
+
+/* ---------- masthead ---------- */
+.masthead{border-bottom:1px solid var(--border);padding-bottom:26px;margin-bottom:8px}
+.eyebrow{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);
+  margin-bottom:14px;
+}
+h1{
+  font-size:clamp(1.65rem,3.2vw,2.25rem);font-weight:800;letter-spacing:-.028em;
+  line-height:1.1;margin:0 0 14px;text-wrap:balance;max-width:24ch;
+}
+.standfirst{color:var(--muted);font-size:16px;max-width:66ch;margin:0}
+.facts{
+  display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:20px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;color:var(--faint);
+}
+.facts b{display:block;color:var(--ink);font-weight:500;font-size:11.5px;margin-top:2px}
+
+/* ---------- sections ---------- */
+section{margin-top:52px;scroll-margin-top:24px}
+.sec-head{border-bottom:2px solid var(--ink);padding-bottom:9px;margin-bottom:20px}
+.sec-route{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:11px;color:var(--accent);letter-spacing:.04em;margin-bottom:5px;
+}
+h2{font-size:1.38rem;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.2;text-wrap:balance}
+h3{font-size:1.02rem;font-weight:700;letter-spacing:-.008em;margin:32px 0 10px;text-wrap:balance}
+h4{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--muted);margin:26px 0 9px;
+}
+p{margin:0 0 12px;max-width:74ch}
+ul,ol{margin:0 0 14px;padding-left:20px;max-width:74ch}
+li{margin-bottom:5px}
+li::marker{color:var(--faint)}
+strong{font-weight:700}
+a{color:var(--accent)}
+code{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.855em;
+  background:var(--alt);border:1px solid var(--border);
+  padding:.06em .34em;border-radius:5px;
+}
+
+/* ---------- chips ---------- */
+.chip{
+  display:inline-block;font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;
+  padding:2px 7px;border-radius:5px;white-space:nowrap;
+}
+.c-get{background:var(--pos-tint);color:var(--pos)}
+.c-post{background:var(--accent-tint);color:var(--accent)}
+.c-put{background:var(--warn-tint);color:var(--warn)}
+.c-del{background:var(--neg-tint);color:var(--neg)}
+.c-nav{background:var(--alt);color:var(--muted);border:1px solid var(--border)}
+.c-local{background:var(--alt);color:var(--faint);border:1px solid var(--border)}
+.c-api{background:var(--accent-tint);color:var(--accent)}
+
+/* ---------- endpoint ---------- */
+.ep{
+  display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;
+  background:var(--surface);border:1px solid var(--border);border-radius:9px;
+  padding:9px 13px;margin:16px 0 10px;
+}
+.ep .path{font-weight:500}
+
+/* ---------- code ---------- */
+pre{
+  margin:10px 0 16px;padding:14px 16px;overflow-x:auto;
+  background:var(--alt);border:1px solid var(--border);border-radius:9px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.4px;line-height:1.6;
+  color:var(--ink);
+}
+pre .cm{color:var(--faint)}
+
+/* ---------- tables ---------- */
+.tw{
+  overflow-x:auto;margin:14px 0 18px;
+  border:1px solid var(--border);border-radius:9px;background:var(--surface);
+}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+thead th{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-weight:600;font-size:10px;letter-spacing:.11em;text-transform:uppercase;
+  color:var(--muted);background:var(--alt);white-space:nowrap;
+}
+tbody tr:last-child td{border-bottom:0}
+td.m{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;font-variant-numeric:tabular-nums}
+td.k{white-space:nowrap;font-weight:600}
+.dim{color:var(--muted)}
+
+/* ---------- flow steps ---------- */
+ol.flow{counter-reset:s;list-style:none;padding-left:0;margin:14px 0 18px;max-width:76ch}
+ol.flow li{counter-increment:s;position:relative;padding:0 0 12px 34px;margin:0}
+ol.flow li::before{
+  content:counter(s,decimal-leading-zero);
+  position:absolute;left:0;top:.24em;
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;font-weight:600;color:var(--accent);
+}
+
+/* ---------- severity ---------- */
+.sev{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.sev i{width:7px;height:7px;border-radius:50%;flex:none;display:block}
+.sev-field i{background:var(--warn)}
+.sev-block i{background:var(--accent)}
+.sev-session i{background:var(--neg)}
+
+/* ---------- note ---------- */
+.note{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:9px;padding:15px 18px;margin:18px 0;max-width:78ch;
+}
+.note-label{
+  display:inline-block;font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:9.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--violet);border:1px solid var(--violet);border-radius:4px;
+  padding:1px 6px;margin-bottom:9px;
+}
+.note.warn .note-label{color:var(--warn);border-color:var(--warn)}
+.note.i18n .note-label{color:var(--pos);border-color:var(--pos)}
+.note p:last-child,.note ul:last-child{margin-bottom:0}
+
+/* ---------- doc cards (hub) ---------- */
+.cards{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));
+  gap:14px;margin:18px 0 8px;
+}
+.card{
+  display:block;text-decoration:none;color:inherit;
+  background:var(--surface);border:1px solid var(--border);border-radius:11px;
+  padding:16px 18px;
+}
+.card:hover{border-color:var(--accent)}
+.card .r{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--accent);letter-spacing:.04em;
+}
+.card .t{font-size:14.5px;font-weight:700;margin-top:5px}
+.card .d{font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.5}
+.card .ab{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--faint);margin-top:9px;
+}
+
+hr{border:0;border-top:1px solid var(--border);margin:44px 0}
+
+footer{
+  margin-top:80px;padding-top:22px;border-top:1px solid var(--border);
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;color:var(--faint);
+  display:flex;flex-wrap:wrap;gap:8px 26px;justify-content:space-between;
+}
+
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+@media (max-width:1080px){
+  .shell{grid-template-columns:1fr}
+  .rail{position:static;height:auto;border-right:0;border-bottom:1px solid var(--border);padding:26px 24px}
+  .main{padding:30px 24px 100px}
+}
+
+/* ---------- bổ sung cho tài liệu backend ---------- */
+.c-patch{background:var(--warn-tint);color:var(--warn)}
+.c-svc{background:var(--alt);color:var(--violet);border:1px solid var(--border)}
+.c-db{background:var(--alt);color:var(--pos);border:1px solid var(--border)}
+.c-ext{background:var(--neg-tint);color:var(--neg)}
+.c-off{background:var(--alt);color:var(--faint);border:1px solid var(--border)}
+.tree{
+  margin:10px 0 16px;padding:14px 16px;overflow-x:auto;
+  background:var(--alt);border:1px solid var(--border);border-radius:9px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.4px;line-height:1.72;
+  color:var(--ink);
+}
+.tree .cm{color:var(--faint)}
+.tree b{color:var(--accent);font-weight:600}
+</style>
+
+<div class="shell">
+
+<nav class="rail">
+  <a class="back" href="./tong-quan-backend.html">&#8592; Tổng quan backend</a>
+  <div class="rail-brand">
+    <div class="rail-mark">M</div>
+    <div class="rail-name">Xác thực và phiên<span>/auth</span></div>
+  </div>
+  <div class="rail-group">Trong trang</div>
+  <a href="#tong-quat"><span class="r">§</span> Bốn endpoint</a>
+  <a href="#login"><span class="r">§</span> Đăng nhập</a>
+  <a href="#refresh"><span class="r">§</span> Làm mới access token</a>
+  <a href="#logout"><span class="r">§</span> Đăng xuất</a>
+  <a href="#doi-mat-khau"><span class="r">§</span> Đổi mật khẩu</a>
+  <a href="#token"><span class="r">§</span> Token, cookie và mật khẩu</a>
+  <a href="#kiem-thu"><span class="r">§</span> Những gì test_auth.py phải phủ</a>
+</nav>
+
+<main class="main">
+<header class="masthead">
+  <div class="eyebrow">Thiết kế API · nhóm chức năng</div>
+  <h1>Xác thực và phiên</h1>
+  <p class="standfirst">Bốn endpoint, hai loại token, một cookie. Nhóm này nhỏ về số dòng code nhưng là nơi duy nhất trong hệ thống mà một lỗi nhỏ trở thành lỗ hổng — nên mọi nhánh đều được viết ra, kể cả nhánh không bao giờ chạy.</p>
+  <div class="facts">
+    <div>Router<b>app/api/v1/auth.py</b></div>
+    <div>Service<b>auth_service</b></div>
+    <div>Bảng<b>users · refresh_tokens · settings · accounts</b></div>
+    <div>Màn hình<b>Đăng nhập · Lớp phủ</b></div>
+    <div>Xác thực<b>ba endpoint công khai</b></div>
+  </div>
+</header>
+
+<section id="tong-quat">
+  <div class="sec-head">
+    <div class="sec-route">tổng quát</div>
+    <h2>Bốn endpoint</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Phương thức</th><th>Đường dẫn</th><th>Cần token</th><th>Trả về</th></tr></thead>
+      <tbody>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/auth/login</td><td class="dim">không</td><td>200 + access token + cookie</td></tr>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/auth/refresh</td><td class="dim">không — dùng cookie</td><td>200 + access token mới + cookie mới</td></tr>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/auth/logout</td><td class="dim">không — dùng cookie</td><td>204 + cookie rỗng</td></tr>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/auth/change-password</td><td>có</td><td>204 + cookie mới</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Vì sao logout không cần access token</div>
+    <p>Access token sống 15 phút. Người dùng để tab mở qua đêm rồi bấm “Đăng xuất” sẽ có token đã hết hạn — bắt họ làm mới token chỉ để huỷ phiên là vô nghĩa. Endpoint này chỉ cần cookie, và nếu cookie cũng không còn thì vẫn trả 204: kết quả cuối cùng đúng ý người dùng.</p>
+  </div>
+</section>
+
+<section id="login">
+  <div class="sec-head">
+    <div class="sec-route">POST /auth/login</div>
+    <h2>Đăng nhập</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/auth/login</span></div>
+  <pre><span class="cm">// gửi đi</span>
+{
+  "email": "demo@meridianjournal.vn",
+  "password": "demo123"
+}
+
+<span class="cm">// nhận về 200</span>
+<span class="cm">// Set-Cookie: refreshToken=…; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Max-Age=2592000; Secure</span>
+{
+  "accessToken": "eyJhbGciOi…",
+  "expiresIn": 900,
+  "user":    { "id": "u_01", "email": "demo@meridianjournal.vn",
+               "displayName": "Minh Trader", "isDemo": true },
+  "account": { "id": "a_01", "baseCurrency": "USD" },
+  "settings": {
+    "locale": "vi", "timezone": "Asia/Ho_Chi_Minh",
+    "theme": "dark", "accent": "#2F6BFF",
+    "riskPerTrade": 0.015, "targetRr": 2
+  }
+}</pre>
+
+  <h3>Server làm gì</h3>
+  <ol class="flow">
+    <li><strong>Kiểm giới hạn tần suất</strong> theo <code>(email, IP)</code>. Vượt ngưỡng → 429 <code>too_many_attempts</code> kèm <code>params.retryAfter</code> tính bằng giây. Kiểm <em>trước</em> khi tra cơ sở dữ liệu.</li>
+    <li><strong>Tra người dùng theo email</strong>, so khớp không phân biệt hoa thường. Không tìm thấy → vẫn <strong>chạy một phép băm giả</strong> rồi trả <code>invalid_credentials</code>.</li>
+    <li><strong>Đối chiếu mật khẩu</strong> bằng <code>argon2id</code>. Sai → 401 <code>invalid_credentials</code>, ghi một lần thất bại vào bộ đếm.</li>
+    <li><strong>Kiểm <code>disabled_at</code>.</strong> Có giá trị → 403 <code>account_disabled</code>. Kiểm <em>sau</em> khi mật khẩu đúng, không kiểm trước.</li>
+    <li><strong>Sinh cặp token.</strong> Access token ký ngay; refresh token là 32 byte ngẫu nhiên, ghi bản băm <code>sha256</code> vào <code>refresh_tokens</code> kèm <code>user_agent</code> và <code>expires_at</code>.</li>
+    <li><strong>Đọc tài khoản và cài đặt</strong> của người dùng, gộp vào response.</li>
+    <li><strong>Xoá bộ đếm thất bại</strong> của <code>(email, IP)</code>.</li>
+  </ol>
+
+  <div class="note warn">
+    <div class="note-label">Hai chi tiết chống dò tài khoản</div>
+    <p><strong>Một mã lỗi cho hai tình huống.</strong> “Email không tồn tại” và “mật khẩu sai” đều trả <code>invalid_credentials</code>. Tách thành hai mã là dựng sẵn công cụ dò email hợp lệ.</p>
+    <p><strong>Băm giả khi không tìm thấy người dùng.</strong> Không có nó, request với email không tồn tại trả về sau 2ms còn email có thật mất 80ms — chênh lệch đó đủ để đếm được từ xa. Gọi <code>hasher.verify(DUMMY_HASH, password)</code> rồi bỏ kết quả.</p>
+    <p><strong>Kiểm tài khoản bị vô hiệu sau khi kiểm mật khẩu.</strong> Kiểm trước thì <code>account_disabled</code> tự nó xác nhận email đó có tồn tại.</p>
+  </div>
+
+  <h3>Nhánh lỗi</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tình huống</th><th>HTTP</th><th>code</th><th>params</th><th>Front-end</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Sai email hoặc mật khẩu</td><td class="m">401</td><td class="m">invalid_credentials</td><td class="dim">—</td><td>Dòng lỗi dưới form, xoá ô mật khẩu</td></tr>
+        <tr><td class="k">Quá 5 lần trong 15 phút</td><td class="m">429</td><td class="m">too_many_attempts</td><td class="m">retryAfter</td><td>Khoá nút, đếm ngược ở client</td></tr>
+        <tr><td class="k">Tài khoản bị vô hiệu</td><td class="m">403</td><td class="m">account_disabled</td><td class="dim">—</td><td>Dòng lỗi, không đếm ngược</td></tr>
+        <tr><td class="k">Body thiếu trường</td><td class="m">422</td><td class="m">validation_failed</td><td class="m">details[]</td><td>Lỗi trên từng ô</td></tr>
+        <tr><td class="k">Lỗi bất ngờ</td><td class="m">500</td><td class="m">internal_error</td><td class="dim">—</td><td>Dòng lỗi chung + <code>requestId</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Vì sao settings đi kèm ngay trong response đăng nhập</div>
+    <p>Tránh một vòng gọi thừa, và quan trọng hơn: tránh nháy giao diện sáng rồi mới chuyển tối ngay sau khi vào. Client cần <code>theme</code> trước khung hình đầu tiên. Cùng lý do đó, <code>account.baseCurrency</code> cũng đi kèm — nó quyết định ký hiệu tiền tệ ở mọi màn hình còn lại.</p>
+  </div>
+</section>
+
+<section id="refresh">
+  <div class="sec-head">
+    <div class="sec-route">POST /auth/refresh</div>
+    <h2>Làm mới access token</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/auth/refresh</span></div>
+  <pre><span class="cm">// gửi đi: body rỗng. Refresh token nằm trong cookie.</span>
+
+<span class="cm">// nhận về 200 — kèm Set-Cookie refreshToken MỚI</span>
+{
+  "accessToken": "eyJhbGciOi…",
+  "expiresIn": 900,
+  "user":    { "id": "u_01", … },
+  "account": { "id": "a_01", "baseCurrency": "USD" },
+  "settings": { … }
+}</pre>
+
+  <p>Response giống hệt đăng nhập. Client dùng chính endpoint này lúc khởi động ứng dụng để khôi phục phiên, nên nó phải trả đủ mọi thứ mà đăng nhập trả.</p>
+
+  <h3>Xoay vòng token</h3>
+  <ol class="flow">
+    <li><strong>Đọc cookie.</strong> Không có → 401 <code>refresh_expired</code>. Đây là trường hợp bình thường ở lần mở ứng dụng đầu tiên, không phải sự cố — client không hiện toast cho nó.</li>
+    <li><strong>Băm giá trị nhận được và tra <code>token_hash</code>.</strong> Không khớp hàng nào → 401 <code>refresh_expired</code>.</li>
+    <li><strong>Kiểm <code>revoked_at</code>.</strong> Đã thu hồi → 401 <code>refresh_reused</code> và <strong>thu hồi toàn bộ phiên còn lại của người dùng đó</strong>. Xem cảnh báo bên dưới.</li>
+    <li><strong>Kiểm <code>expires_at</code>.</strong> Quá hạn → 401 <code>refresh_expired</code>.</li>
+    <li><strong>Kiểm <code>disabled_at</code> của người dùng.</strong> Bị vô hiệu giữa phiên → 403 <code>account_disabled</code>.</li>
+    <li><strong>Xoay vòng.</strong> Trong một transaction: đánh dấu <code>revoked_at</code> cho hàng cũ, chèn hàng mới với token mới, đặt cookie mới.</li>
+  </ol>
+
+  <div class="note warn">
+    <div class="note-label">Phát hiện dùng lại token</div>
+    <p>Refresh token đã xoay vòng mà xuất hiện lần nữa nghĩa là <strong>có hai bên cùng giữ nó</strong> — hoặc bị đánh cắp, hoặc client có lỗi đua. Không phân biệt được hai khả năng đó, nên xử lý theo kịch bản xấu: thu hồi mọi phiên của người dùng và buộc đăng nhập lại. Một lần bất tiện đổi lấy việc token bị đánh cắp không dùng được quá 15 phút.</p>
+    <p>Không mở cửa sổ ân hạn cho request đua. Front-end đã xếp hàng mọi request 401 trong lúc làm mới và chỉ gọi <code>/auth/refresh</code> đúng một lần — hợp đồng đó nằm ở tài liệu <em>Tổng quan hệ thống</em> bên front-end, và ân hạn ở server chỉ để che một lỗi client lẽ ra phải sửa.</p>
+  </div>
+</section>
+
+<section id="logout">
+  <div class="sec-head">
+    <div class="sec-route">POST /auth/logout</div>
+    <h2>Đăng xuất</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/auth/logout</span></div>
+  <pre><span class="cm">// gửi đi: body rỗng.</span>
+<span class="cm">// nhận về 204, kèm Set-Cookie xoá refreshToken (Max-Age=0)</span></pre>
+
+  <p>Có cookie thì đánh dấu <code>revoked_at</code> cho đúng hàng đó. Không có cookie, cookie sai, token đã thu hồi — <strong>vẫn trả 204</strong>. Endpoint này không có nhánh lỗi 4xx nào.</p>
+
+  <div class="note">
+    <div class="note-label">Vì sao không bao giờ báo lỗi</div>
+    <p>Front-end đã quyết định bỏ qua kết quả: bấm đăng xuất là xoá phiên phía client rồi về <code>/login</code> bất kể server trả gì. Trả lỗi ở đây chỉ tạo ra dòng log gây hiểu nhầm mà không đổi được hành vi nào. Chỉ thu hồi <strong>đúng một phiên</strong> — phiên của cookie này. Người dùng đăng xuất trên máy tính không có nghĩa là muốn bị đăng xuất trên điện thoại.</p>
+  </div>
+</section>
+
+<section id="doi-mat-khau">
+  <div class="sec-head">
+    <div class="sec-route">POST /auth/change-password</div>
+    <h2>Đổi mật khẩu</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/auth/change-password</span></div>
+  <pre><span class="cm">// gửi đi — confirmNewPassword chỉ kiểm ở client, KHÔNG gửi lên</span>
+{ "currentPassword": "…", "newPassword": "…" }
+
+<span class="cm">// nhận về 204, kèm Set-Cookie refreshToken MỚI cho phiên đang thao tác</span></pre>
+
+  <h3>Server làm gì</h3>
+  <ol class="flow">
+    <li><strong>Kiểm giới hạn tần suất</strong> theo <code>user_id</code>. Endpoint này nhận mật khẩu hiện tại nên nó cũng là một cửa dò mật khẩu.</li>
+    <li><strong>Đối chiếu <code>currentPassword</code>.</strong> Sai → 401 <code>wrong_current_password</code>, gắn <code>field: "currentPassword"</code>.</li>
+    <li><strong>Kiểm độ mạnh:</strong> tối thiểu 8 ký tự. Không đạt → 422 <code>weak_password</code> kèm <code>params.min</code>, <code>field: "newPassword"</code>.</li>
+    <li><strong>Kiểm trùng mật khẩu cũ</strong> → 422 <code>password_reused</code>, <code>field: "newPassword"</code>.</li>
+    <li><strong>Trong một transaction:</strong> ghi mã băm mới; thu hồi <em>mọi</em> refresh token của người dùng; cấp một refresh token mới cho phiên đang thao tác và đặt cookie.</li>
+  </ol>
+
+  <pre><span class="cm">-- thu hồi mọi phiên, kể cả phiên hiện tại; phiên hiện tại nhận token mới ngay sau đó</span>
+UPDATE refresh_tokens
+   SET revoked_at = :now
+ WHERE user_id = :user_id AND revoked_at IS NULL;</pre>
+
+  <div class="note">
+    <div class="note-label">Giữ phiên hiện tại, đá mọi phiên khác</div>
+    <p>Đó chính là mục đích của việc đổi mật khẩu: thiết bị lạ mất quyền, còn người vừa thao tác thì không bị văng ra khỏi màn hình họ đang đứng. Cách làm sạch nhất là thu hồi tất cả rồi cấp lại một cái — an toàn hơn là cố chừa ra một hàng, vì <code>WHERE id &lt;&gt; :current</code> sẽ im lặng không chừa gì cả nếu <code>:current</code> bị <code>null</code>.</p>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">Không có quên mật khẩu</div>
+    <p>Bản thiết kế không có màn hình quên mật khẩu và tài liệu này cũng không tạo endpoint cho nó. Nghĩa là <strong>người dùng mất mật khẩu thì mất tài khoản</strong> — chấp nhận được cho một hệ thống nội bộ, không chấp nhận được khi mở cho người dùng thật. Làm nó cần thêm một bảng token đặt lại, một provider gửi email, và một luồng giới hạn tần suất riêng.</p>
+  </div>
+</section>
+
+<section id="token">
+  <div class="sec-head">
+    <div class="sec-route">chi tiết</div>
+    <h2>Token, cookie và mật khẩu</h2>
+  </div>
+
+  <h3>Access token</h3>
+  <pre>{ "sub": "u_01", "act": "a_01", "iat": 1755840000, "exp": 1755840900, "jti": "…" }</pre>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Thứ</th><th>Giá trị</th><th>Ghi chú</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Thuật toán</td><td class="m">HS256</td><td>Một dịch vụ, một khoá. Bất đối xứng chỉ cần khi có bên thứ ba tự xác minh.</td></tr>
+        <tr><td class="k">Khoá ký</td><td class="m">JWT_SECRET</td><td>≥ 32 byte ngẫu nhiên. <strong>Không có giá trị mặc định trong code.</strong> Thiếu biến môi trường thì ứng dụng không khởi động được.</td></tr>
+        <tr><td class="k">Hạn</td><td class="m">900 giây</td><td>Đủ ngắn để token rò rỉ mau vô dụng, đủ dài để không làm mới liên tục</td></tr>
+        <tr><td class="k">Lệch đồng hồ</td><td class="m">0 giây</td><td>Client và server không cùng máy nhưng chênh lệch vài giây không đáng bù — nếu bù, hãy ghi rõ vì sao</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Cookie refresh token</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Thuộc tính</th><th>Giá trị</th><th>Vì sao</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">HttpOnly</td><td class="m">có</td><td>Script trên trang không đọc được — đó là toàn bộ lý do không dùng <code>localStorage</code></td></tr>
+        <tr><td class="k m">SameSite</td><td class="m">Strict</td><td>Không gửi kèm request từ site khác</td></tr>
+        <tr><td class="k m">Path</td><td class="m">/api/v1/auth</td><td>Không đính kèm vào mọi request API — chỉ ba endpoint cần nó</td></tr>
+        <tr><td class="k m">Max-Age</td><td class="m">2592000</td><td>30 ngày, khớp với <code>expires_at</code> trong bảng</td></tr>
+        <tr><td class="k m">Secure</td><td class="m">có (tắt được ở dev)</td><td>Bật theo <code>COOKIE_SECURE</code>; <code>false</code> chỉ ở <code>localhost</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Mật khẩu</h3>
+  <ul>
+    <li><strong>Băm bằng <code>argon2id</code></strong> (<code>argon2-cffi</code>). Tham số để mặc định của thư viện; đổi thì phải đo lại trên máy chạy thật.</li>
+    <li>Cột <code>password_hash</code> chứa chuỗi tự mô tả — thuật toán và tham số nằm trong chính chuỗi đó, nên nâng cấp tham số về sau không cần cột mới.</li>
+    <li><strong>Không có giới hạn độ dài trên</strong> ngoài mức chống lạm dụng (1024 ký tự). Cắt mật khẩu ở 20 ký tự là cách âm thầm làm yếu mật khẩu mạnh.</li>
+    <li>Refresh token băm bằng <code>sha256</code>, không phải argon2. Nó đã là 32 byte ngẫu nhiên — không có gì để dò, và mỗi request làm mới không nên tốn 80ms.</li>
+  </ul>
+</section>
+
+<section id="kiem-thu">
+  <div class="sec-head">
+    <div class="sec-route">kiểm thử</div>
+    <h2>Những gì test_auth.py phải phủ</h2>
+  </div>
+
+  <ul>
+    <li>Đăng nhập đúng → 200, có <code>Set-Cookie</code>, access token giải được và chứa đúng <code>sub</code> với <code>act</code>.</li>
+    <li>Sai mật khẩu và email không tồn tại → <strong>cùng mã lỗi, cùng hình dạng response</strong>.</li>
+    <li>Sáu lần sai liên tiếp → lần thứ sáu trả 429 kèm <code>retryAfter</code> lớn hơn 0.</li>
+    <li>Tài khoản có <code>disabled_at</code> + mật khẩu đúng → 403 <code>account_disabled</code>.</li>
+    <li>Làm mới hai lần với cùng một cookie → lần hai trả <code>refresh_reused</code>, và mọi phiên của người dùng đó bị thu hồi.</li>
+    <li>Làm mới với cookie đã hết hạn → <code>refresh_expired</code>.</li>
+    <li>Đăng xuất không cookie → 204.</li>
+    <li>Đổi mật khẩu → phiên hiện tại còn dùng được với cookie mới; cookie của phiên thứ hai không còn làm mới được.</li>
+    <li>Đổi mật khẩu bằng đúng mật khẩu cũ → <code>password_reused</code>.</li>
+    <li><strong>Không response nào chứa <code>password_hash</code> hay <code>token_hash</code></strong> — kiểm bằng cách tìm chuỗi trong toàn bộ body.</li>
+  </ul>
+</section>
+
+<footer>
+  <div>Meridian Journal · Xác thực và phiên</div>
+  <div>Màn hình: Đăng nhập · Lớp phủ</div>
+  <div>23/08/2026</div>
+</footer>
+</main>
+</div>
