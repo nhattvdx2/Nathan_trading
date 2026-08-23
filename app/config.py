@@ -8,8 +8,10 @@ khoản nào.
 
 from __future__ import annotations
 
+from typing import Annotated
+
 from pydantic import field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -23,7 +25,7 @@ class Settings(BaseSettings):
 
     # --- HTTP ---
     cookie_secure: bool = True
-    cors_origins: list[str] = ["http://localhost:4200"]
+    cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:4200"]
     access_token_ttl: int = 900
     refresh_token_ttl: int = 2_592_000
 
