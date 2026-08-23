@@ -3,7 +3,7 @@
   <h1>Vận hành và kiểm thử</h1>
   <p class="standfirst">Biến môi trường, cách chạy, chiến lược test, dữ liệu demo, triển khai — và danh sách từng file của mã nguồn cũ với quyết định giữ hay bỏ. Đây là tài liệu trả lời câu “bắt đầu từ đâu”.</p>
   <div class="facts">
-    <div>Chạy<b>uvicorn app.main:app</b></div>
+    <div>Chạy<b>uvicorn app.main:create_app --factory</b></div>
     <div>Test<b>pytest</b></div>
     <div>Triển khai<b>systemd trên VPS</b></div>
     <div>Cơ sở dữ liệu<b>state/meridian.sqlite3</b></div>
@@ -36,7 +36,7 @@
         <tr><td class="k m">frontend/</td><td><span class="chip c-del">Bỏ</span></td><td>Source Angular cũ. Đã có <code>FE_Trade_journal</code>.</td></tr>
         <tr><td class="k m">data/*.csv</td><td><span class="chip c-off">Ngoài phạm vi</span></td><td>Dữ liệu giá lịch sử OANDA, không endpoint nào dùng. Giữ ngoài repo.</td></tr>
         <tr><td class="k m">state/*.json · *.sqlite3</td><td><span class="chip c-db">Nguồn nhập</span></td><td>Đầu vào của <code>scripts/import_legacy.py</code> — xem <a href="./nen-tang-du-lieu.html">tầng dữ liệu</a></td></tr>
-        <tr><td class="k m">deploy/</td><td><span class="chip c-patch">Sửa</span></td><td>Giữ cấu trúc unit systemd, đổi <code>ExecStart</code> sang <code>uvicorn</code> — xem mục triển khai</td></tr>
+        <tr><td class="k m">deploy/</td><td><span class="chip c-patch">Viết lại</span></td><td>Unit systemd và script cài đặt đổi tên, đổi <code>ExecStart</code> sang <code>uvicorn</code>, đổi biến môi trường theo JWT — xem mục triển khai</td></tr>
         <tr><td class="k m">test_*.py (gốc repo)</td><td><span class="chip c-del">Bỏ</span></td><td>Test cho các store sắp biến mất. Test mới nằm ở <code>tests/</code>, một file một nhóm API.</td></tr>
       </tbody>
     </table>
@@ -118,7 +118,7 @@ settings = Settings()   <span class="cm"># đọc một lần, import ở nơi c
 pip install -r requirements.txt
 cp .env.example .env          <span class="cm"># rồi điền JWT_SECRET</span>
 python -m app.db.seed --demo  <span class="cm"># migration + danh mục + tài khoản demo</span>
-uvicorn app.main:app --reload --port 8000</pre>
+uvicorn app.main:create_app --factory --reload --port 8000</pre>
 
   <div class="tw">
     <table>
@@ -205,12 +205,17 @@ def auth(client):
     <h2>VPS với systemd</h2>
   </div>
 
-  <p>Giữ nguyên cấu trúc unit hiện có trong <code>deploy/</code>, đổi ba dòng:</p>
+  <p><code>deploy/meridian-api.service</code> và <code>deploy/install-meridian-api-systemd.sh</code> thay hẳn hai file dashboard cũ — không chỉ đổi <code>ExecStart</code>, mà đổi cả mô hình xác thực của biến môi trường (xem cảnh báo bên dưới), nên viết lại sạch dễ theo dõi hơn là vá từng dòng.</p>
 
   <pre>[Service]
-EnvironmentFile=/etc/meridian.env
-ExecStart=__PROJECT_DIR__/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+EnvironmentFile=/etc/meridian-api.env
+ExecStart=__VENV_BIN__/uvicorn app.main:create_app --factory --host 127.0.0.1 --port __PORT__
 ReadWritePaths=__PROJECT_DIR__/state</pre>
+
+  <pre><span class="cm"># cài đặt — script tự sinh /etc/meridian-api.env và unit, rồi enable --now</span>
+sudo JWT_SECRET="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')" \
+     SERVICE_USER=meridian \
+     ./deploy/install-meridian-api-systemd.sh</pre>
 
   <div class="tw">
     <table>
@@ -234,7 +239,7 @@ ReadWritePaths=__PROJECT_DIR__/state</pre>
 
   <div class="note">
     <div class="note-label">Xác thực Basic của dashboard cũ biến mất</div>
-    <p>Backend cũ dùng <code>DASHBOARD_USERNAME</code> và <code>DASHBOARD_PASSWORD</code> với HTTP Basic cộng một token CSRF cho request ghi. Hệ thống mới dùng JWT với refresh token trong cookie, nên hai biến đó và script cài đặt đang kiểm chúng đều phải gỡ. <strong>Đừng để cả hai cùng chạy</strong> — hai cơ chế xác thực trên cùng một máy chủ là hai cửa, và người ta chỉ nhớ khoá một cửa.</p>
+    <p>Backend cũ dùng <code>DASHBOARD_USERNAME</code> và <code>DASHBOARD_PASSWORD</code> với HTTP Basic cộng một token CSRF cho request ghi. Hệ thống mới dùng JWT với refresh token trong cookie, nên hai biến đó biến mất — script cài đặt mới chỉ đòi <code>JWT_SECRET</code> và từ chối chạy nếu thiếu hoặc quá ngắn. <strong>Đừng để cả hai cơ chế cùng chạy trên một máy</strong> nếu đang chuyển tiếp dần — hai cửa xác thực là hai thứ phải nhớ khoá, và người ta chỉ nhớ khoá một cửa.</p>
   </div>
 </section>
 

@@ -1,0 +1,48 @@
+"""docs/api-accounts.html"""
+
+from __future__ import annotations
+
+from datetime import date
+
+from fastapi import APIRouter, Depends, Query
+
+from app.api.deps import RequestContext, get_context
+from app.core.i18n import range_bounds
+from app.schemas.accounts import AccountOut, CashFlowIn, CashFlowListOut, CashFlowOut
+from app.services import account_service
+
+router = APIRouter(tags=["accounts"])
+
+
+@router.get("/account", response_model=AccountOut)
+def get_account(ctx: RequestContext = Depends(get_context)) -> dict:
+    return account_service.get_account(ctx.db, ctx.account_id, ctx.now)
+
+
+@router.get("/cash-flows", response_model=CashFlowListOut)
+def list_cash_flows(
+    from_: date | None = Query(default=None, alias="from"),
+    to: date | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=200, alias="pageSize"),
+    ctx: RequestContext = Depends(get_context),
+) -> dict:
+    from_utc, to_utc = (None, None)
+    if from_ or to:
+        from_utc, to_utc = range_bounds(from_, to, ctx.tz, default_days=9999, today=ctx.now.astimezone(ctx.tz).date())
+    return account_service.list_cash_flows(
+        ctx.db, ctx.account_id, from_utc=from_utc, to_utc=to_utc, page=page, page_size=page_size
+    )
+
+
+@router.post("/cash-flows", response_model=CashFlowOut, status_code=201)
+def create_cash_flow(body: CashFlowIn, ctx: RequestContext = Depends(get_context)) -> dict:
+    return account_service.create_cash_flow(
+        ctx.db, ctx.account_id, occurred_at=body.occurred_at, direction=body.direction,
+        amount=body.amount, note=body.note, now=ctx.now,
+    )
+
+
+@router.delete("/cash-flows/{flow_id}", status_code=204, response_model=None)
+def delete_cash_flow(flow_id: str, ctx: RequestContext = Depends(get_context)) -> None:
+    account_service.delete_cash_flow(ctx.db, ctx.account_id, flow_id)

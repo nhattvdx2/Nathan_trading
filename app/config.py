@@ -1,0 +1,65 @@
+"""Cấu hình đọc từ biến môi trường, đúng một lần lúc import.
+
+`jwt_secret` không có giá trị mặc định: thiếu nó thì `Settings()` ném
+ValidationError và ứng dụng không khởi động. Một mặc định kiểu "change-me" sẽ
+theo lên production ở đâu đó, và khi đó ai cũng ký được token cho bất kỳ tài
+khoản nào.
+"""
+
+from __future__ import annotations
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
+
+    # --- bắt buộc ---
+    jwt_secret: str
+
+    # --- cơ sở dữ liệu ---
+    db_path: str = "state/meridian.sqlite3"
+
+    # --- HTTP ---
+    cookie_secure: bool = True
+    cors_origins: list[str] = ["http://localhost:4200"]
+    access_token_ttl: int = 900
+    refresh_token_ttl: int = 2_592_000
+
+    # --- nhà cung cấp bên ngoài ---
+    alpha_vantage_api_key: str = ""
+    ai_api_key: str = ""
+    ai_model: str = "deepseek-chat"
+    ai_api_url: str = "https://api.deepseek.com/chat/completions"
+    translation_api_key: str = ""
+    translation_model: str = "deepseek-chat"
+    economic_calendar_api_url: str = (
+        "https://tapchiphowall.com/api/market-calendar/economic-calendar-week"
+    )
+    provider_timeout: float = 15.0
+    ai_timeout: float = 20.0
+    guidance_timeout: float = 5.0
+
+    news_retention_days: int = 90
+    log_level: str = "INFO"
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        """CORS_ORIGINS đi qua môi trường dưới dạng chuỗi ngăn cách bằng dấu phẩy."""
+        if isinstance(value, str):
+            return [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def _secret_long_enough(cls, value: str) -> str:
+        if len(value) < 16:
+            raise ValueError("JWT_SECRET quá ngắn — dùng ít nhất 32 byte ngẫu nhiên")
+        return value
+
+
+def load_settings() -> Settings:
+    """Đọc cấu hình mới. Test gọi hàm này sau khi đã đổi biến môi trường."""
+    return Settings()  # type: ignore[call-arg]

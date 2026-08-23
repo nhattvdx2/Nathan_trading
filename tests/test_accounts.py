@@ -1,0 +1,92 @@
+from __future__ import annotations
+
+
+def test_fresh_account_equity_equals_initial_capital(auth):
+    resp = auth.get("/api/v1/account")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["equity"] == 50000.0
+    assert body["breakdown"]["initialCapital"] == 50000.0
+    assert body["breakdown"]["netCashFlow"] == 0.0
+    assert body["breakdown"]["realizedPnl"] == 0.0
+    assert body["breakdown"]["floatingPnl"] == 0.0
+
+
+def test_deposit_and_withdraw_affect_net_cash_flow(auth):
+    auth.post("/api/v1/cash-flows", json={
+        "occurredAt": "2026-01-01T00:00:00Z", "direction": "deposit", "amount": 5000,
+    })
+    auth.post("/api/v1/cash-flows", json={
+        "occurredAt": "2026-01-02T00:00:00Z", "direction": "withdraw", "amount": 1000,
+    })
+    resp = auth.get("/api/v1/account")
+    body = resp.json()
+    assert body["breakdown"]["netCashFlow"] == 4000.0
+    assert body["equity"] == 54000.0
+
+
+def test_realized_pnl_is_net_of_fee(auth):
+    trade = auth.post("/api/v1/trades", json={
+        "symbolCode": "XAU/USD", "direction": "buy", "size": 1.0, "openPrice": 2000.0,
+    }).json()
+    auth.put(f"/api/v1/trades/{trade['id']}/close", json={"closePrice": 2010.0, "fee": 5.0})
+    body = auth.get("/api/v1/account").json()
+    # (2010-2000)*1*100 = 1000, trừ phí 5 => 995
+    assert body["breakdown"]["realizedPnl"] == 995.0
+
+
+def test_breakdown_sums_to_equity(auth):
+    auth.post("/api/v1/cash-flows", json={
+        "occurredAt": "2026-01-01T00:00:00Z", "direction": "deposit", "amount": 2000,
+    })
+    trade = auth.post("/api/v1/trades", json={
+        "symbolCode": "EUR/USD", "direction": "sell", "size": 1.0, "openPrice": 1.1000,
+    }).json()
+    auth.put(f"/api/v1/trades/{trade['id']}/close", json={"closePrice": 1.0950})
+    body = auth.get("/api/v1/account").json()
+    b = body["breakdown"]
+    total = round(b["initialCapital"] + b["netCashFlow"] + b["realizedPnl"] + b["floatingPnl"], 2)
+    assert total == body["equity"]
+
+
+def test_open_trade_without_quote_marks_stale(auth):
+    auth.post("/api/v1/trades", json={
+        "symbolCode": "GBP/USD", "direction": "buy", "size": 1.0, "openPrice": 1.25,
+    })
+    body = auth.get("/api/v1/account").json()
+    assert body["quotesStale"] is True
+
+
+def test_cash_flow_amount_must_be_positive(auth):
+    resp = auth.post("/api/v1/cash-flows", json={
+        "occurredAt": "2026-01-01T00:00:00Z", "direction": "deposit", "amount": -100,
+    })
+    assert resp.status_code == 422
+
+
+def test_cash_flow_future_date_rejected(auth):
+    resp = auth.post("/api/v1/cash-flows", json={
+        "occurredAt": "2099-01-01T00:00:00Z", "direction": "deposit", "amount": 100,
+    })
+    assert resp.status_code == 422
+
+
+def test_delete_cash_flow(auth):
+    created = auth.post("/api/v1/cash-flows", json={
+        "occurredAt": "2026-01-01T00:00:00Z", "direction": "deposit", "amount": 100,
+    }).json()
+    resp = auth.delete(f"/api/v1/cash-flows/{created['id']}")
+    assert resp.status_code == 204
+
+    missing = auth.delete(f"/api/v1/cash-flows/{created['id']}")
+    assert missing.status_code == 404
+
+
+def test_cash_flow_list_summary(auth):
+    auth.post("/api/v1/cash-flows", json={"occurredAt": "2026-01-01T00:00:00Z", "direction": "deposit", "amount": 300})
+    auth.post("/api/v1/cash-flows", json={"occurredAt": "2026-01-02T00:00:00Z", "direction": "withdraw", "amount": 100})
+    body = auth.get("/api/v1/cash-flows").json()
+    assert body["summary"]["deposits"] == 300.0
+    assert body["summary"]["withdrawals"] == 100.0
+    assert body["summary"]["net"] == 200.0
+    assert body["total"] == 2

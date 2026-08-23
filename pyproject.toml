@@ -1,0 +1,10 @@
+[project]
+name = "meridian-journal-api"
+version = "0.1.0"
+description = "Backend nhật ký giao dịch Meridian Journal — FastAPI + SQLite"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["error::DeprecationWarning:app.*"]

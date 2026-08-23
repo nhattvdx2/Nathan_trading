@@ -1,0 +1,24 @@
+[Unit]
+Description=Meridian Journal API
+After=network.target
+
+[Service]
+Type=simple
+User=__SERVICE_USER__
+WorkingDirectory=__PROJECT_DIR__
+EnvironmentFile=/etc/meridian-api.env
+ExecStart=__VENV_BIN__/uvicorn app.main:create_app --factory --host 127.0.0.1 --port __PORT__
+Restart=on-failure
+RestartSec=5s
+
+# Một worker: SQLite ghi bởi một tiến trình, và bộ đếm giới hạn tần suất nằm
+# trong bộ nhớ tiến trình — nhiều worker làm cả hai thứ đó câm lặng sai.
+# Xem docs/van-hanh.html § triển khai trước khi đổi.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=__PROJECT_DIR__/state
+
+[Install]
+WantedBy=multi-user.target
