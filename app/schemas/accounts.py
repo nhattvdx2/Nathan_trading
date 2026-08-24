@@ -41,9 +41,9 @@ class CashFlowOut(ApiModel):
 
 
 class CashFlowSummary(ApiModel):
-    deposits: float
-    withdrawals: float
-    net: float
+    total_deposit: float
+    total_withdraw: float
+    net_flow: float
 
 
 class CashFlowListOut(ApiModel):

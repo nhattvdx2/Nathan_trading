@@ -321,7 +321,7 @@ footer{
     <div>Router<b>app/api/v1/accounts.py</b></div>
     <div>Service<b>account_service</b></div>
     <div>Bảng<b>accounts · cash_flows · trades · quotes</b></div>
-    <div>Màn hình<b>Tổng quan · Báo cáo</b></div>
+    <div>Màn hình<b>Tổng quan · Báo cáo · Lịch sử</b></div>
   </div>
 </header>
 
@@ -417,7 +417,7 @@ WHERE a.id = :account_id;</pre>
     <h2>Nạp và rút vốn</h2>
   </div>
 
-  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/cash-flows?from=&amp;to=&amp;page=1&amp;pageSize=50</span></div>
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/cash-flows?direction=deposit&amp;page=1&amp;pageSize=50</span></div>
   <pre><span class="cm">// nhận về 200</span>
 {
   "items": [
@@ -425,9 +425,25 @@ WHERE a.id = :account_id;</pre>
       "direction": "deposit", "amount": 5000.00,
       "note": "Nạp thêm sau tháng 5" }
   ],
-  "summary": { "deposits": 55000.00, "withdrawals": 5000.00, "net": 50000.00 },
+  "summary": { "totalDeposit": 55000.00, "totalWithdraw": 5000.00, "netFlow": 50000.00 },
   "page": 1, "pageSize": 50, "total": 3
 }</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tham số</th><th>Giá trị</th><th>Mặc định</th><th>Ghi chú</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">direction</td><td class="m">deposit · withdraw</td><td class="dim">bỏ trống = tất cả</td><td>Giá trị khác → 422 <code>validation_failed</code></td></tr>
+        <tr><td class="k m">from · to</td><td>Ngày ISO</td><td class="dim">không giới hạn</td><td>Lọc trên <code>occurred_at</code>; khác <code>/trades</code>, không mặc định 90 ngày</td></tr>
+        <tr><td class="k m">page · pageSize</td><td class="m">int</td><td class="m">1 · 50</td><td><code>pageSize</code> tối đa 200</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note i18n">
+    <div class="note-label">Cập nhật 24/08/2026 — tab “Lịch sử nạp rút”</div>
+    <p>Tab con mới ở màn hình Lịch sử (<code>xu-ly-History.html</code>) ánh xạ thẳng vào hai endpoint này: bộ lọc Tất cả/Nạp/Rút gọi <code>direction=</code>, ba thẻ thống kê đọc thẳng <code>summary.totalDeposit</code>/<code>totalWithdraw</code>/<code>netFlow</code>. Ba trường summary đổi tên từ <code>deposits</code>/<code>withdrawals</code>/<code>net</code> để khớp đúng hợp đồng FE đã chốt — không có ý nghĩa nào khác thay đổi, vẫn tính trên toàn tập lọc như <code>/trades</code>.</p>
+  </div>
 
   <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/cash-flows</span></div>
   <pre><span class="cm">// gửi đi</span>
@@ -509,13 +525,15 @@ WHERE a.id = :account_id;</pre>
     <li><code>amount</code> âm hoặc bằng 0 → 422.</li>
     <li><code>occurredAt</code> ở tương lai → 422.</li>
     <li>Xoá dòng vốn của tài khoản khác → 404, và hàng đó vẫn còn nguyên.</li>
+    <li><code>direction=deposit</code> → chỉ trả khoản nạp, <code>summary</code> tính lại trên đúng tập đã lọc, không phải toàn bảng.</li>
+    <li><code>direction=bogus</code> → 422.</li>
   </ul>
 </section>
 
 <footer>
   <div>Meridian Journal · Tài khoản và dòng vốn</div>
-  <div>Màn hình: Tổng quan · Báo cáo</div>
-  <div>23/08/2026</div>
+  <div>Màn hình: Tổng quan · Báo cáo · Lịch sử</div>
+  <div>24/08/2026</div>
 </footer>
 </main>
 </div>

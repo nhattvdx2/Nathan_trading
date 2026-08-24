@@ -36,6 +36,11 @@
     <p>Bảy màn hình không có chỗ nào <strong>mở</strong> một lệnh. Bấm một hàng trong “Lệnh đang mở” mở modal đóng lệnh; còn lệnh từ đâu ra thì bản thiết kế không nói. Với một nhật ký giao dịch, đó là hành động cốt lõi — nên tài liệu này định nghĩa <code>POST /trades</code> đầy đủ và đánh dấu rõ là phần tự điền.</p>
     <p>Ba khả năng cho việc nhập lệnh: form nhập tay, nhập từ file CSV của sàn, hoặc đồng bộ trực tiếp từ tài khoản môi giới. Tài liệu này thiết kế cho khả năng thứ nhất, vì hai khả năng kia đều cần một provider chưa được chọn — nhưng hình dạng body đủ để cả ba dùng chung.</p>
   </div>
+
+  <div class="note i18n">
+    <div class="note-label">Cập nhật 24/08/2026 — popup “Thêm lệnh” ở màn hình Lịch sử</div>
+    <p>Bản thiết kế FE (<code>xu-ly-History.html</code>) thêm popup nhập tay ghi lại một lệnh <strong>đã đóng ngay khi tạo</strong> — closePrice và closedAt bắt buộc, planId luôn vắng mặt. Thay vì một endpoint riêng, <code>POST /trades</code> hiện dùng chung schema cho cả hai việc: vắng <code>closePrice</code>/<code>closedAt</code> → mở lệnh sống như trước; cả hai có mặt → chèn thẳng một lệnh đã đóng. Xem <a href="#mo-lenh">mục dưới</a>.</p>
+  </div>
 </section>
 
 <section id="lich-su">
@@ -168,6 +173,9 @@ def _where(account_id: str, f: TradeFilters) -&gt; tuple[str, list]:
     <h2>Mở lệnh</h2>
   </div>
 
+  <p>Một endpoint, hai nhánh — phân biệt bằng việc <code>closePrice</code>/<code>closedAt</code> có mặt hay không trong body. Không tách thành hai endpoint vì hai nhánh dùng chung toàn bộ phần đầu: kiểm mã, chụp <code>contract_size</code>, kiểm <code>planId</code>.</p>
+
+  <h3>Nhánh mặc định — mở một lệnh sống</h3>
   <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/trades</span></div>
   <pre><span class="cm">// gửi đi</span>
 {
@@ -194,6 +202,7 @@ def _where(account_id: str, f: TradeFilters) -&gt; tuple[str, list]:
         <tr><td class="k m">size</td><td>có</td><td><code>&gt; 0</code></td></tr>
         <tr><td class="k m">openPrice</td><td>có</td><td><code>&gt; 0</code></td></tr>
         <tr><td class="k m">openedAt</td><td class="dim">không</td><td>Mặc định <code>ctx.now</code>. Không được ở tương lai.</td></tr>
+        <tr><td class="k m">closePrice · closedAt</td><td class="dim">không</td><td>Vắng cả hai ở nhánh này. Có cả hai → xem <a href="#ghi-tay-dong">nhánh ghi tay bên dưới</a></td></tr>
         <tr><td class="k m">stopLoss · takeProfit</td><td class="dim">không</td><td><code>&gt; 0</code> nếu có. Không kiểm quan hệ với <code>openPrice</code> — xem ghi chú.</td></tr>
         <tr><td class="k m">fee</td><td class="dim">không</td><td>Mặc định 0. <strong>Được phép âm.</strong></td></tr>
         <tr><td class="k m">planId</td><td class="dim">không</td><td>Phải thuộc cùng tài khoản → nếu không: <code>plan_not_found</code></td></tr>
@@ -221,6 +230,48 @@ def _where(account_id: str, f: TradeFilters) -&gt; tuple[str, list]:
     <div class="note-label">Không kiểm SL và TP nằm đúng phía</div>
     <p>Nghe có vẻ hợp lý: lệnh <code>buy</code> thì <code>stopLoss</code> phải dưới <code>openPrice</code>. Nhưng người dùng nhập lệnh vào nhật ký <em>sau khi</em> đã thực hiện trên sàn, đôi khi nhiều ngày sau, và có thật những trường hợp dời stop lên trên giá vào để chốt lời một phần. Chặn lại là bắt người dùng nói dối về giao dịch đã xảy ra rồi.</p>
     <p>Nhật ký ghi lại điều đã xảy ra; nó không phải hệ thống đặt lệnh. Ranh giới này quyết định rất nhiều lựa chọn khác trong nhóm endpoint này — kể cả việc <code>planId</code> không cần kế hoạch đang <code>active</code>.</p>
+  </div>
+
+  <h3 id="ghi-tay-dong">Nhánh thứ hai — ghi tay một lệnh đã đóng</h3>
+  <p>Dùng cho popup “+ Thêm lệnh” ở màn hình Lịch sử: chép lại một giao dịch đã thực hiện xong ở nơi khác (trên sàn, đôi khi nhiều ngày trước) vào nhật ký. Gửi thêm <code>closePrice</code> và <code>closedAt</code> so với nhánh mặc định — cả hai phải có mặt cùng nhau, thiếu một trong hai trả 422 trên đúng trường còn thiếu.</p>
+
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/trades</span></div>
+  <pre><span class="cm">// gửi đi — có thêm closePrice và closedAt so với nhánh mặc định</span>
+{
+  "symbolCode": "XAU/USD",
+  "direction": "buy",
+  "size": 0.5,
+  "openPrice": 2350.0,
+  "openedAt": "2026-08-01T03:00:00Z",
+  "closePrice": 2360.0,
+  "closedAt": "2026-08-02T05:00:00Z",
+  "fee": 5.0
+}
+
+<span class="cm">// nhận về 201 — hình dạng của một lệnh đã đóng, planId luôn null vì popup không có ô này</span>
+{ "id": "t_12", "symbolCode": "XAU/USD", "priceDigits": 1,
+  "direction": "buy", "size": 0.5,
+  "openPrice": 2350.0, "closePrice": 2360.0,
+  "pnl": 500.0, "fee": 5.0,
+  "openedAt": "2026-08-01T03:00:00Z",
+  "closedAt": "2026-08-02T05:00:00Z",
+  "planId": null, "note": null }</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tình huống</th><th>HTTP</th><th>code</th><th>field</th></tr></thead>
+      <tbody>
+        <tr><td>Chỉ một trong hai của <code>closePrice</code>/<code>closedAt</code> có mặt</td><td class="m">422</td><td class="m">validation_failed</td><td class="m">trường còn thiếu</td></tr>
+        <tr><td><code>closedAt</code> trước <code>openedAt</code></td><td class="m">422</td><td class="m">closed_before_opened</td><td class="m">closedAt</td></tr>
+        <tr><td><code>closedAt</code> ở tương lai</td><td class="m">422</td><td class="m">validation_failed</td><td class="m">closedAt</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">pnl vẫn là số GỘP — không trừ fee ngay tại đây</div>
+    <p>Công thức giống hệt <a href="#dong-lenh"><code>PUT /trades/{id}/close</code></a>: <code>sign × (closePrice − openPrice) × size × contractSize</code>, dùng chung <code>core/money.py#realized_pnl</code>. <code>fee</code> được ghi vào cột riêng, không trừ vào <code>pnl</code> lúc tạo.</p>
+    <p>Đây là điểm phải giữ nhất quán với phần còn lại của hệ thống: mọi tổng hợp — <code>summary.totalPnl</code>, vốn hiện có, bốn thẻ Báo cáo — đều tự trừ phí bằng <code>pnl − fee</code> lúc cộng dồn. Nếu nhánh này ghi thẳng số đã trừ phí vào <code>pnl</code>, các tổng hợp đó sẽ trừ phí <strong>hai lần</strong> cho riêng những lệnh nhập qua đường này. Ví dụ ở trên: <code>pnl</code> lưu là <code>500.0</code> (gộp), không phải <code>495.0</code>.</p>
   </div>
 </section>
 
@@ -334,11 +385,14 @@ pnl  = round(sign * (close_price - open_price) * size * contract_size, 2)</pre>
     <li>Lọc theo ngày với <code>X-Timezone: Asia/Ho_Chi_Minh</code> → lệnh đóng lúc 23:30 UTC ngày 21 thuộc về ngày 22 giờ Việt Nam.</li>
     <li>Sửa <code>fee</code> của lệnh đã đóng → <code>summary.totalPnl</code> đổi theo đúng chênh lệch.</li>
     <li>Mọi endpoint với lệnh của tài khoản khác → 404.</li>
+    <li><code>POST /trades</code> kèm <code>closePrice</code> + <code>closedAt</code> → trả về lệnh đã đóng, <code>pnl</code> gộp đúng công thức, <code>planId</code> null.</li>
+    <li>Chỉ gửi một trong hai của <code>closePrice</code>/<code>closedAt</code> → 422 trên đúng trường còn thiếu.</li>
+    <li><code>closedAt</code> trước <code>openedAt</code> ở <code>POST /trades</code> → 422 <code>closed_before_opened</code>.</li>
   </ul>
 </section>
 
 <footer>
   <div>Meridian Journal · Lệnh giao dịch</div>
   <div>Màn hình: Lịch sử · Tổng quan</div>
-  <div>23/08/2026</div>
+  <div>24/08/2026</div>
 </footer>

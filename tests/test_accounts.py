@@ -86,7 +86,28 @@ def test_cash_flow_list_summary(auth):
     auth.post("/api/v1/cash-flows", json={"occurredAt": "2026-01-01T00:00:00Z", "direction": "deposit", "amount": 300})
     auth.post("/api/v1/cash-flows", json={"occurredAt": "2026-01-02T00:00:00Z", "direction": "withdraw", "amount": 100})
     body = auth.get("/api/v1/cash-flows").json()
-    assert body["summary"]["deposits"] == 300.0
-    assert body["summary"]["withdrawals"] == 100.0
-    assert body["summary"]["net"] == 200.0
+    assert body["summary"]["totalDeposit"] == 300.0
+    assert body["summary"]["totalWithdraw"] == 100.0
+    assert body["summary"]["netFlow"] == 200.0
     assert body["total"] == 2
+
+
+def test_cash_flow_filter_by_direction(auth):
+    auth.post("/api/v1/cash-flows", json={"occurredAt": "2026-01-01T00:00:00Z", "direction": "deposit", "amount": 300})
+    auth.post("/api/v1/cash-flows", json={"occurredAt": "2026-01-02T00:00:00Z", "direction": "withdraw", "amount": 100})
+
+    deposits = auth.get("/api/v1/cash-flows?direction=deposit").json()
+    assert deposits["total"] == 1
+    assert deposits["items"][0]["direction"] == "deposit"
+    # summary vẫn tính trên toàn tập lọc theo direction, không phải toàn bảng
+    assert deposits["summary"]["totalDeposit"] == 300.0
+    assert deposits["summary"]["totalWithdraw"] == 0.0
+
+    withdrawals = auth.get("/api/v1/cash-flows?direction=withdraw").json()
+    assert withdrawals["total"] == 1
+    assert withdrawals["items"][0]["direction"] == "withdraw"
+
+
+def test_cash_flow_unknown_direction_rejected(auth):
+    resp = auth.get("/api/v1/cash-flows?direction=bogus")
+    assert resp.status_code == 422

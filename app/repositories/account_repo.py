@@ -73,6 +73,7 @@ def list_cash_flows(
     conn: sqlite3.Connection,
     account_id: str,
     *,
+    direction: str | None = None,
     from_utc: str | None,
     to_utc: str | None,
     page: int,
@@ -80,6 +81,9 @@ def list_cash_flows(
 ) -> tuple[list[sqlite3.Row], int, sqlite3.Row]:
     where = ["account_id = ?"]
     args: list = [account_id]
+    if direction:
+        where.append("direction = ?")
+        args.append(direction)
     if from_utc:
         where.append("occurred_at >= ?")
         args.append(from_utc)

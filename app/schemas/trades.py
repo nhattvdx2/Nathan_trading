@@ -66,11 +66,19 @@ class OpenTradeListOut(ApiModel):
 
 
 class TradeOpenIn(StrictApiModel):
+    """closePrice + closedAt cùng có mặt → ghi tay một lệnh đã đóng thẳng từ
+
+    lúc tạo (server tự tính pnl, xem trade_service.open_trade). Vắng cả hai →
+    mở một lệnh sống như trước. Nửa vời (chỉ một trong hai) là lỗi field.
+    """
+
     symbol_code: str = Field(min_length=1, max_length=32)
     direction: Literal["buy", "sell"]
     size: float = Field(gt=0)
     open_price: float = Field(gt=0)
     opened_at: str | None = None
+    close_price: float | None = Field(default=None, gt=0)
+    closed_at: str | None = None
     stop_loss: float | None = Field(default=None, gt=0)
     take_profit: float | None = Field(default=None, gt=0)
     fee: float = 0.0          # được phép âm: hoàn phí, swap dương

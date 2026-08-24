@@ -165,6 +165,11 @@ def _check_plan(conn: sqlite3.Connection, account_id: str, plan_id: str) -> None
 
 
 def open_trade(conn: sqlite3.Connection, account_id: str, body: dict, now: datetime) -> dict:
+    """Vắng closePrice/closedAt → mở lệnh sống. Cả hai có mặt → ghi tay một
+
+    lệnh đã đóng ngay lúc tạo (chép lại giao dịch đã thực hiện nơi khác), pnl
+    tính giống hệt close_trade — số GỘP, chưa trừ fee. Xem docs/api-trades.html.
+    """
     symbol = symbol_repo.get_symbol(conn, body["symbol_code"])
     if symbol is None:
         raise AppError("symbol_not_found", 404, field="symbolCode", message=f"unknown symbol {body['symbol_code']}")
@@ -178,6 +183,25 @@ def open_trade(conn: sqlite3.Connection, account_id: str, body: dict, now: datet
     if body.get("plan_id"):
         _check_plan(conn, account_id, body["plan_id"])
 
+    close_price = body.get("close_price")
+    closed_at_raw = body.get("closed_at")
+    if (close_price is None) != (closed_at_raw is None):
+        missing = "closePrice" if close_price is None else "closedAt"
+        raise AppError(
+            "validation_failed", 422, field=missing,
+            message="closePrice and closedAt must be provided together",
+        )
+
+    closed_at = None
+    pnl = None
+    if close_price is not None:
+        closed_at = parse_iso(closed_at_raw)
+        if closed_at > now:
+            raise AppError("validation_failed", 422, field="closedAt", message="closedAt is in the future")
+        if closed_at < opened_at:
+            raise AppError("closed_before_opened", 422, field="closedAt", message="closedAt precedes openedAt")
+        pnl = realized_pnl(body["direction"], body["open_price"], close_price, body["size"], symbol["contract_size"])
+
     trade_id = new_id()
     trade_repo.insert(
         conn,
@@ -190,6 +214,9 @@ def open_trade(conn: sqlite3.Connection, account_id: str, body: dict, now: datet
             "size": body["size"],
             "open_price": body["open_price"],
             "opened_at": iso_utc(opened_at),
+            "close_price": close_price,
+            "closed_at": iso_utc(closed_at) if closed_at is not None else None,
+            "pnl": pnl,
             "stop_loss": body.get("stop_loss"),
             "take_profit": body.get("take_profit"),
             "fee": body.get("fee", 0.0),

@@ -47,14 +47,15 @@ def get_account(conn: sqlite3.Connection, account_id: str, now: datetime) -> dic
 
 
 def list_cash_flows(
-    conn: sqlite3.Connection, account_id: str, *, from_utc: str | None, to_utc: str | None,
-    page: int, page_size: int,
+    conn: sqlite3.Connection, account_id: str, *, direction: str | None = None,
+    from_utc: str | None, to_utc: str | None, page: int, page_size: int,
 ) -> dict:
     items, total, summary = account_repo.list_cash_flows(
-        conn, account_id, from_utc=from_utc, to_utc=to_utc, page=page, page_size=page_size
+        conn, account_id, direction=direction, from_utc=from_utc, to_utc=to_utc,
+        page=page, page_size=page_size,
     )
-    deposits = money(summary["deposits"])
-    withdrawals = money(summary["withdrawals"])
+    total_deposit = money(summary["deposits"])
+    total_withdraw = money(summary["withdrawals"])
     return {
         "items": [
             {
@@ -66,7 +67,11 @@ def list_cash_flows(
             }
             for r in items
         ],
-        "summary": {"deposits": deposits, "withdrawals": withdrawals, "net": money(deposits - withdrawals)},
+        "summary": {
+            "total_deposit": total_deposit,
+            "total_withdraw": total_withdraw,
+            "net_flow": money(total_deposit - total_withdraw),
+        },
         "page": page,
         "page_size": page_size,
         "total": total,

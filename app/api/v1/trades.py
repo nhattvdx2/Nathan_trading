@@ -71,9 +71,10 @@ def get_trade(trade_id: str, ctx: RequestContext = Depends(get_context)) -> dict
     return _shape_single(trade_service.get_open_or_closed(ctx.db, ctx.account_id, trade_id))
 
 
-@router.post("", response_model=OpenTradeOut, status_code=201)
+@router.post("", response_model=None, status_code=201)
 def open_trade(body: TradeOpenIn, ctx: RequestContext = Depends(get_context)) -> dict:
-    return trade_service.open_trade(ctx.db, ctx.account_id, body.model_dump(), ctx.now)
+    result = trade_service.open_trade(ctx.db, ctx.account_id, body.model_dump(), ctx.now)
+    return _shape_single(result)
 
 
 @router.put("/{trade_id}/close", response_model=ClosedTradeOut)

@@ -119,15 +119,19 @@ def get(conn: sqlite3.Connection, account_id: str, trade_id: str) -> sqlite3.Row
 
 
 def insert(conn: sqlite3.Connection, row: dict) -> None:
+    """row["close_price"]/["closed_at"]/["pnl"] có thể vắng mặt — ghi tay một
+
+    lệnh đã đóng thẳng từ POST /trades cần cả ba, mở lệnh sống thì cả ba NULL.
+    """
     conn.execute(
         """
         INSERT INTO trades (id, account_id, plan_id, symbol_code, direction, size, open_price,
                              opened_at, close_price, closed_at, pnl, stop_loss, take_profit,
                              fee, contract_size, note)
         VALUES (:id, :account_id, :plan_id, :symbol_code, :direction, :size, :open_price,
-                :opened_at, NULL, NULL, NULL, :stop_loss, :take_profit, :fee, :contract_size, :note)
+                :opened_at, :close_price, :closed_at, :pnl, :stop_loss, :take_profit, :fee, :contract_size, :note)
         """,
-        row,
+        {"close_price": None, "closed_at": None, "pnl": None, **row},
     )
 
 

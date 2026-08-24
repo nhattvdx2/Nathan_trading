@@ -172,3 +172,43 @@ def test_delete_open_trade(auth):
     resp = auth.delete(f"/api/v1/trades/{trade['id']}")
     assert resp.status_code == 204
     assert auth.get(f"/api/v1/trades/{trade['id']}").status_code == 404
+
+
+def test_post_trade_with_close_fields_creates_closed_trade(auth):
+    """Ghi tay một lệnh đã đóng thẳng từ POST /trades — không đi qua PUT .../close."""
+    resp = auth.post("/api/v1/trades", json={
+        "symbolCode": "XAU/USD", "direction": "buy", "size": 0.5,
+        "openPrice": 2350.0, "openedAt": "2026-08-01T03:00:00Z",
+        "closePrice": 2360.0, "closedAt": "2026-08-02T05:00:00Z", "fee": 5.0,
+    })
+    assert resp.status_code == 201, resp.text
+    body = resp.json()
+    # pnl là số GỘP như mọi lệnh khác trong hệ thống — (2360-2350)*0.5*100 = 500,
+    # KHÔNG trừ fee ở đây. Mọi tổng hợp (summary, equity, report) đều tự trừ
+    # fee lúc cộng dồn (pnl - fee) — trừ hai lần sẽ sai.
+    assert body["pnl"] == 500.0
+    assert body["fee"] == 5.0
+    assert body["closePrice"] == 2360.0
+    assert body["planId"] is None
+
+    listed = auth.get("/api/v1/trades").json()
+    assert listed["summary"]["totalPnl"] == 495.0  # 500 - fee 5, tính ở tầng tổng hợp
+
+
+def test_post_trade_closed_before_opened_rejected(auth):
+    resp = auth.post("/api/v1/trades", json={
+        "symbolCode": "XAU/USD", "direction": "buy", "size": 0.5,
+        "openPrice": 2350.0, "openedAt": "2026-08-02T05:00:00Z",
+        "closePrice": 2360.0, "closedAt": "2026-08-01T03:00:00Z",
+    })
+    assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "closed_before_opened"
+
+
+def test_post_trade_half_close_fields_rejected(auth):
+    resp = auth.post("/api/v1/trades", json={
+        "symbolCode": "XAU/USD", "direction": "buy", "size": 0.5,
+        "openPrice": 2350.0, "closePrice": 2360.0,
+    })
+    assert resp.status_code == 422
+    assert resp.json()["error"]["field"] == "closedAt"
