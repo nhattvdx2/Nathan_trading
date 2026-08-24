@@ -12,6 +12,7 @@ from typing import Iterator
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, Header, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.config import Settings
 from app.core.errors import AppError
@@ -85,15 +86,21 @@ class RequestContext:
     now: datetime
 
 
+bearer_scheme = HTTPBearer(
+    auto_error=False,
+    description="Dán access token nhận được từ /auth/login hoặc /auth/refresh.",
+)
+
+
 def get_context(
     public: PublicContext = Depends(get_public_context),
     settings: Settings = Depends(get_settings),
-    authorization: str | None = Header(default=None),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ) -> RequestContext:
-    if not authorization or not authorization.startswith("Bearer "):
+    if credentials is None or not credentials.credentials:
         raise AppError("token_missing", 401, message="missing bearer token")
 
-    token = authorization[len("Bearer "):].strip()
+    token = credentials.credentials
     from app.services.auth_service import decode_or_raise
 
     payload = decode_or_raise(token, secret=settings.jwt_secret)
