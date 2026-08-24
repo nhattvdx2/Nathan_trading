@@ -12,11 +12,6 @@ DATE_PATTERN = r"^\d{4}-\d{2}-\d{2}$"
 
 # --------------------------------------------------------------------------- ra
 
-class AllocationOut(ApiModel):
-    symbol_code: str
-    weight: float
-
-
 class PlanDailyOut(ApiModel):
     target_profit: float
     max_drawdown: float
@@ -34,7 +29,7 @@ class PlanMonthlyOut(ApiModel):
     daily_target: float
     daily_max_drawdown: float
     max_size: float
-    allocation: list[AllocationOut]
+    allocation: str
 
 
 class PlanOut(ApiModel):
@@ -79,18 +74,13 @@ class ActivateOut(ApiModel):
 
 # -------------------------------------------------------------------------- vào
 
-class AllocationIn(StrictApiModel):
-    symbol_code: str = Field(min_length=1, max_length=32)
-    weight: float = Field(gt=0, le=1)
-
-
 class PlanCreateBase(StrictApiModel):
-    name: str = Field(min_length=1, max_length=80)
+    name: str = Field(min_length=1, max_length=10_000)
     symbol_code: str = Field(min_length=1, max_length=32)
     direction: Literal["buy", "sell", "both"]
     effective_from: str = Field(pattern=DATE_PATTERN)
     effective_to: str = Field(pattern=DATE_PATTERN)
-    strategy: str = Field(default="", max_length=500)
+    strategy: str = Field(default="", max_length=10_000)
 
 
 class PlanCreateDaily(PlanCreateBase):
@@ -112,7 +102,8 @@ class PlanCreateMonthly(PlanCreateBase):
     daily_target: float = Field(gt=0)
     daily_max_drawdown: float = Field(gt=0)
     max_size: float = Field(gt=0)
-    allocation: list[AllocationIn] = Field(min_length=1)
+    # Danh sách tài sản giao dịch — text tự do, không còn yêu cầu tổng 100%.
+    allocation: str = Field(min_length=1, max_length=10_000)
 
 
 # Union có phân biệt: một model gộp với mười trường `| None` thì Pydantic không
@@ -126,9 +117,9 @@ PlanCreate = Annotated[
 class PlanPatch(StrictApiModel):
     """Sửa nội dung hoặc chuyển trạng thái. Không đổi được timeframe và symbolCode."""
 
-    name: str | None = Field(default=None, min_length=1, max_length=80)
+    name: str | None = Field(default=None, min_length=1, max_length=10_000)
     direction: Literal["buy", "sell", "both"] | None = None
-    strategy: str | None = Field(default=None, max_length=500)
+    strategy: str | None = Field(default=None, max_length=10_000)
     effective_from: str | None = Field(default=None, pattern=DATE_PATTERN)
     effective_to: str | None = Field(default=None, pattern=DATE_PATTERN)
     status: Literal["pending", "done", "cancelled"] | None = None
@@ -149,4 +140,4 @@ class PlanPatch(StrictApiModel):
     daily_target: float | None = Field(default=None, gt=0)
     daily_max_drawdown: float | None = Field(default=None, gt=0)
     max_size: float | None = Field(default=None, gt=0)
-    allocation: list[AllocationIn] | None = None
+    allocation: str | None = Field(default=None, min_length=1, max_length=10_000)

@@ -1,4 +1,4 @@
-"""plans · plan_daily · plan_monthly · plan_allocations.
+"""plans · plan_daily · plan_monthly.
 
 Bốn luật của tầng repository: account_id là tham số đầu tiên; chỉ tham số ràng
 buộc, không nối chuỗi; trả Row chứ không trả Pydantic model; không bắt
@@ -39,36 +39,6 @@ def get_daily(conn: sqlite3.Connection, plan_id: str) -> sqlite3.Row | None:
 
 def get_monthly(conn: sqlite3.Connection, plan_id: str) -> sqlite3.Row | None:
     return conn.execute("SELECT * FROM plan_monthly WHERE plan_id = ?", (plan_id,)).fetchone()
-
-
-def get_allocations(conn: sqlite3.Connection, plan_id: str) -> list[sqlite3.Row]:
-    return conn.execute(
-        "SELECT symbol_code, weight FROM plan_allocations WHERE plan_id = ? ORDER BY weight DESC",
-        (plan_id,),
-    ).fetchall()
-
-
-def find_overlap(
-    conn: sqlite3.Connection,
-    *,
-    account_id: str,
-    timeframe: str,
-    symbol_code: str,
-    effective_from: str,
-    effective_to: str,
-    exclude_id: str = "",
-) -> sqlite3.Row | None:
-    return conn.execute(
-        """
-        SELECT id, name FROM plans
-         WHERE account_id = ? AND timeframe = ? AND symbol_code = ?
-           AND status IN ('pending', 'active')
-           AND id <> ?
-           AND effective_from <= ? AND effective_to >= ?
-         LIMIT 1
-        """,
-        (account_id, timeframe, symbol_code, exclude_id, effective_to, effective_from),
-    ).fetchone()
 
 
 def insert_plan(
@@ -112,23 +82,12 @@ def insert_monthly(conn: sqlite3.Connection, plan_id: str, m: dict) -> None:
     conn.execute(
         """
         INSERT INTO plan_monthly (plan_id, start_capital, end_capital, daily_target,
-                                   daily_max_drawdown, max_size)
-        VALUES (?, ?, ?, ?, ?, ?)
+                                   daily_max_drawdown, max_size, allocation)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
         (plan_id, m["start_capital"], m["end_capital"], m["daily_target"],
-         m["daily_max_drawdown"], m["max_size"]),
+         m["daily_max_drawdown"], m["max_size"], m["allocation"]),
     )
-
-
-def insert_allocations(conn: sqlite3.Connection, plan_id: str, allocation: list[dict]) -> None:
-    conn.executemany(
-        "INSERT INTO plan_allocations (plan_id, symbol_code, weight) VALUES (?, ?, ?)",
-        [(plan_id, a["symbol_code"], a["weight"]) for a in allocation],
-    )
-
-
-def delete_allocations(conn: sqlite3.Connection, plan_id: str) -> None:
-    conn.execute("DELETE FROM plan_allocations WHERE plan_id = ?", (plan_id,))
 
 
 def update_daily(conn: sqlite3.Connection, plan_id: str, fields: dict) -> None:

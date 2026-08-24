@@ -25,11 +25,7 @@ def _monthly_body(**overrides):
         "strategy": "Theo xu hướng chính",
         "startCapital": 50000, "endCapital": 57000,
         "dailyTarget": 350, "dailyMaxDrawdown": 180, "maxSize": 2,
-        "allocation": [
-            {"symbolCode": "XAU/USD", "weight": 0.5},
-            {"symbolCode": "NAS100", "weight": 0.3},
-            {"symbolCode": "SPX500", "weight": 0.2},
-        ],
+        "allocation": "XAU/USD, NAS100, SPX500",
     }
     body.update(overrides)
     return body
@@ -49,12 +45,29 @@ def test_create_monthly_plan(auth):
     resp = auth.post("/api/v1/plans", json=_monthly_body())
     assert resp.status_code == 201, resp.text
     body = resp.json()
-    assert body["monthly"]["allocation"] == [
-        {"symbolCode": "XAU/USD", "weight": 0.5},
-        {"symbolCode": "NAS100", "weight": 0.3},
-        {"symbolCode": "SPX500", "weight": 0.2},
-    ]
+    assert body["monthly"]["allocation"] == "XAU/USD, NAS100, SPX500"
     assert body["daily"] is None
+
+
+def test_name_strategy_allocation_accept_up_to_10000_chars(auth):
+    """name/strategy/allocation cho phép tới 10.000 ký tự — quá thì 422."""
+    long_text = "x" * 10_000
+    too_long = "x" * 10_001
+
+    resp = auth.post("/api/v1/plans", json=_daily_body(name=long_text, strategy=long_text))
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["name"] == long_text
+    assert resp.json()["strategy"] == long_text
+
+    resp = auth.post("/api/v1/plans", json=_daily_body(name=too_long))
+    assert resp.status_code == 422
+
+    resp = auth.post("/api/v1/plans", json=_monthly_body(allocation=long_text))
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["monthly"]["allocation"] == long_text
+
+    resp = auth.post("/api/v1/plans", json=_monthly_body(allocation=too_long))
+    assert resp.status_code == 422
 
 
 def test_daily_plan_rejects_monthly_fields(auth):
@@ -74,16 +87,11 @@ def test_time_end_must_follow_start(auth):
     assert resp.status_code == 422
 
 
-def test_allocation_must_total_100(auth):
-    body = _monthly_body(allocation=[
-        {"symbolCode": "XAU/USD", "weight": 0.5},
-        {"symbolCode": "NAS100", "weight": 0.3},
-    ])
-    resp = auth.post("/api/v1/plans", json=body)
-    assert resp.status_code == 422
-    err = resp.json()["error"]
-    assert err["code"] == "allocation_must_total_100"
-    assert err["params"]["actual"] == 0.8
+def test_monthly_allocation_is_free_text_no_total_check(auth):
+    """allocation không còn là danh sách trọng số phải tổng 100% — chỉ là text tự do."""
+    resp = auth.post("/api/v1/plans", json=_monthly_body(allocation="Vàng và chỉ số, chưa chốt tỷ trọng"))
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["monthly"]["allocation"] == "Vàng và chỉ số, chưa chốt tỷ trọng"
 
 
 def test_symbol_inactive_or_missing(auth):
@@ -92,19 +100,22 @@ def test_symbol_inactive_or_missing(auth):
     assert resp.json()["error"]["code"] == "symbol_not_found"
 
 
-def test_overlapping_period_same_symbol_rejected(auth):
-    auth.post("/api/v1/plans", json=_daily_body())
-    resp = auth.post("/api/v1/plans", json=_daily_body(name="Kế hoạch trùng"))
-    assert resp.status_code == 409
-    err = resp.json()["error"]
-    assert err["code"] == "plan_period_overlaps"
-    assert err["params"]["name"] == "Kế hoạch ngày 22/08"
+def test_second_daily_plan_same_day_succeeds(auth):
+    """Trước đây tạo kế hoạch ngày thứ hai cùng ngày báo 409 plan_period_overlaps
+    — kế hoạch không còn gắn với một mã cụ thể nên luật chồng khoảng theo mã bỏ
+    đi; nhiều kế hoạch pending cùng ngày là cách dùng bình thường (chọn 1 để
+    activate)."""
+    first = auth.post("/api/v1/plans", json=_daily_body())
+    assert first.status_code == 201, first.text
+    second = auth.post("/api/v1/plans", json=_daily_body(name="Kế hoạch ngày (bản 2)"))
+    assert second.status_code == 201, second.text
 
 
-def test_non_overlapping_different_symbol_allowed(auth):
-    auth.post("/api/v1/plans", json=_daily_body())
-    resp = auth.post("/api/v1/plans", json=_daily_body(name="Khác mã", symbolCode="EUR/USD"))
-    assert resp.status_code == 201
+def test_second_monthly_plan_same_period_succeeds(auth):
+    first = auth.post("/api/v1/plans", json=_monthly_body())
+    assert first.status_code == 201, first.text
+    second = auth.post("/api/v1/plans", json=_monthly_body(name="Kế hoạch tháng (bản 2)"))
+    assert second.status_code == 201, second.text
 
 
 def test_activate_demotes_previous_active(auth):
@@ -177,7 +188,7 @@ def test_delete_pending_plan_succeeds(auth):
 
 
 def test_failed_monthly_create_leaves_no_rows(auth):
-    bad = _monthly_body(allocation=[{"symbolCode": "XAU/USD", "weight": 0.9}])
+    bad = _monthly_body(endCapital=1)  # <= startCapital, thất bại trước khi ghi
     resp = auth.post("/api/v1/plans", json=bad)
     assert resp.status_code == 422
 
@@ -234,3 +245,40 @@ def test_patch_cannot_jump_pending_to_active(auth):
     p = auth.post("/api/v1/plans", json=_daily_body()).json()
     resp = auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "active"})
     assert resp.status_code == 422
+
+
+def test_patch_full_daily_edit_form(auth):
+    """Đúng bộ trường Form kế hoạch gửi khi bấm "Sửa" — không kèm symbolCode/timeframe/status."""
+    p = auth.post("/api/v1/plans", json=_daily_body()).json()
+    resp = auth.patch(f"/api/v1/plans/{p['id']}", json={
+        "name": "Kế hoạch ngày 22/08 (sửa)",
+        "direction": "buy",
+        "strategy": "Breakout khung H1",
+        "targetProfit": 1500, "maxDrawdown": 700, "size": 0.8,
+        "timeStart": "09:00", "timeEnd": "12:00",
+        "maxTradesPerHour": 1, "maxTrades": 4, "maxLosses": 2,
+    })
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["name"] == "Kế hoạch ngày 22/08 (sửa)"
+    assert body["direction"] == "buy"
+    assert body["symbolCode"] == "XAU/USD"
+    assert body["daily"]["targetProfit"] == 1500.0
+    assert body["daily"]["timeStart"] == "09:00"
+
+
+def test_patch_full_monthly_edit_form(auth):
+    p = auth.post("/api/v1/plans", json=_monthly_body()).json()
+    resp = auth.patch(f"/api/v1/plans/{p['id']}", json={
+        "name": "Kế hoạch tháng 08/2026 (sửa)",
+        "direction": "sell",
+        "strategy": "Đảo chiều",
+        "startCapital": 60000, "endCapital": 66000,
+        "dailyTarget": 400, "dailyMaxDrawdown": 200, "maxSize": 3,
+        "allocation": "XAU/USD, NAS100",
+    })
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["name"] == "Kế hoạch tháng 08/2026 (sửa)"
+    assert body["monthly"]["endCapital"] == 66000.0
+    assert body["monthly"]["allocation"] == "XAU/USD, NAS100"

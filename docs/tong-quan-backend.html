@@ -890,13 +890,11 @@ floating = round(sign * (quote_mid - open_price) * size * contract_size, 2)</pre
         <tr><td class="m">409</td><td class="k m">plan_already_active</td><td><span class="sev sev-block"><i></i>Khối</span></td><td class="m">/plans/:id/activate</td></tr>
         <tr><td class="m">409</td><td class="k m">plan_is_active</td><td><span class="sev sev-block"><i></i>Khối</span></td><td class="m">DELETE /plans/:id</td></tr>
         <tr><td class="m">409</td><td class="k m">plan_has_trades</td><td><span class="sev sev-block"><i></i>Khối</span></td><td class="m">DELETE /plans/:id</td></tr>
-        <tr><td class="m">409</td><td class="k m">plan_period_overlaps</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">POST · PATCH /plans</td></tr>
         <tr><td class="m">409</td><td class="k m">trade_already_closed</td><td><span class="sev sev-block"><i></i>Khối</span></td><td class="m">PUT /trades/:id/close</td></tr>
         <tr><td class="m">413</td><td class="k m">range_too_large</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">/reports</td></tr>
         <tr><td class="m">422</td><td class="k m">validation_failed</td><td><span class="sev sev-field"><i></i>Trường</span></td><td>Mọi endpoint có body — kèm <code>details[]</code></td></tr>
         <tr><td class="m">422</td><td class="k m">weak_password</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">/auth/change-password</td></tr>
         <tr><td class="m">422</td><td class="k m">password_reused</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">/auth/change-password</td></tr>
-        <tr><td class="m">422</td><td class="k m">allocation_must_total_100</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">POST · PATCH /plans (tháng)</td></tr>
         <tr><td class="m">422</td><td class="k m">symbol_inactive</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">/plans · /trades</td></tr>
         <tr><td class="m">422</td><td class="k m">end_capital_must_exceed_start</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">/plans (tháng)</td></tr>
         <tr><td class="m">422</td><td class="k m">time_end_must_follow_start</td><td><span class="sev sev-field"><i></i>Trường</span></td><td class="m">/plans (ngày)</td></tr>

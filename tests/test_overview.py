@@ -61,7 +61,7 @@ def test_no_active_daily_plan_but_monthly_active_still_null(auth):
         "effectiveFrom": "2026-08-01", "effectiveTo": "2026-08-31", "strategy": "",
         "startCapital": 50000, "endCapital": 57000,
         "dailyTarget": 350, "dailyMaxDrawdown": 180, "maxSize": 2,
-        "allocation": [{"symbolCode": "XAU/USD", "weight": 1.0}],
+        "allocation": "XAU/USD",
     }).json()
     auth.post(f"/api/v1/plans/{monthly['id']}/activate")
 

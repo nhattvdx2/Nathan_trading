@@ -1,8 +1,6 @@
 """Kế hoạch giao dịch — docs/api-plans.html.
 
-Nhóm nhiều luật nghiệp vụ nhất trong hệ thống. Ba điểm mấu chốt:
-- Ghi trong POST /plans chạy trong một transaction (kiểm mã, trùng khoảng,
-  tổng phân bổ, rồi mới chèn ba bảng).
+Nhóm nhiều luật nghiệp vụ nhất trong hệ thống. Hai điểm mấu chốt:
 - Kích hoạt dựa vào chỉ mục một phần ux_plans_one_active để thắng cuộc đua
   giữa hai request đồng thời — service bắt IntegrityError và dịch nó.
 - tradeCount luôn là COUNT(*) tính lại, không phải cột lưu sẵn.
@@ -20,8 +18,6 @@ from app.core.security import new_id
 from app.db.connection import transaction
 from app.repositories import plan_repo, symbol_repo
 
-ALLOCATION_TOLERANCE = 0.0001
-
 
 # --------------------------------------------------------------------- output
 
@@ -38,14 +34,14 @@ def _shape_daily(row: sqlite3.Row) -> dict:
     }
 
 
-def _shape_monthly(row: sqlite3.Row, allocation: list[sqlite3.Row]) -> dict:
+def _shape_monthly(row: sqlite3.Row) -> dict:
     return {
         "start_capital": money(row["start_capital"]),
         "end_capital": money(row["end_capital"]),
         "daily_target": money(row["daily_target"]),
         "daily_max_drawdown": money(row["daily_max_drawdown"]),
         "max_size": row["max_size"],
-        "allocation": [{"symbol_code": a["symbol_code"], "weight": a["weight"]} for a in allocation],
+        "allocation": row["allocation"],
     }
 
 
@@ -73,7 +69,7 @@ def _shape_plan(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
     else:
         monthly = plan_repo.get_monthly(conn, row["id"])
         if monthly is not None:
-            out["monthly"] = _shape_monthly(monthly, plan_repo.get_allocations(conn, row["id"]))
+            out["monthly"] = _shape_monthly(monthly)
     return out
 
 
@@ -130,24 +126,6 @@ def _validate_monthly_fields(m: dict) -> None:
         )
 
 
-def _check_overlap(conn: sqlite3.Connection, account_id: str, body: dict, exclude_id: str = "") -> None:
-    conflict = plan_repo.find_overlap(
-        conn,
-        account_id=account_id,
-        timeframe=body["timeframe"],
-        symbol_code=body["symbol_code"],
-        effective_from=body["effective_from"],
-        effective_to=body["effective_to"],
-        exclude_id=exclude_id,
-    )
-    if conflict is not None:
-        raise AppError(
-            "plan_period_overlaps", 409, field="effectiveFrom",
-            message=f"overlaps plan {conflict['id']}",
-            params={"name": conflict["name"]},
-        )
-
-
 def create(conn: sqlite3.Connection, account_id: str, body: dict, now: datetime) -> dict:
     if body["timeframe"] == "daily":
         _validate_daily_fields(body)
@@ -155,19 +133,6 @@ def create(conn: sqlite3.Connection, account_id: str, body: dict, now: datetime)
         _validate_monthly_fields(body)
 
     _check_symbol(conn, body["symbol_code"], "symbolCode")
-
-    if body["timeframe"] == "monthly":
-        for allocation in body["allocation"]:
-            _check_symbol(conn, allocation["symbol_code"], "allocation")
-        total = sum(a["weight"] for a in body["allocation"])
-        if abs(total - 1.0) > ALLOCATION_TOLERANCE:
-            raise AppError(
-                "allocation_must_total_100", 422, field="allocation",
-                message=f"allocation totals {total}",
-                params={"actual": round(total, 4)},
-            )
-
-    _check_overlap(conn, account_id, body)
 
     plan_id = new_id()
     with transaction(conn):
@@ -188,7 +153,6 @@ def create(conn: sqlite3.Connection, account_id: str, body: dict, now: datetime)
             plan_repo.insert_daily(conn, plan_id, body)
         else:
             plan_repo.insert_monthly(conn, plan_id, body)
-            plan_repo.insert_allocations(conn, plan_id, body["allocation"])
 
     return get(conn, account_id, plan_id)
 
@@ -207,7 +171,7 @@ _DAILY_FIELDS = {
     "max_trades_per_hour", "max_trades", "max_losses",
 }
 _MONTHLY_FIELDS = {
-    "start_capital", "end_capital", "daily_target", "daily_max_drawdown", "max_size",
+    "start_capital", "end_capital", "daily_target", "daily_max_drawdown", "max_size", "allocation",
 }
 _PLAN_FIELDS = {"name", "direction", "strategy", "effective_from", "effective_to"}
 
@@ -236,16 +200,6 @@ def patch(conn: sqlite3.Connection, account_id: str, plan_id: str, fields: dict,
     plan_level = {k: v for k, v in fields.items() if k in _PLAN_FIELDS or k == "status" or k == "activated_at"}
     daily_level = {k: v for k, v in fields.items() if k in _DAILY_FIELDS}
     monthly_level = {k: v for k, v in fields.items() if k in _MONTHLY_FIELDS}
-    allocation = fields.get("allocation")
-
-    if ("effective_from" in plan_level or "effective_to" in plan_level):
-        merged = {
-            "timeframe": current["timeframe"],
-            "symbol_code": current["symbol_code"],
-            "effective_from": plan_level.get("effective_from", current["effective_from"]),
-            "effective_to": plan_level.get("effective_to", current["effective_to"]),
-        }
-        _check_overlap(conn, account_id, merged, exclude_id=plan_id)
 
     if daily_level and current["timeframe"] == "daily":
         existing_daily = plan_repo.get_daily(conn, plan_id)
@@ -255,17 +209,6 @@ def patch(conn: sqlite3.Connection, account_id: str, plan_id: str, fields: dict,
         existing_monthly = plan_repo.get_monthly(conn, plan_id)
         _validate_monthly_fields({**dict(existing_monthly), **monthly_level})
 
-    if allocation is not None:
-        total = sum(a["weight"] for a in allocation)
-        if abs(total - 1.0) > ALLOCATION_TOLERANCE:
-            raise AppError(
-                "allocation_must_total_100", 422, field="allocation",
-                message=f"allocation totals {total}",
-                params={"actual": round(total, 4)},
-            )
-        for a in allocation:
-            _check_symbol(conn, a["symbol_code"], "allocation")
-
     with transaction(conn):
         if plan_level:
             plan_repo.update_plan(conn, account_id, plan_id, plan_level)
@@ -273,9 +216,6 @@ def patch(conn: sqlite3.Connection, account_id: str, plan_id: str, fields: dict,
             plan_repo.update_daily(conn, plan_id, daily_level)
         if monthly_level:
             plan_repo.update_monthly(conn, plan_id, monthly_level)
-        if allocation is not None:
-            plan_repo.delete_allocations(conn, plan_id)
-            plan_repo.insert_allocations(conn, plan_id, allocation)
 
     return get(conn, account_id, plan_id)
 
