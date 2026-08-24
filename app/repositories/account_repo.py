@@ -56,6 +56,24 @@ def insert_cash_flow(
     )
 
 
+def update_cash_flow(
+    conn: sqlite3.Connection,
+    account_id: str,
+    flow_id: str,
+    *,
+    occurred_at: str,
+    direction: str,
+    amount: float,
+    note: str | None,
+) -> int:
+    cur = conn.execute(
+        "UPDATE cash_flows SET occurred_at = ?, direction = ?, amount = ?, note = ? "
+        "WHERE account_id = ? AND id = ?",
+        (occurred_at, direction, amount, note, account_id, flow_id),
+    )
+    return cur.rowcount
+
+
 def get_cash_flow(conn: sqlite3.Connection, account_id: str, flow_id: str) -> sqlite3.Row | None:
     return conn.execute(
         "SELECT * FROM cash_flows WHERE account_id = ? AND id = ?", (account_id, flow_id)

@@ -50,6 +50,14 @@ def create_cash_flow(body: CashFlowIn, ctx: RequestContext = Depends(get_context
     )
 
 
+@router.put("/cash-flows/{flow_id}", response_model=CashFlowOut)
+def update_cash_flow(flow_id: str, body: CashFlowIn, ctx: RequestContext = Depends(get_context)) -> dict:
+    return account_service.update_cash_flow(
+        ctx.db, ctx.account_id, flow_id, occurred_at=body.occurred_at, direction=body.direction,
+        amount=body.amount, note=body.note, now=ctx.now,
+    )
+
+
 @router.delete("/cash-flows/{flow_id}", status_code=204, response_model=None)
 def delete_cash_flow(flow_id: str, ctx: RequestContext = Depends(get_context)) -> None:
     account_service.delete_cash_flow(ctx.db, ctx.account_id, flow_id)

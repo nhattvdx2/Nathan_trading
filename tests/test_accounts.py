@@ -82,6 +82,41 @@ def test_delete_cash_flow(auth):
     assert missing.status_code == 404
 
 
+def test_update_cash_flow(auth):
+    created = auth.post("/api/v1/cash-flows", json={
+        "occurredAt": "2026-01-01T00:00:00Z", "direction": "deposit", "amount": 100,
+    }).json()
+    resp = auth.put(f"/api/v1/cash-flows/{created['id']}", json={
+        "occurredAt": "2026-01-02T00:00:00Z", "direction": "withdraw", "amount": 250,
+    })
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["direction"] == "withdraw"
+    assert body["amount"] == 250.0
+    assert body["occurredAt"] == "2026-01-02T00:00:00Z"
+
+    account = auth.get("/api/v1/account").json()
+    assert account["breakdown"]["netCashFlow"] == -250.0
+
+
+def test_update_cash_flow_not_found(auth):
+    resp = auth.put("/api/v1/cash-flows/does-not-exist", json={
+        "occurredAt": "2026-01-01T00:00:00Z", "direction": "deposit", "amount": 100,
+    })
+    assert resp.status_code == 404
+    assert resp.json()["error"]["code"] == "cash_flow_not_found"
+
+
+def test_update_cash_flow_future_date_rejected(auth):
+    created = auth.post("/api/v1/cash-flows", json={
+        "occurredAt": "2026-01-01T00:00:00Z", "direction": "deposit", "amount": 100,
+    }).json()
+    resp = auth.put(f"/api/v1/cash-flows/{created['id']}", json={
+        "occurredAt": "2099-01-01T00:00:00Z", "direction": "deposit", "amount": 100,
+    })
+    assert resp.status_code == 422
+
+
 def test_cash_flow_list_summary(auth):
     auth.post("/api/v1/cash-flows", json={"occurredAt": "2026-01-01T00:00:00Z", "direction": "deposit", "amount": 300})
     auth.post("/api/v1/cash-flows", json={"occurredAt": "2026-01-02T00:00:00Z", "direction": "withdraw", "amount": 100})

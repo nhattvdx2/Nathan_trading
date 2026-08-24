@@ -107,6 +107,36 @@ def create_cash_flow(
     }
 
 
+def update_cash_flow(
+    conn: sqlite3.Connection, account_id: str, flow_id: str, *, occurred_at: str, direction: str,
+    amount: float, note: str | None, now: datetime,
+) -> dict:
+    from app.core.i18n import parse_iso
+
+    occurred = parse_iso(occurred_at)
+    if occurred > now:
+        raise AppError(
+            "validation_failed", 422, field="occurredAt",
+            message=f"occurredAt {occurred_at} is in the future",
+        )
+
+    updated = account_repo.update_cash_flow(
+        conn, account_id, flow_id, occurred_at=iso_utc(occurred), direction=direction,
+        amount=amount, note=note,
+    )
+    if updated == 0:
+        raise AppError("cash_flow_not_found", 404, message=f"cash flow {flow_id} not found")
+
+    row = account_repo.get_cash_flow(conn, account_id, flow_id)
+    return {
+        "id": row["id"],
+        "occurred_at": row["occurred_at"],
+        "direction": row["direction"],
+        "amount": money(row["amount"]),
+        "note": row["note"],
+    }
+
+
 def delete_cash_flow(conn: sqlite3.Connection, account_id: str, flow_id: str) -> None:
     if account_repo.delete_cash_flow(conn, account_id, flow_id) == 0:
         raise AppError("cash_flow_not_found", 404, message=f"cash flow {flow_id} not found")
