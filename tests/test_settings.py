@@ -12,6 +12,7 @@ def test_defaults_when_untouched(auth):
         "accent": "#2F6BFF",
         "riskPerTrade": 0.015,
         "targetRr": 2,
+        "improvementNote": None,
     }
 
 
@@ -48,3 +49,25 @@ def test_write_then_read_consistent(auth):
     body = auth.get("/api/v1/settings").json()
     assert body["locale"] == "en"
     assert body["targetRr"] == 3
+
+
+def test_improvement_note_create_edit_delete(auth):
+    created = auth.put("/api/v1/settings", json={"improvementNote": "Thêm bộ lọc theo mã"})
+    assert created.json()["improvementNote"] == "Thêm bộ lọc theo mã"
+
+    edited = auth.put("/api/v1/settings", json={"improvementNote": "Thêm bộ lọc theo mã và theo plan"})
+    assert edited.json()["improvementNote"] == "Thêm bộ lọc theo mã và theo plan"
+
+    deleted = auth.put("/api/v1/settings", json={"improvementNote": None})
+    assert deleted.json()["improvementNote"] is None
+
+
+def test_improvement_note_blank_string_normalizes_to_null(auth):
+    auth.put("/api/v1/settings", json={"improvementNote": "  "})
+    body = auth.get("/api/v1/settings").json()
+    assert body["improvementNote"] is None
+
+
+def test_improvement_note_too_long_rejected(auth):
+    resp = auth.put("/api/v1/settings", json={"improvementNote": "x" * 2001})
+    assert resp.status_code == 422

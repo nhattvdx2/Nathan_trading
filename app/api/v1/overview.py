@@ -14,5 +14,5 @@ router = APIRouter(tags=["overview"])
 @router.get("/overview", response_model=OverviewOut)
 def get_overview(ctx: RequestContext = Depends(get_context), providers=Depends(get_providers)) -> dict:
     return overview_service.get_overview(
-        ctx.db, ctx.account_id, ctx.locale, ctx.tz, ctx.now, provider=providers.ai
+        ctx.db, ctx.account_id, ctx.tz, ctx.now, price_provider=providers.price,
     )

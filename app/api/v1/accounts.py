@@ -6,7 +6,7 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, Query
 
-from app.api.deps import RequestContext, get_context
+from app.api.deps import RequestContext, get_context, get_providers
 from app.core.errors import AppError
 from app.core.i18n import range_bounds
 from app.schemas.accounts import AccountOut, CashFlowIn, CashFlowListOut, CashFlowOut
@@ -18,8 +18,8 @@ _DIRECTION_WHITELIST = {"deposit", "withdraw"}
 
 
 @router.get("/account", response_model=AccountOut)
-def get_account(ctx: RequestContext = Depends(get_context)) -> dict:
-    return account_service.get_account(ctx.db, ctx.account_id, ctx.now)
+def get_account(ctx: RequestContext = Depends(get_context), providers=Depends(get_providers)) -> dict:
+    return account_service.get_account(ctx.db, ctx.account_id, ctx.now, price_provider=providers.price)
 
 
 @router.get("/cash-flows", response_model=CashFlowListOut)

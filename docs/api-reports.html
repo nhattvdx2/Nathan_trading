@@ -456,9 +456,9 @@ SELECT strftime('%Y-%m', closed_at, :tz_offset) AS bucket_key,
   <p><code>balance</code> là tổng dồn: điểm trước cộng <code>delta</code> của điểm này. <strong>Điểm neo mang số dư tại biên trái</strong> — vốn ban đầu cộng mọi sự kiện <em>trước</em> khoảng đang xem. Không có nó, đường cong bắt đầu từ 0 và người xem tưởng tài khoản mới mở.</p>
 
   <div class="note warn">
-    <div class="note-label">Đường cong lịch sử không cộng P&amp;L trôi</div>
+    <div class="note-label">Đường cong lịch sử không cộng P&amp;L trôi — và <code>equity</code> giờ cũng vậy</div>
     <p>Chuỗi này dựng từ các sự kiện đã chốt. P&amp;L trôi của một thời điểm trong quá khứ không tồn tại — báo giá lúc đó không được lưu lại, và bịa ra bằng giá hiện tại là vẽ một đường cong chưa từng xảy ra.</p>
-    <p>Hệ quả: khi có lệnh đang mở, <strong>điểm cuối của đường cong nhỏ hơn <code>equity</code> ở thẻ Tổng quan</strong>, đúng bằng <code>floatingPnl</code>. Đó là hành vi đúng và test phải khẳng định đúng như vậy — chứ không phải khẳng định hai số bằng nhau.</p>
+    <p><code>equity</code> ở thẻ Tổng quan (<a href="./api-accounts.html">Tài khoản</a>) cũng không còn cộng <code>floatingPnl</code> nữa — chỉ đổi khi một lệnh thực sự đóng. Vì vậy <strong>điểm cuối của đường cong luôn bằng <code>equity</code></strong>, kể cả khi có lệnh đang mở; test phải khẳng định chúng bằng nhau, không phải lệch nhau đúng bằng <code>floatingPnl</code> như thiết kế cũ.</p>
   </div>
 
   <h3>Giới hạn số điểm</h3>
@@ -546,7 +546,7 @@ SELECT strftime('%Y-%m', closed_at, :tz_offset) AS bucket_key,
   <ul>
     <li>Tài khoản trống → 200, bốn thẻ bằng 0, <code>avgWin</code> và <code>avgLoss</code> là <code>null</code>, các mảng nhóm vẫn có đủ 12 phần tử.</li>
     <li>Tổng <code>pnlByBucket</code> = tổng <code>bySymbol</code> = <code>cards.totalPnl</code>.</li>
-    <li>Điểm cuối <code>equity</code> = <code>GET /account</code> khi không có lệnh mở; lệch đúng <code>floatingPnl</code> khi có.</li>
+    <li>Điểm cuối <code>equity</code> = <code>GET /account</code> — luôn luôn, kể cả khi có lệnh đang mở với báo giá khác giá vào lệnh.</li>
     <li>Điểm neo đầu chuỗi mang số dư <em>trước</em> khoảng, không phải 0.</li>
     <li>Khoản nạp giữa khoảng → một điểm <code>equity</code> với <code>positions</code> rỗng và <code>delta</code> bằng số tiền.</li>
     <li>Lệnh đóng 23:30 UTC ngày 31/7 với <code>X-Timezone: Asia/Ho_Chi_Minh</code> → thuộc nhóm <code>2026-08</code>. Cùng dữ liệu với <code>UTC</code> → thuộc <code>2026-07</code>.</li>

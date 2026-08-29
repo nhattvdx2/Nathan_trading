@@ -8,6 +8,7 @@ from app.schemas.common import ApiModel, StrictApiModel
 
 TIME_PATTERN = r"^([01]\d|2[0-3]):[0-5]\d$"
 DATE_PATTERN = r"^\d{4}-\d{2}-\d{2}$"
+DATETIME_PATTERN = r"^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:[0-5]\dZ$"
 
 
 # --------------------------------------------------------------------------- ra
@@ -19,8 +20,9 @@ class PlanDailyOut(ApiModel):
     time_start: str  # giờ địa phương của kế hoạch, KHÔNG quy đổi
     time_end: str
     max_trades_per_hour: int
-    max_trades: int
+    max_positions: int
     max_losses: int
+    max_size: float
 
 
 class PlanMonthlyOut(ApiModel):
@@ -30,6 +32,20 @@ class PlanMonthlyOut(ApiModel):
     daily_max_drawdown: float
     max_size: float
     allocation: str
+
+
+class PlanResultOut(ApiModel):
+    """Chỉ có mặt khi kế hoạch ngày đã done/cancelled — xem plan_service._compute_result."""
+
+    positions: int
+    orders: int
+    win_count: int
+    loss_count: int
+    achieved_pnl: float
+    avg_trade_seconds: float | None
+    total_seconds: float | None
+    rest_seconds: float | None
+    verdict: Literal["pass", "fail"] | None
 
 
 class PlanOut(ApiModel):
@@ -49,20 +65,39 @@ class PlanOut(ApiModel):
     effective_from: str
     effective_to: str
     activated_at: str | None
+    started_at: str | None
+    ended_at: str | None
+    started_capital: float | None
     created_at: str
     trade_count: int
     daily: PlanDailyOut | None = None
     monthly: PlanMonthlyOut | None = None
+    result: PlanResultOut | None = None
 
 
 class PlanListOut(ApiModel):
     items: list[PlanOut]
 
 
+class PlanMonthlyStageOut(ApiModel):
+    """Một nút trên thanh lịch sử "giai đoạn" — xem plan_service.monthly_stage_history."""
+
+    id: str
+    name: str
+    status: str
+    stage: int
+    achieved_pnl: float | None
+
+
+class PlanMonthlyStageHistoryOut(ApiModel):
+    items: list[PlanMonthlyStageOut]
+
+
 class PlanRef(ApiModel):
     id: str
     status: str
     activated_at: str | None = None
+    started_capital: float | None = None
 
 
 class ActivateOut(ApiModel):
@@ -91,8 +126,9 @@ class PlanCreateDaily(PlanCreateBase):
     time_start: str = Field(pattern=TIME_PATTERN)
     time_end: str = Field(pattern=TIME_PATTERN)
     max_trades_per_hour: int = Field(ge=1)
-    max_trades: int = Field(ge=1)
+    max_positions: int = Field(ge=1)
     max_losses: int = Field(ge=1)
+    max_size: float = Field(gt=0)
 
 
 class PlanCreateMonthly(PlanCreateBase):
@@ -124,6 +160,11 @@ class PlanPatch(StrictApiModel):
     effective_to: str | None = Field(default=None, pattern=DATE_PATTERN)
     status: Literal["pending", "done", "cancelled"] | None = None
 
+    # mốc thời gian thực tế — chỉ sửa được khi kế hoạch đã done/cancelled,
+    # xem plan_service.patch()
+    started_at: str | None = Field(default=None, pattern=DATETIME_PATTERN)
+    ended_at: str | None = Field(default=None, pattern=DATETIME_PATTERN)
+
     # khối ngày
     target_profit: float | None = Field(default=None, gt=0)
     max_drawdown: float | None = Field(default=None, gt=0)
@@ -131,7 +172,7 @@ class PlanPatch(StrictApiModel):
     time_start: str | None = Field(default=None, pattern=TIME_PATTERN)
     time_end: str | None = Field(default=None, pattern=TIME_PATTERN)
     max_trades_per_hour: int | None = Field(default=None, ge=1)
-    max_trades: int | None = Field(default=None, ge=1)
+    max_positions: int | None = Field(default=None, ge=1)
     max_losses: int | None = Field(default=None, ge=1)
 
     # khối tháng

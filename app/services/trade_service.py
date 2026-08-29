@@ -15,6 +15,7 @@ from app.core.i18n import day_bounds, iso_utc, parse_iso, range_bounds
 from app.core.money import floating_pnl, money, ratio, realized_pnl
 from app.core.security import new_id
 from app.repositories import plan_repo, symbol_repo, trade_repo
+from app.services import price_feed_service
 
 DEFAULT_HISTORY_DAYS = 90
 STALE_AFTER_SECONDS = 120
@@ -39,6 +40,8 @@ def _shape_closed(row: sqlite3.Row) -> dict:
         "closed_at": row["closed_at"],
         "plan_id": row["plan_id"],
         "note": row["note"],
+        "is_good": bool(row["is_good"]),
+        "parent_trade_id": row["parent_trade_id"],
     }
 
 
@@ -61,6 +64,8 @@ def _shape_open(row: sqlite3.Row) -> dict:
         "opened_at": row["opened_at"],
         "plan_id": row["plan_id"],
         "note": row["note"],
+        "is_good": bool(row["is_good"]),
+        "parent_trade_id": row["parent_trade_id"],
     }
 
 
@@ -112,7 +117,10 @@ def list_closed(
     }
 
 
-def list_open(conn: sqlite3.Connection, account_id: str, now: datetime) -> dict:
+def list_open(
+    conn: sqlite3.Connection, account_id: str, now: datetime, price_provider=None, *, force_refresh: bool = False,
+) -> dict:
+    price_feed_service.ensure_fresh_xauusd_quote(conn, price_provider, now, force=force_refresh)
     rows = trade_repo.list_open(conn, account_id)
 
     total_floating = 0.0
@@ -146,6 +154,25 @@ def list_open(conn: sqlite3.Connection, account_id: str, now: datetime) -> dict:
     }
 
 
+def list_initial_trades(conn: sqlite3.Connection, account_id: str) -> dict:
+    """Nguồn cho ô chọn "lệnh cha" — mọi lệnh khởi đầu (không phải lệnh nhồi thêm)."""
+    rows = trade_repo.list_initial(conn, account_id)
+    return {
+        "items": [
+            {
+                "id": r["id"],
+                "symbol_code": r["symbol_code"],
+                "direction": r["direction"],
+                "size": r["size"],
+                "open_price": r["open_price"],
+                "opened_at": r["opened_at"],
+                "closed_at": r["closed_at"],
+            }
+            for r in rows
+        ],
+    }
+
+
 def get_open_or_closed(conn: sqlite3.Connection, account_id: str, trade_id: str) -> dict:
     row = trade_repo.get(conn, account_id, trade_id)
     if row is None:
@@ -164,6 +191,29 @@ def _check_plan(conn: sqlite3.Connection, account_id: str, plan_id: str) -> None
         raise AppError("plan_not_found", 404, field="planId", message=f"plan {plan_id} not found")
 
 
+def _check_parent_trade(
+    conn: sqlite3.Connection, account_id: str, parent_id: str, *, trade_id: str | None = None,
+) -> None:
+    """Lệnh cha phải tồn tại, chính nó là lệnh khởi đầu (không có cha), và
+
+    không phải chính lệnh đang sửa — giữ cây quan hệ đúng hai tầng: khởi đầu
+    → nhồi thêm, không có nhồi thêm của nhồi thêm.
+    """
+    if trade_id is not None and parent_id == trade_id:
+        raise AppError(
+            "validation_failed", 422, field="parentTradeId",
+            message="a trade cannot be its own parent",
+        )
+    parent = trade_repo.get(conn, account_id, parent_id)
+    if parent is None:
+        raise AppError("trade_not_found", 404, field="parentTradeId", message=f"trade {parent_id} not found")
+    if parent["parent_trade_id"] is not None:
+        raise AppError(
+            "parent_must_be_initial", 422, field="parentTradeId",
+            message=f"trade {parent_id} is itself an add-on trade",
+        )
+
+
 def open_trade(conn: sqlite3.Connection, account_id: str, body: dict, now: datetime) -> dict:
     """Vắng closePrice/closedAt → mở lệnh sống. Cả hai có mặt → ghi tay một
 
@@ -180,8 +230,19 @@ def open_trade(conn: sqlite3.Connection, account_id: str, body: dict, now: datet
     if opened_at > now:
         raise AppError("validation_failed", 422, field="openedAt", message="openedAt is in the future")
 
-    if body.get("plan_id"):
-        _check_plan(conn, account_id, body["plan_id"])
+    plan_id = body.get("plan_id")
+    if plan_id:
+        _check_plan(conn, account_id, plan_id)
+    else:
+        # Không gửi plan_id → tự gán vào kế hoạch ngày đang active cùng mã,
+        # nếu lệnh mở SAU lúc kế hoạch đó được kích hoạt. Không tự gán lệnh
+        # backdate từ trước khi active — xem docs/api-plans.html § kích hoạt.
+        active_plan = plan_repo.get_active_daily(conn, account_id, body["symbol_code"])
+        if active_plan is not None and iso_utc(opened_at) >= active_plan["activated_at"]:
+            plan_id = active_plan["id"]
+
+    if body.get("parent_trade_id"):
+        _check_parent_trade(conn, account_id, body["parent_trade_id"])
 
     close_price = body.get("close_price")
     closed_at_raw = body.get("closed_at")
@@ -208,7 +269,7 @@ def open_trade(conn: sqlite3.Connection, account_id: str, body: dict, now: datet
         {
             "id": trade_id,
             "account_id": account_id,
-            "plan_id": body.get("plan_id"),
+            "plan_id": plan_id,
             "symbol_code": body["symbol_code"],
             "direction": body["direction"],
             "size": body["size"],
@@ -222,6 +283,8 @@ def open_trade(conn: sqlite3.Connection, account_id: str, body: dict, now: datet
             "fee": body.get("fee", 0.0),
             "contract_size": symbol["contract_size"],  # CHỤP LẠI lúc mở
             "note": body.get("note"),
+            "is_good": body.get("is_good", True),
+            "parent_trade_id": body.get("parent_trade_id"),
         },
     )
     return get_open_or_closed(conn, account_id, trade_id)
@@ -248,7 +311,7 @@ def close_trade(conn: sqlite3.Connection, account_id: str, trade_id: str, body: 
     updated = trade_repo.close(
         conn, account_id, trade_id,
         close_price=body["close_price"], closed_at=iso_utc(closed_at), pnl=pnl, fee=fee,
-        note=body.get("note"),
+        note=body.get("note"), is_good=body.get("is_good"),
     )
     if updated == 0:
         raise AppError("trade_already_closed", 409, message=f"trade {trade_id} already closed")
@@ -257,7 +320,7 @@ def close_trade(conn: sqlite3.Connection, account_id: str, trade_id: str, body: 
 
 # --------------------------------------------------------------------- sửa/xoá
 
-_DIRECT_FIELDS = {"note", "stop_loss", "take_profit", "fee", "plan_id"}
+_DIRECT_FIELDS = {"note", "is_good", "stop_loss", "take_profit", "fee", "plan_id", "parent_trade_id"}
 _RECALC_OPEN_FIELDS = {"open_price", "size", "direction", "opened_at"}
 _RECALC_CLOSE_FIELDS = {"close_price", "closed_at"}
 
@@ -269,6 +332,14 @@ def patch_trade(conn: sqlite3.Connection, account_id: str, trade_id: str, fields
 
     if fields.get("plan_id"):
         _check_plan(conn, account_id, fields["plan_id"])
+
+    if fields.get("parent_trade_id"):
+        if trade_repo.has_children(conn, account_id, trade_id):
+            raise AppError(
+                "validation_failed", 422, field="parentTradeId",
+                message=f"trade {trade_id} already has add-on trades of its own",
+            )
+        _check_parent_trade(conn, account_id, fields["parent_trade_id"], trade_id=trade_id)
 
     touches_close_only = bool(_RECALC_CLOSE_FIELDS & fields.keys()) and row["closed_at"] is None
     if touches_close_only:
@@ -307,3 +378,14 @@ def session_count(conn: sqlite3.Connection, account_id: str, tz, now: datetime) 
     since, _ = day_bounds(today, tz)
     count = trade_repo.session_count(conn, account_id, since)
     return count, since
+
+
+def list_entered_today(conn: sqlite3.Connection, account_id: str, tz, now: datetime) -> dict:
+    """Chi tiết đứng sau thẻ "LỆNH ĐÃ VÀO" ở Tổng quan — CÙNG điều kiện với
+    `session_count` (mở từ đầu ngày hôm nay, giờ địa phương), nhưng trả về cả
+    dòng lệnh (mở lẫn đóng) thay vì chỉ đếm."""
+    today = now.astimezone(tz).date()
+    since, _ = day_bounds(today, tz)
+    rows = trade_repo.list_entered_since(conn, account_id, since)
+    items = [_shape_closed(r) if r["closed_at"] is not None else _shape_open(r) for r in rows]
+    return {"items": items, "since": since}

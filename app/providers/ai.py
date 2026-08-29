@@ -1,6 +1,6 @@
 """Provider phân tích AI — dùng cho khối "AI phân tích thị trường" (scope
-market, người dùng bấm Làm mới) và cho guidance ở /overview (scope strategy,
-tự sinh một lần mỗi ngày). Cùng endpoint chat completions với translation.py.
+market, người dùng bấm Làm mới). Cùng endpoint chat completions với
+translation.py.
 """
 
 from __future__ import annotations
@@ -17,13 +17,12 @@ _VERDICTS = {"match", "partial_match", "mismatch", "no_data"}
 
 class AiProvider:
     def __init__(
-        self, *, api_key: str, api_url: str, model: str, timeout: float = 20.0, guidance_timeout: float = 5.0
+        self, *, api_key: str, api_url: str, model: str, timeout: float = 20.0
     ) -> None:
         self.api_key = api_key
         self.api_url = api_url
         self.model = model
         self.timeout = timeout
-        self.guidance_timeout = guidance_timeout
 
     @property
     def configured(self) -> bool:
@@ -82,19 +81,5 @@ class AiProvider:
             "verdict": verdict,
             "summary": str(result.get("summary", "")),
             "impacts": result.get("impacts", []),
-            "model": self.model,
-        }
-
-    def guidance(self, *, active_plan: dict, locale: str) -> dict:
-        lang_name = "Vietnamese" if locale == "vi" else "English"
-        system = (
-            f"You are a trading coach. Given the active plan and its progress, write two short "
-            f"paragraphs of execution guidance in {lang_name}: what to do with the current trade, "
-            f'and what to do after it closes. Reply with valid JSON shaped {{"current":"...","after":"..."}}.'
-        )
-        result = self._chat(system, {"plan": active_plan}, self.guidance_timeout)
-        return {
-            "current": str(result.get("current", "")),
-            "after": str(result.get("after", "")),
             "model": self.model,
         }

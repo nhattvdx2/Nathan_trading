@@ -41,7 +41,12 @@ class Settings(BaseSettings):
     )
     provider_timeout: float = 15.0
     ai_timeout: float = 20.0
-    guidance_timeout: float = 5.0
+
+    # Báo giá XAU/USD tự động (thay nhập tay) — nguồn miễn phí, không cần khoá,
+    # nên mặc định TẮT: bật rõ ràng qua env, không để test/máy dev vô tình gọi
+    # mạng thật. Xem app/services/price_feed_service.py.
+    quote_feed_enabled: bool = False
+    quote_timeout: float = 3.0
 
     news_retention_days: int = 90
     log_level: str = "INFO"

@@ -44,9 +44,9 @@ def test_plan_isolated_across_accounts(auth, other_account, client):
     plan = auth.post("/api/v1/plans", json={
         "timeframe": "daily", "name": "P1", "symbolCode": "XAU/USD", "direction": "both",
         "effectiveFrom": "2026-08-22", "effectiveTo": "2026-08-22", "strategy": "",
-        "targetProfit": 800, "maxDrawdown": 400, "size": 1.0,
+        "targetProfit": 800, "maxDrawdown": 400, "size": 1.0, "maxSize": 2.0,
         "timeStart": "09:00", "timeEnd": "12:00",
-        "maxTradesPerHour": 1, "maxTrades": 3, "maxLosses": 2,
+        "maxTradesPerHour": 1, "maxPositions": 3, "maxLosses": 2,
     }).json()
 
     other = client.post("/api/v1/auth/login", json={"email": "second@example.com", "password": "second-pass-123"})

@@ -168,6 +168,33 @@ def test_calendar_default_range_is_upcoming(market_auth):
     assert resp.status_code == 200
 
 
+def test_calendar_filters_by_country(market_auth, fake_providers):
+    fake_providers.calendar.events = [
+        {
+            "id": "c_us", "source_key": "tapchiphowall-us", "occurs_at": "2026-08-25T07:30:00Z",
+            "country": "US", "rating": 3, "title": "PMI sản xuất Mỹ", "note": "",
+            "actual": None, "forecast": None, "previous": None,
+        },
+        {
+            "id": "c_fr", "source_key": "tapchiphowall-fr", "occurs_at": "2026-08-25T08:00:00Z",
+            "country": "France", "rating": 2, "title": "CPI Pháp", "note": "",
+            "actual": None, "forecast": None, "previous": None,
+        },
+    ]
+    market_auth.post("/api/v1/market/calendar/refresh")
+
+    # Ngày cố định (không phải "hôm nay" thật) nên phải truyền from/to tường
+    # minh bao trọn 2026-08-25 — khoảng mặc định của GET tính theo ngày chạy
+    # test thật, không phải ngày dữ liệu giả lập.
+    resp = market_auth.get(
+        "/api/v1/market/calendar",
+        params={"country": "US", "from": "2026-08-25", "to": "2026-08-25"},
+    )
+    assert resp.status_code == 200, resp.text
+    items = resp.json()["items"]
+    assert [i["country"] for i in items] == ["US"]
+
+
 def test_get_endpoints_never_touch_providers(market_auth, fake_providers):
     market_auth.get("/api/v1/market/ai-analysis")
     market_auth.get("/api/v1/market/news")

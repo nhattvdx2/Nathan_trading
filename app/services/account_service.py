@@ -1,6 +1,11 @@
 """Tài khoản và dòng vốn — docs/api-accounts.html.
 
-Vốn hiện có không bao giờ là một cột: bốn thành phần cộng lại khi truy vấn.
+Vốn hiện có không bao giờ là một cột: ba thành phần cộng lại khi truy vấn —
+initial_capital + net_cash_flow + realized_pnl. `floating_pnl` (lệnh đang mở,
+chưa chốt) đứng riêng trong breakdown và ở thẻ "Lệnh đang mở", KHÔNG cộng vào
+equity: vốn hiện có chỉ đổi khi một lệnh thực sự đóng, không trồi sụt theo giá
+thị trường của lệnh còn đang chạy.
+
 `quotesStale` bật lên khi có lệnh mở mà chưa từng có báo giá — inner JOIN ở
 account_repo.equity_components làm lệnh đó biến mất khỏi tổng một cách im
 lặng, nên phải tính riêng open_count so với open_with_quote để phát hiện.
@@ -15,17 +20,18 @@ from app.core.errors import AppError
 from app.core.i18n import iso_utc
 from app.core.money import money
 from app.repositories import account_repo
+from app.services import price_feed_service
 
 
-def get_account(conn: sqlite3.Connection, account_id: str, now: datetime) -> dict:
+def get_account(conn: sqlite3.Connection, account_id: str, now: datetime, price_provider=None) -> dict:
+    price_feed_service.ensure_fresh_xauusd_quote(conn, price_provider, now)
+
     account_row = account_repo.get(conn, account_id)
     if account_row is None:
         raise AppError("internal_error", 500, message=f"account {account_id} missing")
 
     parts = account_repo.equity_components(conn, account_id)
-    equity = money(
-        parts["initial_capital"] + parts["net_cash_flow"] + parts["realized_pnl"] + parts["floating_pnl"]
-    )
+    equity = money(parts["initial_capital"] + parts["net_cash_flow"] + parts["realized_pnl"])
     quotes_stale = parts["open_with_quote"] < parts["open_count"]
 
     return {

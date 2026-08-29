@@ -1,4 +1,4 @@
-"""ai_analyses — scope 'market' (khối AI phân tích) và 'strategy' (guidance)."""
+"""ai_analyses — scope 'market' (khối AI phân tích thị trường)."""
 
 from __future__ import annotations
 

@@ -198,6 +198,15 @@ def _cards(conn: sqlite3.Connection, account_id: str, from_utc: str, to_utc: str
     }
 
 
+def _off_bindings(spec: TimeframeSpec, tz_off: str) -> tuple[str, ...]:
+    """`bucket_expr` có thể chứa `:off` nhiều lần (h4 dùng hai `strftime` con) —
+    mỗi lần xuất hiện đổi thành một `?` riêng, nên phải lặp `tz_off` đúng số
+    lần đó, không phải luôn một lần. Thiếu bước này ném
+    `sqlite3.ProgrammingError: Incorrect number of bindings supplied` cho bất
+    kỳ khung nào có nhiều hơn một `:off` (hiện chỉ có "h4")."""
+    return (tz_off,) * spec.bucket_expr.count(":off")
+
+
 def _series(conn, account_id, timeframe: str, from_utc, to_utc, tz, tz_off, *, kind: str) -> list[dict]:
     spec = TIMEFRAMES[timeframe]
     rows = conn.execute(
@@ -211,7 +220,7 @@ def _series(conn, account_id, timeframe: str, from_utc, to_utc, tz, tz_off, *, k
          WHERE account_id = ? AND closed_at IS NOT NULL AND closed_at >= ? AND closed_at < ?
          GROUP BY bucket_key
         """,
-        (tz_off, account_id, from_utc, to_utc),
+        (*_off_bindings(spec, tz_off), account_id, from_utc, to_utc),
     ).fetchall()
     by_key = {r["bucket_key"]: r for r in rows}
 
@@ -245,7 +254,7 @@ def _positions_by_bucket(conn, account_id, spec: TimeframeSpec, from_utc, to_utc
          WHERE account_id = ? AND closed_at IS NOT NULL AND closed_at >= ? AND closed_at < ?
          ORDER BY ABS(pnl - fee) DESC
         """,
-        (tz_off, account_id, from_utc, to_utc),
+        (*_off_bindings(spec, tz_off), account_id, from_utc, to_utc),
     ).fetchall()
     out: dict[str, list[dict]] = {}
     for r in rows:

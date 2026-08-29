@@ -1,7 +1,7 @@
 <header class="masthead">
   <div class="eyebrow">Thiết kế API · nhóm chức năng</div>
   <h1>Kế hoạch giao dịch</h1>
-  <p class="standfirst">Hai khung thời gian với hai bộ trường khác hẳn nhau, mười ba luật kiểm tra, một thao tác đổi hai bản ghi trong cùng một transaction và ba nhánh 409 khi xoá. Nhóm phức tạp nhất của hệ thống về mặt nghiệp vụ.</p>
+  <p class="standfirst">Hai khung thời gian với hai bộ trường khác hẳn nhau, mười bốn luật kiểm tra, một thao tác đổi hai bản ghi trong cùng một transaction và ba nhánh 409 khi xoá. Nhóm phức tạp nhất của hệ thống về mặt nghiệp vụ.</p>
   <div class="facts">
     <div>Router<b>app/api/v1/plans.py</b></div>
     <div>Service<b>plan_service</b></div>
@@ -69,7 +69,7 @@
       "daily": {
         "targetProfit": 800.00, "maxDrawdown": 400.00, "size": 1.0,
         "timeStart": "09:00", "timeEnd": "12:00",   <span class="cm">// giờ địa phương, KHÔNG quy đổi</span>
-        "maxTradesPerHour": 1, "maxTrades": 3, "maxLosses": 2
+        "maxTradesPerHour": 1, "maxTrades": 3, "maxLosses": 2, "maxSize": 2.0
       },
       "tradeCount": 11
     }
@@ -118,7 +118,7 @@
   "strategy": "Breakout khung H4, chỉ vào lệnh khi có nến xác nhận",
   "targetProfit": 1200, "maxDrawdown": 600, "size": 0.5,
   "timeStart": "14:00", "timeEnd": "18:00",
-  "maxTradesPerHour": 2, "maxTrades": 6, "maxLosses": 3
+  "maxTradesPerHour": 2, "maxTrades": 6, "maxLosses": 3, "maxSize": 1.5
 }
 
 <span class="cm">// gửi đi — tab tháng</span>
@@ -153,6 +153,7 @@ class PlanCreateDaily(PlanCreateBase):
     max_trades_per_hour: int = Field(ge=1)
     max_trades: int = Field(ge=1)
     max_losses: int = Field(ge=1)
+    max_size: float = Field(gt=0)   <span class="cm"># trần khối lượng cả vị thế sau khi nhồi lệnh</span>
 
 class PlanCreateMonthly(PlanCreateBase):
     timeframe: Literal["monthly"]
@@ -171,7 +172,7 @@ PlanCreate = Annotated[PlanCreateDaily | PlanCreateMonthly,
     <p>Một model gộp với mười trường <code>| None</code> thì Pydantic không kiểm được gì cả — nó chấp nhận kế hoạch ngày kèm <code>startCapital</code>, và mọi luật “bắt buộc” phải viết tay ở service. Với union có <code>discriminator</code>, <code>timeframe: "daily"</code> kèm <code>startCapital</code> bị từ chối ngay ở tầng schema với thông báo chỉ đúng trường thừa, và mỗi trường của mỗi nhánh đều thật sự bắt buộc.</p>
   </div>
 
-  <h3>Mười ba luật kiểm tra</h3>
+  <h3>Mười bốn luật kiểm tra</h3>
   <div class="tw">
     <table>
       <thead><tr><th>Luật</th><th>Kiểm ở</th><th>Mã lỗi khi vi phạm</th><th>field</th></tr></thead>
@@ -185,6 +186,7 @@ PlanCreate = Annotated[PlanCreateDaily | PlanCreateMonthly,
         <tr><td class="k"><code>timeEnd &gt; timeStart</code></td><td>Pydantic + CHECK</td><td class="m">time_end_must_follow_start</td><td class="m">timeEnd</td></tr>
         <tr><td class="k"><code>maxTrades ≥ maxTradesPerHour</code></td><td>Pydantic + CHECK</td><td class="m">validation_failed</td><td class="m">maxTrades</td></tr>
         <tr><td class="k"><code>maxLosses ≤ maxTrades</code></td><td>Pydantic + CHECK</td><td class="m">validation_failed</td><td class="m">maxLosses</td></tr>
+        <tr><td class="k"><code>maxSize ≥ size</code></td><td><strong>Service</strong></td><td class="m">validation_failed</td><td class="m">maxSize</td></tr>
         <tr><td class="k"><code>endCapital &gt; startCapital</code></td><td>Pydantic + CHECK</td><td class="m">end_capital_must_exceed_start</td><td class="m">endCapital</td></tr>
         <tr><td class="k"><code>allocation</code> bắt buộc, ≤ 10.000 ký tự</td><td>Pydantic</td><td class="m">validation_failed</td><td class="m">allocation</td></tr>
         <tr><td class="k">Mã giao dịch tồn tại</td><td><strong>Service</strong></td><td class="m">symbol_not_found</td><td class="m">symbolCode</td></tr>
@@ -195,7 +197,7 @@ PlanCreate = Annotated[PlanCreateDaily | PlanCreateMonthly,
 
   <div class="note warn">
     <div class="note-label">Lỗi nhóm phải gắn vào ô thứ hai của cặp</div>
-    <p><code>endCapital &gt; startCapital</code> là ràng buộc giữa hai trường, nhưng lỗi <strong>không</strong> được trả với <code>field: null</code>. Front-end duyệt <code>details[]</code> và gọi <code>form.get(field)</code>; <code>null</code> thì lỗi rơi xuống toast và người dùng không biết ô nào sai. Quy tắc: <strong>gắn vào ô người dùng vừa sửa</strong> — <code>endCapital</code> chứ không phải <code>startCapital</code>, <code>timeEnd</code> chứ không phải <code>timeStart</code>, <code>maxLosses</code> chứ không phải <code>maxTrades</code>.</p>
+    <p><code>endCapital &gt; startCapital</code> là ràng buộc giữa hai trường, nhưng lỗi <strong>không</strong> được trả với <code>field: null</code>. Front-end duyệt <code>details[]</code> và gọi <code>form.get(field)</code>; <code>null</code> thì lỗi rơi xuống toast và người dùng không biết ô nào sai. Quy tắc: <strong>gắn vào ô người dùng vừa sửa</strong> — <code>endCapital</code> chứ không phải <code>startCapital</code>, <code>timeEnd</code> chứ không phải <code>timeStart</code>, <code>maxLosses</code> chứ không phải <code>maxTrades</code>, <code>maxSize</code> chứ không phải <code>size</code>.</p>
     <p><code>params</code> mang giá trị đối chiếu để câu dịch nói được điều có ích: <code>end_capital_must_exceed_start</code> kèm <code>{"min": 50000}</code> cho ra “Vốn mục tiêu phải lớn hơn vốn bắt đầu (50000)”.</p>
   </div>
 
@@ -334,6 +336,7 @@ COMMIT;</pre>
     <li>Kế hoạch ngày kèm <code>startCapital</code> → 422, thông báo chỉ đúng trường thừa.</li>
     <li><code>endCapital ≤ startCapital</code> → <code>end_capital_must_exceed_start</code> với <code>field: "endCapital"</code> và <code>params.min</code>.</li>
     <li><code>timeEnd ≤ timeStart</code> → <code>time_end_must_follow_start</code> với <code>field: "timeEnd"</code>.</li>
+    <li><code>maxSize &lt; size</code> → 422 với <code>field: "maxSize"</code> (kiểm ở service — cột <code>max_size</code> thêm bằng <code>ALTER TABLE</code> nên không có CHECK liên cột ở SQLite).</li>
     <li><code>allocation</code> là text tự do — không kiểm tổng %, không kiểm mã tồn tại trong chuỗi.</li>
     <li>Gửi hai lỗi cùng lúc → <code>details[]</code> có <strong>hai</strong> phần tử, không phải một.</li>
     <li>Mã đã tắt → <code>symbol_inactive</code>; mã không tồn tại → <code>symbol_not_found</code>.</li>

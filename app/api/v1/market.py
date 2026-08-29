@@ -81,6 +81,7 @@ def list_calendar(
     from_: date | None = Query(default=None, alias="from"),
     to: date | None = Query(default=None),
     min_rating: int = Query(default=1, ge=1, le=3, alias="minRating"),
+    country: str | None = Query(default=None),
     ctx: RequestContext = Depends(get_context),
 ) -> dict:
     today = ctx.now.astimezone(ctx.tz).date()
@@ -90,7 +91,9 @@ def list_calendar(
     to_day = to or (today + timedelta(days=7))
     from_utc, _ = range_bounds(from_day, from_day, ctx.tz, default_days=1, today=today)
     _, to_utc = range_bounds(to_day, to_day, ctx.tz, default_days=1, today=today)
-    return market_service.list_calendar(ctx.db, ctx.locale, from_utc=from_utc, to_utc=to_utc, min_rating=min_rating)
+    return market_service.list_calendar(
+        ctx.db, ctx.locale, from_utc=from_utc, to_utc=to_utc, min_rating=min_rating, country=country
+    )
 
 
 @router.post("/calendar/refresh", response_model=CalendarListOut, status_code=202)

@@ -368,8 +368,8 @@ footer{
   "asOf": "2026-08-22T04:12:00Z",
   "baseCurrency": "USD",
   "cards": {
-    "equity":            { "amount": 52035.00, "floatingPnl": 169.00 },
-    "realizedPnl":       { "amount": 1866.00, "winRate": 0.6667 },
+    "equity":            { "amount": 51866.00, "floatingPnl": 169.00 },
+    "realizedPnl":       { "amount": 400.00, "winRate": 1.0 },     <span class="cm">// chỉ lệnh mở HÔM NAY, không phải từ đầu</span>
     "tradesThisSession": { "count": 11, "since": "2026-08-19T00:00:00Z" },
     "openTrades":        { "count": 3, "floatingPnl": 169.00 }
   },
@@ -402,10 +402,10 @@ footer{
     <table>
       <thead><tr><th>Thẻ</th><th>Trường</th><th>Công thức</th></tr></thead>
       <tbody>
-        <tr><td class="k">Vốn hiện có</td><td class="m">equity.amount</td><td>Bốn thành phần — xem <a href="./api-accounts.html">Tài khoản</a></td></tr>
-        <tr><td class="k"></td><td class="m">equity.floatingPnl</td><td>Σ P&amp;L trôi của lệnh đang mở</td></tr>
-        <tr><td class="k">Lãi/lỗ đã chốt</td><td class="m">realizedPnl.amount</td><td class="m">SUM(pnl − fee) trên mọi lệnh đã đóng</td></tr>
-        <tr><td class="k"></td><td class="m">realizedPnl.winRate</td><td>Số lệnh có <code>pnl − fee &gt; 0</code> chia tổng số lệnh đã đóng</td></tr>
+        <tr><td class="k">Vốn hiện có</td><td class="m">equity.amount</td><td>Ba thành phần, KHÔNG cộng P&amp;L trôi — xem <a href="./api-accounts.html">Tài khoản</a></td></tr>
+        <tr><td class="k"></td><td class="m">equity.floatingPnl</td><td>Σ P&amp;L trôi của lệnh đang mở — chỉ để hiển thị, không cộng vào <code>equity.amount</code></td></tr>
+        <tr><td class="k">Lãi/lỗ (hôm nay)</td><td class="m">realizedPnl.amount</td><td class="m">SUM(pnl − fee) trên lệnh đã đóng có <code>opened_at</code> trong ngày địa phương hôm nay</td></tr>
+        <tr><td class="k"></td><td class="m">realizedPnl.winRate</td><td>Trên đúng tập lệnh đã đóng ở trên — không phải toàn bộ lịch sử</td></tr>
         <tr><td class="k">Lệnh đã vào (phiên này)</td><td class="m">tradesThisSession.count</td><td>Số lệnh có <code>opened_at</code> trong <strong>ngày địa phương hôm nay</strong></td></tr>
         <tr><td class="k"></td><td class="m">tradesThisSession.since</td><td>00:00 giờ địa phương hôm nay, quy về UTC</td></tr>
         <tr><td class="k">Lệnh đang mở</td><td class="m">openTrades.count</td><td class="m">COUNT(*) WHERE closed_at IS NULL</td></tr>
@@ -421,9 +421,9 @@ footer{
   </div>
 
   <div class="note">
-    <div class="note-label">Lãi/lỗ đã chốt tính từ đầu, không theo 90 ngày</div>
-    <p>Thẻ này lấy toàn bộ lịch sử tài khoản. Màn hình Lịch sử mặc định chỉ lấy 90 ngày gần nhất, nên <strong>hai màn hình có thể hiện hai con số khác nhau</strong> — điều đó đúng, không phải lỗi. Thẻ ở Tổng quan trả lời “tài khoản này lãi bao nhiêu”; bảng ở Lịch sử trả lời “khoảng thời gian tôi đang xem lãi bao nhiêu”.</p>
-    <p>Ghi lại ở đây vì đó chắc chắn sẽ là một báo cáo lỗi. Nếu về sau muốn hai bên khớp nhau thì cách đúng là bỏ khoảng mặc định 90 ngày ở Lịch sử, không phải giới hạn thẻ này lại.</p>
+    <div class="note-label">Lãi/lỗ tính theo NGÀY, không phải từ đầu tài khoản</div>
+    <p>Thẻ này lọc trên <code>opened_at</code> chứ không phải <code>closed_at</code> — một lệnh mở hôm nay và đóng ngay hôm nay mới được tính, dùng đúng biên ngày địa phương như <code>tradesThisSession</code> (xem cảnh báo múi giờ ở trên, cùng một cặp mốc <code>since</code>/biên ngày). Đây là con số “hôm nay tôi lãi/lỗ bao nhiêu”, không phải “tài khoản này lãi bao nhiêu từ khi mở”.</p>
+    <p>Vì vậy nó gần như luôn khác con số ở màn hình Lịch sử (mặc định 90 ngày gần nhất, lọc theo <code>closed_at</code>) — đó là đúng thiết kế, không phải lỗi, và mỗi thẻ trả lời một câu hỏi khác nhau. Muốn biết tổng lãi/lỗ từ đầu tài khoản thì đọc <code>breakdown.realizedPnl</code> ở <a href="./api-accounts.html">GET /account</a>, không phải thẻ này.</p>
   </div>
 </section>
 
@@ -437,10 +437,12 @@ footer{
        COALESCE(SUM(CASE WHEN t.closed_at IS NOT NULL
                          THEN t.pnl - t.fee END), 0) AS done,
        COUNT(t.id)                                   AS trades_entered,
-       SUM(CASE WHEN t.closed_at IS NULL THEN 1 ELSE 0 END) AS open_trades
+       SUM(CASE WHEN t.id IS NOT NULL
+                 AND t.closed_at IS NULL THEN 1 ELSE 0 END) AS open_trades
   FROM plans p
   JOIN plan_daily d ON d.plan_id = p.id
   LEFT JOIN trades t ON t.plan_id = p.id
+                     AND t.opened_at >= p.activated_at
  WHERE p.account_id = :account_id
    AND p.timeframe  = 'daily'
    AND p.status     = 'active'
@@ -450,11 +452,11 @@ footer{
     <table>
       <thead><tr><th>Trường</th><th>Nghĩa</th><th>Ghi chú</th></tr></thead>
       <tbody>
-        <tr><td class="k m">progress.done</td><td>Lãi lỗ ròng đã chốt của các lệnh gắn với kế hoạch</td><td>Chỉ tính lệnh <strong>đã đóng</strong> — lệnh đang mở chưa chốt được gì</td></tr>
+        <tr><td class="k m">progress.done</td><td>Lãi lỗ ròng đã chốt của các lệnh gắn với kế hoạch, TỪ LÚC kích hoạt</td><td>Chỉ tính lệnh <strong>đã đóng</strong> — lệnh đang mở chưa chốt được gì</td></tr>
         <tr><td class="k m">progress.target</td><td class="m">plan_daily.target_profit</td><td>—</td></tr>
         <tr><td class="k m">progress.ratio</td><td class="m">done ÷ target</td><td><strong>Server tính</strong>, client chỉ nhân 100</td></tr>
-        <tr><td class="k m">tradesEntered</td><td>Tổng số lệnh gắn với kế hoạch</td><td>Cả đang mở lẫn đã đóng — xem ghi chú</td></tr>
-        <tr><td class="k m">openTrades</td><td>Số lệnh của kế hoạch còn mở</td><td>Tập con của <code>tradesEntered</code></td></tr>
+        <tr><td class="k m">tradesEntered</td><td>Số lệnh gắn với kế hoạch có <code>opened_at ≥ activated_at</code></td><td>Cả đang mở lẫn đã đóng — xem ghi chú</td></tr>
+        <tr><td class="k m">openTrades</td><td>Số lệnh của kế hoạch còn mở, cùng phạm vi thời gian trên</td><td>Tập con của <code>tradesEntered</code></td></tr>
         <tr><td class="k m">drawdownRemaining</td><td class="m">max(0, max_drawdown − max(0, −done))</td><td>Xem cảnh báo bên dưới</td></tr>
       </tbody>
     </table>
@@ -463,8 +465,15 @@ footer{
   <p><code>ratio</code> không bị kẹp ở 1. Vượt mục tiêu thì <code>ratio</code> lớn hơn 1 và giao diện tự quyết định vẽ thanh tiến độ thế nào — kẹp ở server là giấu mất thông tin “đã vượt mục tiêu 40%”.</p>
 
   <div class="note warn">
-    <div class="note-label">Hai chỗ tài liệu này chọn khác truy vấn mẫu</div>
-    <p><strong>tradesEntered.</strong> Truy vấn mẫu trong tài liệu <em>Cơ sở dữ liệu</em> đếm bằng <code>COUNT(t.id)</code> với <code>LEFT JOIN … AND t.closed_at IS NOT NULL</code>, tức chỉ đếm lệnh đã đóng. Tài liệu này đếm <strong>tất cả</strong> — “lệnh đã vào” theo nghĩa đen là lệnh đã mở, và giao diện hiện <code>tradesEntered</code> ngay cạnh <code>openTrades</code> nên đọc là “11 lệnh, 3 trong đó còn mở” tự nhiên hơn “8 đã đóng, 3 đang mở, tổng 11 không hiện ở đâu”. <em>Cần bạn xác nhận</em> — đổi ý thì sửa một dòng <code>CASE</code>.</p>
+    <div class="note-label">Kích hoạt lại một kế hoạch không kế thừa tiến độ đợt trước</div>
+    <p>Điều kiện <code>t.opened_at &gt;= p.activated_at</code> nằm ở <strong>ON của LEFT JOIN</strong>, không phải <code>WHERE</code> — nếu đặt ở <code>WHERE</code>, một kế hoạch vừa kích hoạt lại và <em>chưa có lệnh nào của đợt này</em> sẽ mất luôn khỏi kết quả (LEFT JOIN không khớp được hàng nào, <code>WHERE</code> lọc luôn cả hàng plan). Đặt ở ON thì plan vẫn còn, chỉ có các cột tổng hợp về 0.</p>
+    <p>Hệ quả trực tiếp: kích hoạt lại một kế hoạch cũ (đã từng có lệnh ở đợt trước, giờ bấm Kích hoạt lần nữa) thì <code>tradesEntered</code>/<code>done</code> bắt đầu lại từ 0 — không cộng dồn lệnh của đợt trước, kể cả khi chúng vẫn gắn cùng <code>plan_id</code>. Muốn xem lịch sử đợt cũ thì đọc màn hình Lịch sử, lọc theo kế hoạch.</p>
+    <p><strong><code>t.id IS NOT NULL</code> trong nhánh <code>open_trades</code> là bắt buộc, không phải thừa.</strong> Khi LEFT JOIN không khớp được hàng nào (đúng trường hợp trên), mọi cột của <code>t</code> — kể cả <code>t.closed_at</code> — đều <code>NULL</code>, và <code>NULL IS NULL</code> tự nó đã đúng. Thiếu điều kiện <code>t.id IS NOT NULL</code> thì "chưa có lệnh nào" bị đếm nhầm thành "một lệnh đang mở". <code>trades_entered</code> không cần vá vì <code>COUNT(t.id)</code> vốn đã bỏ qua <code>NULL</code>.</p>
+  </div>
+
+  <div class="note">
+    <div class="note-label">tradesEntered đếm cả lệnh đang mở, và vì sao</div>
+    <p>Truy vấn mẫu trong tài liệu <em>Cơ sở dữ liệu</em> đếm bằng <code>COUNT(t.id)</code> với <code>LEFT JOIN … AND t.closed_at IS NOT NULL</code>, tức chỉ đếm lệnh đã đóng. Tài liệu này đếm <strong>tất cả</strong> (trong phạm vi đợt kích hoạt) — “lệnh đã vào” theo nghĩa đen là lệnh đã mở, và giao diện hiện <code>tradesEntered</code> ngay cạnh <code>openTrades</code> nên đọc là “3 lệnh, 1 trong đó còn mở” tự nhiên hơn “2 đã đóng, 1 đang mở, tổng 3 không hiện ở đâu”.</p>
     <p><strong>drawdownRemaining.</strong> Drawdown đúng nghĩa là mức sụt từ đỉnh xuống đáy, và tính được nó cần đường vốn trong ngày — thứ không lưu ở đâu cả. Tài liệu này dùng xấp xỉ: phần hạn mức lỗ còn lại sau khi trừ lỗ ròng hiện tại. Với kế hoạch trong ngày và vài lệnh, hai con số gần như luôn bằng nhau; chúng chỉ lệch khi tài khoản lãi rồi lỗ ngược lại trong cùng một ngày.</p>
   </div>
 
@@ -543,10 +552,11 @@ footer{
   <ul>
     <li>Tài khoản trống → 200, mọi thẻ bằng 0, <code>activePlan</code> và <code>guidance</code> đều <code>null</code>.</li>
     <li><code>cards.equity.amount</code> khớp đúng <code>GET /account</code> tới từng xu.</li>
-    <li><code>cards.realizedPnl</code> khớp <code>GET /trades</code> khi khoảng lọc phủ toàn bộ lịch sử.</li>
+    <li>Lệnh mở và đóng hôm nay lãi 400 + một lệnh mở/đóng từ năm 2020 lãi 1000 → <code>cards.realizedPnl.amount = 400</code>, không cộng lệnh cũ.</li>
     <li>Lệnh mở lúc 23:30 UTC ngày 21 + <code>X-Timezone: Asia/Ho_Chi_Minh</code> → tính vào <code>tradesThisSession</code> của ngày 22, và <code>since</code> là <code>2026-08-21T17:00:00Z</code>.</li>
     <li>Cùng dữ liệu với <code>X-Timezone: UTC</code> → con số khác. Hai khẳng định này đi cùng nhau.</li>
-    <li>Kế hoạch active có 8 lệnh đóng và 3 lệnh mở → <code>tradesEntered = 11</code>, <code>openTrades = 3</code>, <code>done</code> chỉ cộng 8 lệnh đã đóng.</li>
+    <li>Kế hoạch active có 8 lệnh đóng và 3 lệnh mở, tất cả vào sau <code>activated_at</code> → <code>tradesEntered = 11</code>, <code>openTrades = 3</code>, <code>done</code> chỉ cộng 8 lệnh đã đóng.</li>
+    <li>Kế hoạch vừa kích hoạt, chưa có lệnh nào của đợt này (kể cả khi <code>plan_id</code> có lệnh cũ từ đợt trước) → <code>tradesEntered = 0</code>, <code>openTrades = 0</code>, không phải <code>1</code> — đây là test khoá lại lỗi đếm nhầm hàng NULL của LEFT JOIN.</li>
     <li><code>ratio</code> bằng <code>done / target</code>, không bị kẹp khi vượt 1.</li>
     <li><code>done</code> âm → <code>drawdownRemaining</code> giảm đúng phần đó, không xuống dưới 0.</li>
     <li>Kế hoạch tháng đang active nhưng không có kế hoạch ngày → <code>activePlan: null</code>.</li>

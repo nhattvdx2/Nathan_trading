@@ -212,3 +212,46 @@ def test_post_trade_half_close_fields_rejected(auth):
     })
     assert resp.status_code == 422
     assert resp.json()["error"]["field"] == "closedAt"
+
+
+def _daily_plan(auth, **overrides):
+    body = {
+        "timeframe": "daily", "name": "Kế hoạch", "symbolCode": "XAU/USD", "direction": "both",
+        "effectiveFrom": "2026-08-22", "effectiveTo": "2026-08-22", "strategy": "",
+        "targetProfit": 100, "maxDrawdown": 50, "size": 0.1, "maxSize": 0.1,
+        "timeStart": "00:00", "timeEnd": "23:59",
+        "maxTradesPerHour": 5, "maxPositions": 20, "maxLosses": 20,
+    }
+    body.update(overrides)
+    plan = auth.post("/api/v1/plans", json=body).json()
+    return auth.post(f"/api/v1/plans/{plan['id']}/activate").json()["activated"]
+
+
+def test_open_trade_without_plan_id_auto_links_to_active_plan(auth):
+    active = _daily_plan(auth)
+    # Không gửi openedAt → server dùng "now", chắc chắn sau activated_at (cũng
+    # vừa set ở "now" một nhịp trước đó trong cùng test này).
+    resp = auth.post("/api/v1/trades", json={
+        "symbolCode": "XAU/USD", "direction": "buy", "size": 0.3, "openPrice": 2381.4,
+    })
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["planId"] == active["id"]
+
+
+def test_open_trade_backdated_before_activation_not_linked(auth):
+    _daily_plan(auth)
+    trade = _open(auth, openedAt="2020-01-01T00:00:00Z")  # trước khi có kế hoạch nào
+    assert trade["planId"] is None
+
+
+def test_open_trade_explicit_plan_id_still_respected(auth):
+    active = _daily_plan(auth)
+    other_plan = auth.post("/api/v1/plans", json={
+        "timeframe": "daily", "name": "Khác", "symbolCode": "XAU/USD", "direction": "both",
+        "effectiveFrom": "2026-08-23", "effectiveTo": "2026-08-23", "strategy": "",
+        "targetProfit": 100, "maxDrawdown": 50, "size": 0.1, "maxSize": 0.1,
+        "timeStart": "00:00", "timeEnd": "23:59",
+        "maxTradesPerHour": 5, "maxPositions": 20, "maxLosses": 20,
+    }).json()
+    trade = _open(auth, openedAt="2026-08-22T02:42:00Z", planId=other_plan["id"])
+    assert trade["planId"] == other_plan["id"] != active["id"]

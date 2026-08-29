@@ -13,9 +13,10 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, Query
 
-from app.api.deps import RequestContext, get_context
+from app.api.deps import RequestContext, get_context, get_providers
 from app.schemas.trades import (
     ClosedTradeOut,
+    InitialTradeListOut,
     OpenTradeListOut,
     OpenTradeOut,
     TradeCloseIn,
@@ -38,6 +39,7 @@ def _shape_single(result: dict) -> dict:
 @router.get("", response_model=None)
 def list_trades(
     status: str = Query(default="closed"),
+    force: bool = Query(default=False),
     result: str | None = Query(default=None),
     from_: date | None = Query(default=None, alias="from"),
     to: date | None = Query(default=None),
@@ -48,9 +50,12 @@ def list_trades(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=200, alias="pageSize"),
     ctx: RequestContext = Depends(get_context),
+    providers=Depends(get_providers),
 ) -> dict:
     if status == "open":
-        shaped = trade_service.list_open(ctx.db, ctx.account_id, ctx.now)
+        shaped = trade_service.list_open(
+            ctx.db, ctx.account_id, ctx.now, price_provider=providers.price, force_refresh=force,
+        )
         return OpenTradeListOut.model_validate(shaped).model_dump(by_alias=True)
 
     from app.core.errors import AppError
@@ -64,6 +69,28 @@ def list_trades(
         page=page, page_size=page_size, tz=ctx.tz, today=ctx.now.astimezone(ctx.tz).date(),
     )
     return TradeListOut.model_validate(shaped).model_dump(by_alias=True)
+
+
+@router.get("/initial", response_model=InitialTradeListOut)
+def list_initial_trades(ctx: RequestContext = Depends(get_context)) -> dict:
+    """Nguồn cho ô chọn "lệnh cha" — khai báo TRƯỚC /{trade_id} để FastAPI không
+
+    khớp nhầm "initial" thành một trade_id.
+    """
+    return trade_service.list_initial_trades(ctx.db, ctx.account_id)
+
+
+@router.get("/entered-today", response_model=None)
+def list_entered_today(ctx: RequestContext = Depends(get_context)) -> dict:
+    """Popup chi tiết của thẻ "LỆNH ĐÃ VÀO" ở Tổng quan — khai báo TRƯỚC
+
+    /{trade_id} để FastAPI không khớp nhầm "entered-today" thành trade_id.
+    """
+    shaped = trade_service.list_entered_today(ctx.db, ctx.account_id, ctx.tz, ctx.now)
+    return {
+        "items": [_shape_single(item) for item in shaped["items"]],
+        "since": shaped["since"],
+    }
 
 
 @router.get("/{trade_id}", response_model=None)

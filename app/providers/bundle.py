@@ -1,7 +1,7 @@
-"""Gom bốn provider thành một chỗ, gắn vào app.state.providers.
+"""Gom năm provider thành một chỗ, gắn vào app.state.providers.
 
 Router chỉ cần Depends(get_providers) rồi đọc .news / .calendar / .translation
-/ .ai — không cần biết provider nào cần khoá API nào.
+/ .ai / .price — không cần biết provider nào cần khoá API nào.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from app.config import Settings
 from app.providers.ai import AiProvider
 from app.providers.calendar import CalendarProvider
 from app.providers.news import NewsProvider
+from app.providers.price import PriceProvider
 from app.providers.translation import TranslationProvider
 
 
@@ -21,6 +22,7 @@ class Providers:
     calendar: CalendarProvider
     translation: TranslationProvider
     ai: AiProvider
+    price: PriceProvider
 
 
 def build_providers(settings: Settings) -> Providers:
@@ -33,6 +35,7 @@ def build_providers(settings: Settings) -> Providers:
         ),
         ai=AiProvider(
             api_key=settings.ai_api_key, api_url=settings.ai_api_url, model=settings.ai_model,
-            timeout=settings.ai_timeout, guidance_timeout=settings.guidance_timeout,
+            timeout=settings.ai_timeout,
         ),
+        price=PriceProvider(enabled=settings.quote_feed_enabled, timeout=settings.quote_timeout),
     )

@@ -45,8 +45,20 @@ def test_breakdown_sums_to_equity(auth):
     auth.put(f"/api/v1/trades/{trade['id']}/close", json={"closePrice": 1.0950})
     body = auth.get("/api/v1/account").json()
     b = body["breakdown"]
-    total = round(b["initialCapital"] + b["netCashFlow"] + b["realizedPnl"] + b["floatingPnl"], 2)
+    # floatingPnl KHÔNG cộng vào equity — chỉ ba thành phần đầu.
+    total = round(b["initialCapital"] + b["netCashFlow"] + b["realizedPnl"], 2)
     assert total == body["equity"]
+
+
+def test_floating_pnl_of_open_trade_not_counted_in_equity(auth):
+    auth.post("/api/v1/trades", json={
+        "symbolCode": "XAU/USD", "direction": "buy", "size": 0.1, "openPrice": 2000.0,
+    })
+    auth.put("/api/v1/quotes/XAU%2FUSD", json={"mid": 2050.0})
+    body = auth.get("/api/v1/account").json()
+    # (2050-2000)*0.1*100 = 500 lãi trôi — không được cộng vào vốn hiện có.
+    assert body["breakdown"]["floatingPnl"] == 500.0
+    assert body["equity"] == 50000.0
 
 
 def test_open_trade_without_quote_marks_stale(auth):

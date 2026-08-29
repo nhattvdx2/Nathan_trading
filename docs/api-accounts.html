@@ -316,7 +316,7 @@ footer{
 <header class="masthead">
   <div class="eyebrow">Thiết kế API · nhóm chức năng</div>
   <h1>Tài khoản và dòng vốn</h1>
-  <p class="standfirst">Vốn hiện có là con số quan trọng nhất của toàn ứng dụng, và nó không được lưu ở đâu cả. Bốn thành phần, một truy vấn, một hàm — tài liệu này viết ra chỗ duy nhất được phép tính nó.</p>
+  <p class="standfirst">Vốn hiện có là con số quan trọng nhất của toàn ứng dụng, và nó không được lưu ở đâu cả. Ba thành phần, một truy vấn, một hàm — tài liệu này viết ra chỗ duy nhất được phép tính nó.</p>
   <div class="facts">
     <div>Router<b>app/api/v1/accounts.py</b></div>
     <div>Service<b>account_service</b></div>
@@ -364,22 +364,22 @@ footer{
   "baseCurrency": "USD",
   "initialCapital": 50000.00,
   "createdAt": "2026-01-04T00:00:00Z",
-  "equity": 52035.00,
+  "equity": 51866.00,
   "breakdown": {
     "initialCapital": 50000.00,
     "netCashFlow": 0.00,        <span class="cm">// nạp trừ rút</span>
     "realizedPnl": 1866.00,     <span class="cm">// ĐÃ trừ phí</span>
-    "floatingPnl": 169.00       <span class="cm">// từ lệnh đang mở, tính theo quotes.mid</span>
+    "floatingPnl": 169.00       <span class="cm">// từ lệnh đang mở — CHỈ để hiển thị, không cộng vào equity</span>
   },
   "quotesStale": false,
   "asOf": "2026-08-22T04:12:00Z"
 }</pre>
 
-  <h3>Bốn thành phần</h3>
+  <h3>Ba thành phần</h3>
   <pre>equity = initial_capital
        + Σ(cash_flows: deposit − withdraw)
-       + Σ(trades đã đóng: pnl − fee)
-       + Σ(trades đang mở: floating theo quotes.mid)</pre>
+       + Σ(trades đã đóng: pnl − fee)</pre>
+  <p><code>floatingPnl</code> (Σ P&amp;L trôi của trades đang mở, theo <code>quotes.mid</code>) vẫn được tính và trả về trong <code>breakdown</code> — nhưng KHÔNG cộng vào <code>equity</code>. Vốn hiện có chỉ đổi khi một lệnh thực sự đóng; nó không trồi sụt theo giá thị trường của một lệnh còn đang chạy. Xem <a href="./api-trades.html">Lệnh giao dịch</a> để biết P&amp;L trôi hiện ở đâu (thẻ “Lệnh đang mở”, lưới lệnh mở).</p>
 
   <pre>SELECT
   a.initial_capital
@@ -387,27 +387,34 @@ footer{
                 FROM cash_flows WHERE account_id = a.id), 0)
   + COALESCE((SELECT SUM(pnl - fee)
                 FROM trades WHERE account_id = a.id AND closed_at IS NOT NULL), 0)
-  + COALESCE((SELECT SUM(
-                CASE WHEN t.direction = 'buy'
-                     THEN (q.mid - t.open_price)
-                     ELSE (t.open_price - q.mid) END
-                * t.size * t.contract_size)
-                FROM trades t JOIN quotes q ON q.symbol_code = t.symbol_code
-               WHERE t.account_id = a.id AND t.closed_at IS NULL), 0)
   AS equity
 FROM accounts a
-WHERE a.id = :account_id;</pre>
+WHERE a.id = :account_id;
+
+<span class="cm">-- floatingPnl tính riêng, cho breakdown/quotesStale — KHÔNG cộng vào equity ở trên</span>
+SELECT COALESCE(SUM(
+         CASE WHEN t.direction = 'buy'
+              THEN (q.mid - t.open_price)
+              ELSE (t.open_price - q.mid) END
+         * t.size * t.contract_size), 0) AS floating_pnl
+  FROM trades t JOIN quotes q ON q.symbol_code = t.symbol_code
+ WHERE t.account_id = :account_id AND t.closed_at IS NULL;</pre>
 
   <div class="note warn">
     <div class="note-label">Vốn hiện có không bao giờ là một cột</div>
-    <p>Một cột tổng sẽ lệch ngay lần đầu có ai đó ghi vào <code>trades</code> mà quên cập nhật nó — và “ai đó” gồm cả script chuyển dữ liệu, cả câu <code>UPDATE</code> chạy tay lúc sửa lỗi. Tính khi truy vấn thì con số luôn đúng theo định nghĩa, và bốn thành phần luôn cộng lại đúng bằng tổng.</p>
+    <p>Một cột tổng sẽ lệch ngay lần đầu có ai đó ghi vào <code>trades</code> mà quên cập nhật nó — và “ai đó” gồm cả script chuyển dữ liệu, cả câu <code>UPDATE</code> chạy tay lúc sửa lỗi. Tính khi truy vấn thì con số luôn đúng theo định nghĩa, và ba thành phần luôn cộng lại đúng bằng tổng (<code>floatingPnl</code> đứng ngoài — xem trên).</p>
     <p>Vì thế <strong><code>breakdown</code> đi kèm trong response</strong>. Khi người dùng hỏi “sao vốn của tôi lại là con số này”, câu trả lời nằm ngay trong cùng một response chứ không phải trong log của server.</p>
   </div>
 
   <div class="note warn">
     <div class="note-label">JOIN quotes làm biến mất lệnh chưa có báo giá</div>
-    <p><code>JOIN quotes</code> ở nhánh thứ tư là <strong>inner join</strong>: lệnh đang mở của một mã chưa từng có báo giá sẽ bị bỏ khỏi tổng, im lặng. Đó là hành vi đúng — không có giá thì không tính được P&amp;L trôi, và đoán bằng giá vào lệnh nghĩa là báo cáo lãi lỗ bằng 0 cho một vị thế đang lỗ.</p>
+    <p><code>JOIN quotes</code> ở truy vấn <code>floating_pnl</code> là <strong>inner join</strong>: lệnh đang mở của một mã chưa từng có báo giá sẽ bị bỏ khỏi tổng, im lặng. Đó là hành vi đúng — không có giá thì không tính được P&amp;L trôi, và đoán bằng giá vào lệnh nghĩa là báo cáo lãi lỗ bằng 0 cho một vị thế đang lỗ.</p>
     <p>Nhưng nó phải <em>hiện ra</em>, không được im lặng. Service đếm số lệnh mở không khớp báo giá; lớn hơn 0 thì đặt <code>quotesStale: true</code> — cùng cờ mà báo giá quá hạn dùng. Giao diện đã biết cách hiển thị cờ đó.</p>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Nguồn báo giá XAU/USD — không còn phải nhập tay</div>
+    <p><code>quotes.mid</code> của XAU/USD được một provider miễn phí (<code>api.gold-api.com</code>, không cần khoá) làm mới tự động mỗi khi có request thực sự cần đến nó, thay vì đợi ai đó gọi <code>PUT /quotes</code>. Xem <code>app/services/price_feed_service.py</code> và <code>app/providers/price.py</code>. Gật <code>QUOTE_FEED_ENABLED=true</code> ở production; mặc định tắt để test/máy dev không gọi mạng thật.</p>
   </div>
 </section>
 
@@ -501,12 +508,12 @@ WHERE a.id = :account_id;</pre>
     </table>
   </div>
 
-  <p>Điểm cuối cùng của chuỗi <code>equity_series</code> phải bằng đúng giá trị mà <code>equity()</code> trả về, tới từng xu. Hai hàm khác nhau nên chúng có thể trôi khỏi nhau — <strong>viết một test khẳng định điều này</strong> và để nó chạy trên dữ liệu có đủ cả bốn thành phần.</p>
+  <p>Điểm cuối cùng của chuỗi <code>equity_series</code> phải bằng đúng giá trị mà <code>equity()</code> trả về, tới từng xu — <strong>luôn luôn</strong>, kể cả khi có lệnh đang mở. Hai hàm khác nhau nên chúng có thể trôi khỏi nhau — <strong>viết một test khẳng định điều này</strong> và để nó chạy trên dữ liệu có lệnh đang mở lẫn báo giá.</p>
 
   <div class="note">
-    <div class="note-label">Một khác biệt có chủ ý</div>
+    <div class="note-label">Không còn khác biệt "có chủ ý" nữa — kể từ khi equity() bỏ floatingPnl</div>
     <p>Đường cong vốn ở Báo cáo là chuỗi <em>lịch sử</em>, dựng từ các sự kiện đã chốt: khoản nạp rút và lệnh đã đóng. Nó <strong>không cộng P&amp;L trôi</strong> vào các điểm trong quá khứ, vì P&amp;L trôi của một thời điểm đã qua không tồn tại — báo giá lúc đó không được lưu lại.</p>
-    <p>Nghĩa là điểm cuối của đường cong bằng <code>equity()</code> chỉ khi không có lệnh nào đang mở. Có lệnh mở thì hai số lệch nhau đúng bằng <code>floatingPnl</code>, và test phải khẳng định đúng như vậy chứ không phải khẳng định chúng bằng nhau.</p>
+    <p>Trước đây <code>equity()</code> cộng cả <code>floatingPnl</code> nên điểm cuối đường cong và <code>equity()</code> cố ý lệch nhau khi có lệnh mở. Từ khi vốn hiện có bỏ <code>floatingPnl</code> ra khỏi <code>equity</code> (xem "Ba thành phần" ở trên), cả hai đều chỉ dựa trên sự kiện đã chốt — nên giờ chúng <strong>luôn bằng nhau</strong>, không còn cần một khẳng định "lệch đúng bằng floatingPnl" nữa.</p>
   </div>
 </section>
 
@@ -517,11 +524,11 @@ WHERE a.id = :account_id;</pre>
   </div>
 
   <ul>
-    <li>Tài khoản mới, chưa có lệnh nào → <code>equity</code> bằng đúng <code>initialCapital</code>, cả bốn thành phần trong <code>breakdown</code> đều đúng.</li>
+    <li>Tài khoản mới, chưa có lệnh nào → <code>equity</code> bằng đúng <code>initialCapital</code>, cả bốn trường trong <code>breakdown</code> đều đúng.</li>
     <li>Một khoản nạp và một khoản rút → <code>netCashFlow</code> đúng bằng hiệu hai số.</li>
     <li>Một lệnh đã đóng lãi 100 với phí 5 → <code>realizedPnl</code> bằng 95, không phải 100.</li>
-    <li>Một lệnh đang mở + báo giá → <code>floatingPnl</code> khác 0; xoá hàng báo giá → lệnh biến khỏi tổng và <code>quotesStale</code> bật lên <code>true</code>.</li>
-    <li><code>breakdown</code> cộng lại đúng bằng <code>equity</code> — kiểm với sai số 0.01.</li>
+    <li>Một lệnh đang mở + báo giá → <code>floatingPnl</code> khác 0 nhưng <strong>không cộng vào <code>equity</code></strong>; xoá hàng báo giá → lệnh biến khỏi <code>floatingPnl</code> và <code>quotesStale</code> bật lên <code>true</code>.</li>
+    <li><code>initialCapital + netCashFlow + realizedPnl</code> cộng lại đúng bằng <code>equity</code> — kiểm với sai số 0.01. <code>floatingPnl</code> KHÔNG nằm trong phép cộng này.</li>
     <li><code>amount</code> âm hoặc bằng 0 → 422.</li>
     <li><code>occurredAt</code> ở tương lai → 422.</li>
     <li>Xoá dòng vốn của tài khoản khác → 404, và hàng đó vẫn còn nguyên.</li>

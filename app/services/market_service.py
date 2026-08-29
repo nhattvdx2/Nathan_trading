@@ -197,9 +197,17 @@ def _calendar_shape(row: sqlite3.Row, locale: str) -> dict:
 
 
 def list_calendar(
-    conn: sqlite3.Connection, locale: str, *, from_utc: str, to_utc: str, min_rating: int
+    conn: sqlite3.Connection,
+    locale: str,
+    *,
+    from_utc: str,
+    to_utc: str,
+    min_rating: int,
+    country: str | None = None,
 ) -> dict:
-    rows = calendar_repo.list_events(conn, locale, from_utc=from_utc, to_utc=to_utc, min_rating=min_rating)
+    rows = calendar_repo.list_events(
+        conn, locale, from_utc=from_utc, to_utc=to_utc, min_rating=min_rating, country=country
+    )
     return {"items": [_calendar_shape(r, locale) for r in rows]}
 
 

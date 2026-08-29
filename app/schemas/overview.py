@@ -38,6 +38,16 @@ class PlanProgress(ApiModel):
     ratio: float | None   # không kẹp ở 1 — vượt mục tiêu là thông tin có ích
 
 
+class PlanAlertOut(ApiModel):
+    """Một dòng cảnh báo khi số liệu thực tế đang chạy vượt một ngưỡng rủi ro
+    của plan (xem overview_service._active_daily_plan). `code` xác định luật
+    bị vượt, front-end tự dịch câu hiển thị theo `code`."""
+
+    code: str
+    current: float
+    limit: float
+
+
 class ActivePlanOut(ApiModel):
     id: str
     timeframe: str
@@ -47,13 +57,7 @@ class ActivePlanOut(ApiModel):
     trades_entered: int
     open_trades: int
     drawdown_remaining: float
-
-
-class GuidanceOut(ApiModel):
-    lang: str
-    is_fallback_lang: bool
-    current: str
-    after: str
+    alerts: list[PlanAlertOut]
 
 
 class OverviewOut(ApiModel):
@@ -61,5 +65,4 @@ class OverviewOut(ApiModel):
     base_currency: str
     cards: OverviewCards
     active_plan: ActivePlanOut | None
-    guidance: GuidanceOut | None
     quotes_stale: bool

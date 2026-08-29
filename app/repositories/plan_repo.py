@@ -70,11 +70,11 @@ def insert_daily(conn: sqlite3.Connection, plan_id: str, d: dict) -> None:
     conn.execute(
         """
         INSERT INTO plan_daily (plan_id, target_profit, max_drawdown, size, time_start,
-                                 time_end, max_trades_per_hour, max_trades, max_losses)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                 time_end, max_trades_per_hour, max_positions, max_losses, max_size)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (plan_id, d["target_profit"], d["max_drawdown"], d["size"], d["time_start"],
-         d["time_end"], d["max_trades_per_hour"], d["max_trades"], d["max_losses"]),
+         d["time_end"], d["max_trades_per_hour"], d["max_positions"], d["max_losses"], d["max_size"]),
     )
 
 
@@ -115,6 +115,25 @@ def update_plan(conn: sqlite3.Connection, account_id: str, plan_id: str, fields:
     return cur.rowcount
 
 
+def get_active_daily(conn: sqlite3.Connection, account_id: str, symbol_code: str) -> sqlite3.Row | None:
+    """Kế hoạch ngày đang active của đúng mã này — nguồn tự động gán plan_id
+    khi ghi lệnh mới, xem trade_service.open_trade()."""
+    return conn.execute(
+        "SELECT * FROM plans WHERE account_id = ? AND timeframe = 'daily' "
+        "AND status = 'active' AND symbol_code = ?",
+        (account_id, symbol_code),
+    ).fetchone()
+
+
+def get_active_monthly(conn: sqlite3.Connection, account_id: str) -> sqlite3.Row | None:
+    """Kế hoạch tháng đang active (tối đa một, xem ux_plans_one_active) — nút
+    cuối (chưa có kết cục) trên thanh lịch sử "giai đoạn"."""
+    return conn.execute(
+        "SELECT * FROM plans WHERE account_id = ? AND timeframe = 'monthly' AND status = 'active'",
+        (account_id,),
+    ).fetchone()
+
+
 def deactivate_active(conn: sqlite3.Connection, account_id: str, timeframe: str) -> sqlite3.Row | None:
     """Hạ kế hoạch active hiện tại (nếu có) trước khi nâng kế hoạch mới."""
     current = conn.execute(
@@ -124,18 +143,21 @@ def deactivate_active(conn: sqlite3.Connection, account_id: str, timeframe: str)
     if current is None:
         return None
     conn.execute(
-        "UPDATE plans SET status = 'pending', activated_at = NULL WHERE id = ?",
+        "UPDATE plans SET status = 'pending', activated_at = NULL, started_capital = NULL WHERE id = ?",
         (current["id"],),
     )
     return current
 
 
-def activate(conn: sqlite3.Connection, account_id: str, plan_id: str, now: str) -> int:
+def activate(
+    conn: sqlite3.Connection, account_id: str, plan_id: str, now: str, started_capital: float,
+) -> int:
     """Có thể ném sqlite3.IntegrityError nếu đụng ux_plans_one_active — service
     bắt và dịch thành 409 plan_already_active."""
     cur = conn.execute(
-        "UPDATE plans SET status = 'active', activated_at = ? WHERE id = ? AND account_id = ?",
-        (now, plan_id, account_id),
+        "UPDATE plans SET status = 'active', activated_at = ?, started_at = ?, started_capital = ? "
+        "WHERE id = ? AND account_id = ?",
+        (now, now, started_capital, plan_id, account_id),
     )
     return cur.rowcount
 

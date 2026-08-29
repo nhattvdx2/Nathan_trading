@@ -23,6 +23,8 @@ class ClosedTradeOut(ApiModel):
     closed_at: str
     plan_id: str | None
     note: str | None
+    is_good: bool
+    parent_trade_id: str | None
 
 
 class TradeSummary(ApiModel):
@@ -53,6 +55,8 @@ class OpenTradeOut(ApiModel):
     opened_at: str
     plan_id: str | None
     note: str | None
+    is_good: bool
+    parent_trade_id: str | None
 
 
 class OpenTradeListOut(ApiModel):
@@ -63,6 +67,22 @@ class OpenTradeListOut(ApiModel):
     quotes_as_of: str | None
     quotes_stale: bool
     quotes_age_seconds: int | None
+
+
+class InitialTradeOut(ApiModel):
+    """Bản rút gọn — dùng để lấp ô chọn "lệnh cha" ở popup ghi lệnh nhồi thêm."""
+
+    id: str
+    symbol_code: str
+    direction: str
+    size: float
+    open_price: float
+    opened_at: str
+    closed_at: str | None
+
+
+class InitialTradeListOut(ApiModel):
+    items: list[InitialTradeOut]
 
 
 class TradeOpenIn(StrictApiModel):
@@ -83,20 +103,25 @@ class TradeOpenIn(StrictApiModel):
     take_profit: float | None = Field(default=None, gt=0)
     fee: float = 0.0          # được phép âm: hoàn phí, swap dương
     plan_id: str | None = None
-    note: str | None = Field(default=None, max_length=500)
+    note: str | None = None  # không giới hạn độ dài — cột DB là TEXT
+    is_good: bool = True     # đánh giá thủ công — mặc định coi là lệnh tốt
+    parent_trade_id: str | None = None  # có mặt → đây là lệnh nhồi thêm
 
 
 class TradeCloseIn(StrictApiModel):
     close_price: float = Field(gt=0)
     closed_at: str | None = None
     fee: float | None = None
-    note: str | None = Field(default=None, max_length=500)
+    note: str | None = None
+    is_good: bool | None = None
 
 
 class TradePatch(StrictApiModel):
     """pnl không bao giờ nhận từ client — luôn tính lại từ bốn thành phần."""
 
-    note: str | None = Field(default=None, max_length=500)
+    note: str | None = None
+    is_good: bool | None = None
+    parent_trade_id: str | None = None
     stop_loss: float | None = Field(default=None, gt=0)
     take_profit: float | None = Field(default=None, gt=0)
     fee: float | None = None

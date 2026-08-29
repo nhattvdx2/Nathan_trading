@@ -12,10 +12,20 @@ import sqlite3
 
 
 def list_events(
-    conn: sqlite3.Connection, locale: str, *, from_utc: str, to_utc: str, min_rating: int
+    conn: sqlite3.Connection,
+    locale: str,
+    *,
+    from_utc: str,
+    to_utc: str,
+    min_rating: int,
+    country: str | None = None,
 ) -> list[sqlite3.Row]:
+    country_clause = "AND e.country = ?" if country is not None else ""
+    params: list[str | int] = [locale, from_utc, to_utc, min_rating]
+    if country is not None:
+        params.append(country)
     return conn.execute(
-        """
+        f"""
         SELECT e.*,
                t_loc.title AS t_title, t_loc.note AS t_note,
                t_vi.title  AS vi_title, t_vi.note  AS vi_note,
@@ -23,10 +33,10 @@ def list_events(
           FROM calendar_events e
           LEFT JOIN calendar_event_translations t_loc ON t_loc.event_id = e.id AND t_loc.locale = ?
           LEFT JOIN calendar_event_translations t_vi  ON t_vi.event_id  = e.id AND t_vi.locale  = 'vi'
-         WHERE e.occurs_at >= ? AND e.occurs_at < ? AND e.rating >= ?
+         WHERE e.occurs_at >= ? AND e.occurs_at < ? AND e.rating >= ? {country_clause}
          ORDER BY e.occurs_at ASC
         """,
-        (locale, from_utc, to_utc, min_rating),
+        params,
     ).fetchall()
 
 

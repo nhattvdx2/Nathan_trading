@@ -8,9 +8,9 @@ def _daily_body(**overrides):
         "symbolCode": "XAU/USD", "direction": "both",
         "effectiveFrom": "2026-08-22", "effectiveTo": "2026-08-22",
         "strategy": "Breakout khung H4",
-        "targetProfit": 1200, "maxDrawdown": 600, "size": 0.5,
+        "targetProfit": 1200, "maxDrawdown": 600, "size": 0.5, "maxSize": 1.5,
         "timeStart": "14:00", "timeEnd": "18:00",
-        "maxTradesPerHour": 2, "maxTrades": 6, "maxLosses": 3,
+        "maxTradesPerHour": 2, "maxPositions": 6, "maxLosses": 3,
     }
     body.update(overrides)
     return body
@@ -37,6 +37,7 @@ def test_create_daily_plan(auth):
     body = resp.json()
     assert body["status"] == "pending"
     assert body["daily"]["targetProfit"] == 1200.0
+    assert body["daily"]["maxSize"] == 1.5
     assert body["monthly"] is None
     assert body["tradeCount"] == 0
 
@@ -85,6 +86,14 @@ def test_end_capital_must_exceed_start(auth):
 def test_time_end_must_follow_start(auth):
     resp = auth.post("/api/v1/plans", json=_daily_body(timeStart="18:00", timeEnd="14:00"))
     assert resp.status_code == 422
+
+
+def test_max_size_must_be_at_least_size(auth):
+    """maxSize là trần khối lượng cả vị thế sau khi nhồi lệnh — không thể nhỏ
+    hơn size (khối lượng lệnh khởi đầu)."""
+    resp = auth.post("/api/v1/plans", json=_daily_body(size=1.0, maxSize=0.5))
+    assert resp.status_code == 422
+    assert resp.json()["error"]["field"] == "maxSize"
 
 
 def test_monthly_allocation_is_free_text_no_total_check(auth):
@@ -187,6 +196,26 @@ def test_delete_pending_plan_succeeds(auth):
     assert auth.get(f"/api/v1/plans/{p['id']}").status_code == 404
 
 
+def test_delete_finished_plan_with_trades_unlinks_instead_of_blocking(auth):
+    """done/cancelled thì xoá được dù còn lệnh gắn vào — lệnh không bị xoá, chỉ mất plan_id."""
+    p = auth.post("/api/v1/plans", json=_daily_body()).json()
+    trade = auth.post("/api/v1/trades", json={
+        "symbolCode": "XAU/USD", "direction": "buy", "size": 0.1, "openPrice": 2000.0,
+        "planId": p["id"],
+    }).json()
+
+    auth.post(f"/api/v1/plans/{p['id']}/activate")
+    auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "cancelled"})
+
+    resp = auth.delete(f"/api/v1/plans/{p['id']}")
+    assert resp.status_code == 204, resp.text
+    assert auth.get(f"/api/v1/plans/{p['id']}").status_code == 404
+
+    open_trades = auth.get("/api/v1/trades?status=open").json()["items"]
+    still_here = next(t for t in open_trades if t["id"] == trade["id"])
+    assert still_here["planId"] is None
+
+
 def test_failed_monthly_create_leaves_no_rows(auth):
     bad = _monthly_body(endCapital=1)  # <= startCapital, thất bại trước khi ghi
     resp = auth.post("/api/v1/plans", json=bad)
@@ -231,6 +260,13 @@ def test_patch_daily_time_window_revalidated_against_existing(auth):
     assert resp.json()["error"]["code"] == "time_end_must_follow_start"
 
 
+def test_patch_daily_max_size_revalidated_against_existing(auth):
+    p = auth.post("/api/v1/plans", json=_daily_body()).json()  # size=0.5, maxSize=1.5
+    resp = auth.patch(f"/api/v1/plans/{p['id']}", json={"maxSize": 0.1})
+    assert resp.status_code == 422
+    assert resp.json()["error"]["field"] == "maxSize"
+
+
 def test_patch_monthly_end_capital_revalidated_against_existing(auth):
     p = auth.post("/api/v1/plans", json=_monthly_body()).json()
     resp = auth.patch(f"/api/v1/plans/{p['id']}", json={"endCapital": 100})
@@ -254,9 +290,9 @@ def test_patch_full_daily_edit_form(auth):
         "name": "Kế hoạch ngày 22/08 (sửa)",
         "direction": "buy",
         "strategy": "Breakout khung H1",
-        "targetProfit": 1500, "maxDrawdown": 700, "size": 0.8,
+        "targetProfit": 1500, "maxDrawdown": 700, "size": 0.8, "maxSize": 2.0,
         "timeStart": "09:00", "timeEnd": "12:00",
-        "maxTradesPerHour": 1, "maxTrades": 4, "maxLosses": 2,
+        "maxTradesPerHour": 1, "maxPositions": 4, "maxLosses": 2,
     })
     assert resp.status_code == 200, resp.text
     body = resp.json()
@@ -282,3 +318,355 @@ def test_patch_full_monthly_edit_form(auth):
     assert body["name"] == "Kế hoạch tháng 08/2026 (sửa)"
     assert body["monthly"]["endCapital"] == 66000.0
     assert body["monthly"]["allocation"] == "XAU/USD, NAS100"
+
+
+def test_pending_and_active_plans_have_no_result(auth):
+    p = auth.post("/api/v1/plans", json=_daily_body()).json()
+    assert p["result"] is None
+    auth.post(f"/api/v1/plans/{p['id']}/activate")
+    active = auth.get(f"/api/v1/plans/{p['id']}").json()
+    assert active["result"] is None
+
+
+def test_finished_daily_plan_includes_result(auth):
+    p = auth.post("/api/v1/plans", json=_daily_body(targetProfit=100)).json()
+    auth.post(f"/api/v1/plans/{p['id']}/activate")
+
+    root = auth.post("/api/v1/trades", json={
+        "symbolCode": "XAU/USD", "direction": "buy", "size": 0.1, "openPrice": 2000.0,
+        "openedAt": "2026-08-22T14:00:00Z",
+        "closePrice": 2010.0, "closedAt": "2026-08-22T14:10:00Z",
+        "planId": p["id"],
+    }).json()
+    auth.post("/api/v1/trades", json={
+        "symbolCode": "XAU/USD", "direction": "buy", "size": 0.1, "openPrice": 2005.0,
+        "openedAt": "2026-08-22T14:05:00Z",
+        "closePrice": 2010.0, "closedAt": "2026-08-22T14:10:00Z",
+        "planId": p["id"], "parentTradeId": root["id"],
+    })
+    auth.post("/api/v1/trades", json={
+        "symbolCode": "XAU/USD", "direction": "sell", "size": 0.1, "openPrice": 2020.0,
+        "openedAt": "2026-08-22T15:00:00Z",
+        "closePrice": 2030.0, "closedAt": "2026-08-22T15:20:00Z",
+        "planId": p["id"],
+    })
+
+    done = auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "done"}).json()
+    result = done["result"]
+    # Khung giờ mặc định của _daily_body là 14:00–18:00 → 4 tiếng = 14400 giây.
+    assert result == {
+        "positions": 2,        # 1 lệnh gốc "buy" + 1 lệnh gốc "sell", lệnh nhồi thêm không tính
+        "orders": 3,
+        "winCount": 2,          # hai lệnh mua thắng theo giá lên
+        "lossCount": 1,         # lệnh bán lỗ theo giá lên
+        "achievedPnl": result["achievedPnl"],
+        "avgTradeSeconds": 700.0,   # (600 + 300 + 1200) / 3
+        "totalSeconds": 14400.0,
+        "restSeconds": 12300.0,     # 14400 - 2100 giây bận
+        "verdict": result["verdict"],
+    }
+    assert result["verdict"] in ("pass", "fail")
+
+
+def test_cancelled_daily_plan_with_no_trades_still_has_result(auth):
+    p = auth.post("/api/v1/plans", json=_daily_body(targetProfit=100)).json()
+    auth.post(f"/api/v1/plans/{p['id']}/activate")
+    cancelled = auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "cancelled"}).json()
+    result = cancelled["result"]
+    assert result == {
+        "positions": 0, "orders": 0, "winCount": 0, "lossCount": 0,
+        "achievedPnl": 0.0, "avgTradeSeconds": None,
+        "totalSeconds": 14400.0, "restSeconds": 14400.0,  # không lệnh nào → toàn bộ là nghỉ
+        "verdict": "fail",
+    }
+
+
+def test_patch_timing_blocked_before_finished(auth):
+    p = auth.post("/api/v1/plans", json=_daily_body()).json()
+    resp = auth.patch(f"/api/v1/plans/{p['id']}", json={"startedAt": "2026-08-22T06:00:00Z"})
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["error"]["code"] == "plan_not_finished"
+
+    auth.post(f"/api/v1/plans/{p['id']}/activate")
+    resp = auth.patch(f"/api/v1/plans/{p['id']}", json={"startedAt": "2026-08-22T06:00:00Z"})
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["error"]["code"] == "plan_not_finished"
+
+
+def test_patch_timing_allowed_after_finished(auth):
+    p = auth.post("/api/v1/plans", json=_daily_body()).json()
+    auth.post(f"/api/v1/plans/{p['id']}/activate")
+    auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "cancelled"})
+
+    resp = auth.patch(f"/api/v1/plans/{p['id']}", json={
+        "startedAt": "2026-08-21T23:00:00Z", "endedAt": "2026-08-22T09:00:00Z",
+    })
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["startedAt"] == "2026-08-21T23:00:00Z"
+    assert body["endedAt"] == "2026-08-22T09:00:00Z"
+    # Khoá "không sửa được gì khác" vẫn còn nguyên cho các trường thường.
+    resp = auth.patch(f"/api/v1/plans/{p['id']}", json={"name": "đổi tên"})
+    assert resp.status_code == 409
+
+
+def test_patch_timing_rejects_ended_before_started(auth):
+    p = auth.post("/api/v1/plans", json=_daily_body()).json()
+    auth.post(f"/api/v1/plans/{p['id']}/activate")
+    auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "done"})
+
+    resp = auth.patch(f"/api/v1/plans/{p['id']}", json={
+        "startedAt": "2026-08-22T09:00:00Z", "endedAt": "2026-08-22T06:00:00Z",
+    })
+    assert resp.status_code == 422, resp.text
+    assert resp.json()["error"]["code"] == "ended_at_must_follow_started_at"
+
+
+def test_patch_timing_does_not_change_result_window(auth):
+    """total_seconds/rest_seconds vẫn tính từ time_start/time_end cấu hình sẵn, không đổi theo startedAt/endedAt mới."""
+    p = auth.post("/api/v1/plans", json=_daily_body()).json()
+    auth.post(f"/api/v1/plans/{p['id']}/activate")
+    auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "cancelled"})
+
+    before = auth.get(f"/api/v1/plans/{p['id']}").json()["result"]["totalSeconds"]
+    resp = auth.patch(f"/api/v1/plans/{p['id']}", json={
+        "startedAt": "2026-08-21T00:00:00Z", "endedAt": "2026-08-23T00:00:00Z",
+    })
+    after = resp.json()["result"]["totalSeconds"]
+    assert before == after == 14400.0
+
+
+def _trade_body(**overrides):
+    body = {
+        "symbolCode": "XAU/USD", "direction": "buy", "size": 0.1, "openPrice": 2000.0,
+        "openedAt": "2026-08-22T15:00:00Z",
+        "closePrice": 2010.0, "closedAt": "2026-08-22T15:10:00Z",
+    }
+    body.update(overrides)
+    return body
+
+
+def test_patch_timing_links_trades_newly_inside_window(auth):
+    """Lệnh chưa gắn plan nào, rơi vào khung startedAt/endedAt mới → tự động gắn."""
+    p = auth.post("/api/v1/plans", json=_daily_body()).json()
+    trade = auth.post("/api/v1/trades", json=_trade_body()).json()
+    assert trade["planId"] is None
+
+    auth.post(f"/api/v1/plans/{p['id']}/activate")
+    auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "done"})
+
+    resp = auth.patch(f"/api/v1/plans/{p['id']}", json={
+        "startedAt": "2026-08-22T14:00:00Z", "endedAt": "2026-08-22T18:00:00Z",
+    })
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["result"]["positions"] == 1
+
+    history = auth.get("/api/v1/trades").json()["items"]
+    linked_trade = next(t for t in history if t["id"] == trade["id"])
+    assert linked_trade["planId"] == p["id"]
+
+
+def test_patch_timing_unlinks_trades_now_outside_window(auth):
+    """Lệnh đang gắn plan mà khung giờ mới thu hẹp lại, đẩy lệnh ra ngoài → tự gỡ."""
+    p = auth.post("/api/v1/plans", json=_daily_body()).json()
+    auth.post(f"/api/v1/plans/{p['id']}/activate")
+
+    trade = auth.post("/api/v1/trades", json=_trade_body(planId=p["id"])).json()
+    assert trade["planId"] == p["id"]
+
+    auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "done"})
+    resp = auth.patch(f"/api/v1/plans/{p['id']}", json={
+        # Khung mới không còn phủ 15:00 — trade phải bị gỡ plan_id.
+        "startedAt": "2026-08-22T16:00:00Z", "endedAt": "2026-08-22T18:00:00Z",
+    })
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["result"]["positions"] == 0
+
+    history = auth.get("/api/v1/trades").json()["items"]
+    updated_trade = next(t for t in history if t["id"] == trade["id"])
+    assert updated_trade["planId"] is None
+
+
+def test_patch_timing_does_not_steal_trades_linked_to_another_plan(auth):
+    """Resync không được cướp lệnh đã gắn một plan KHÁC."""
+    p1 = auth.post("/api/v1/plans", json=_daily_body(name="Plan 1")).json()
+    p2 = auth.post("/api/v1/plans", json=_daily_body(name="Plan 2", effectiveFrom="2026-08-23", effectiveTo="2026-08-23")).json()
+
+    trade = auth.post("/api/v1/trades", json=_trade_body(planId=p1["id"])).json()
+    assert trade["planId"] == p1["id"]
+
+    auth.post(f"/api/v1/plans/{p2['id']}/activate")
+    auth.patch(f"/api/v1/plans/{p2['id']}", json={"status": "done"})
+    resp = auth.patch(f"/api/v1/plans/{p2['id']}", json={
+        # Khung giờ của p2 trùng với lúc trade mở, nhưng trade đã thuộc p1.
+        "startedAt": "2026-08-22T14:00:00Z", "endedAt": "2026-08-22T18:00:00Z",
+    })
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["result"]["positions"] == 0  # không cướp được lệnh của p1
+
+    p1_after = auth.get(f"/api/v1/plans/{p1['id']}").json()
+    assert p1_after["tradeCount"] == 1  # p1 vẫn còn giữ lệnh của nó
+
+
+# --------------------------------------------------------------- mở lại / giai đoạn
+#
+# Các kế hoạch tháng (vd "Giai đoạn 1", "Giai đoạn 2"...) là một bộ mẫu CỐ
+# ĐỊNH, dựng sẵn để chọn nhanh — "mở lại" đưa CHÍNH kế hoạch đó (không tạo
+# bản ghi mới) về pending để chạy lại; thanh lịch sử "giai đoạn" nuôi từ
+# plan_stage_runs (nhật ký mỗi lần done/cancelled), độc lập với trạng thái
+# hiện tại của kế hoạch — xem migration 0010 và plan_service.py.
+
+def test_stage_history_empty_until_first_activation(auth):
+    """Kế hoạch tháng mới tạo (pending) chưa từng "đánh dấu thực hiện" thì
+    KHÔNG lên thanh lịch sử — thanh trống cho tới lần kích hoạt đầu tiên."""
+    auth.post("/api/v1/plans", json=_monthly_body())
+    auth.post("/api/v1/plans", json=_monthly_body(name="Kế hoạch tháng khác"))
+
+    resp = auth.get("/api/v1/plans/monthly/stage-history")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["items"] == []
+
+
+def test_reopen_reuses_same_plan_not_a_clone(auth):
+    """"Mở lại" đưa CHÍNH kế hoạch đã done về pending — KHÔNG tạo bản ghi
+    mới, không đổi cấu hình. Kết cục lần chạy vừa xong vẫn còn nguyên trên
+    thanh lịch sử (xem test_monthly_stage_history_survives_reopen)."""
+    p = auth.post("/api/v1/plans", json=_monthly_body()).json()
+    auth.post(f"/api/v1/plans/{p['id']}/activate")
+    done = auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "done"}).json()
+    assert done["endedAt"] is not None
+
+    resp = auth.post(f"/api/v1/plans/{p['id']}/reopen")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["id"] == p["id"]  # CHÍNH nó, không phải bản ghi mới
+    assert body["status"] == "pending"
+    assert body["endedAt"] is None
+    assert body["monthly"] == p["monthly"]
+
+    # Kích hoạt lại được như một kế hoạch pending bình thường.
+    activated = auth.post(f"/api/v1/plans/{p['id']}/activate")
+    assert activated.status_code == 200, activated.text
+    assert activated.json()["activated"]["status"] == "active"
+
+
+def test_reopen_cancelled_monthly_plan_too(auth):
+    """"Thất bại" (cancelled) mở lại được y hệt "Hoàn thành" (done)."""
+    p = auth.post("/api/v1/plans", json=_monthly_body()).json()
+    auth.post(f"/api/v1/plans/{p['id']}/activate")
+    auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "cancelled"})
+
+    resp = auth.post(f"/api/v1/plans/{p['id']}/reopen")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["id"] == p["id"]
+    assert body["status"] == "pending"
+
+
+def test_reopen_daily_plan_rejected(auth):
+    """Chỉ mở lại được kế hoạch THÁNG — kế hoạch ngày bị chặn dù done hay cancelled."""
+    p1 = auth.post("/api/v1/plans", json=_daily_body()).json()
+    auth.post(f"/api/v1/plans/{p1['id']}/activate")
+    auth.patch(f"/api/v1/plans/{p1['id']}", json={"status": "done"})
+    resp = auth.post(f"/api/v1/plans/{p1['id']}/reopen")
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["error"]["code"] == "plan_reopen_not_allowed"
+
+    p2 = auth.post("/api/v1/plans", json=_daily_body(effectiveFrom="2026-08-23", effectiveTo="2026-08-23")).json()
+    auth.post(f"/api/v1/plans/{p2['id']}/activate")
+    auth.patch(f"/api/v1/plans/{p2['id']}", json={"status": "cancelled"})
+    resp = auth.post(f"/api/v1/plans/{p2['id']}/reopen")
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["error"]["code"] == "plan_reopen_not_allowed"
+
+
+def test_reopen_unfinished_monthly_plan_rejected(auth):
+    """Chưa done/cancelled thì không có gì để "mở lại" cả."""
+    p = auth.post("/api/v1/plans", json=_monthly_body()).json()
+    resp = auth.post(f"/api/v1/plans/{p['id']}/reopen")
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["error"]["code"] == "plan_reopen_not_allowed"
+
+    auth.post(f"/api/v1/plans/{p['id']}/activate")
+    resp = auth.post(f"/api/v1/plans/{p['id']}/reopen")
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["error"]["code"] == "plan_reopen_not_allowed"
+
+
+def test_monthly_stage_history_survives_reopen(auth):
+    """Tái hiện đúng ví dụ người dùng mô tả:
+    GD1 hoàn thành (+lãi) → GD2 thất bại (-lỗ) → mở lại GD1 (CHÍNH nó, không
+    phải bản mới) → GD1 kích hoạt lại → GD1 lần đầu vẫn còn nguyên trên
+    thanh, GD1 lần hai xuất hiện thêm như một nút MỚI, giai đoạn quay về 1."""
+    gd1 = auth.post("/api/v1/plans", json=_monthly_body(name="Giai đoạn 1")).json()
+    activated1 = auth.post(f"/api/v1/plans/{gd1['id']}/activate").json()["activated"]["activatedAt"]
+
+    # Chỉ có một kế hoạch, đang active — thanh lịch sử: 1 nút, chưa có kết cục.
+    items = auth.get("/api/v1/plans/monthly/stage-history").json()["items"]
+    assert len(items) == 1
+    assert items[0]["status"] == "active"
+    assert items[0]["stage"] == 1
+    assert items[0]["achievedPnl"] is None
+
+    auth.post("/api/v1/trades", json=_trade_body(
+        openPrice=2000.0, closePrice=2020.0, planId=gd1["id"],
+        openedAt=activated1, closedAt=activated1,
+    ))
+    auth.patch(f"/api/v1/plans/{gd1['id']}", json={"status": "done"})
+
+    gd2 = auth.post("/api/v1/plans", json=_monthly_body(name="Giai đoạn 2")).json()
+    activated2 = auth.post(f"/api/v1/plans/{gd2['id']}/activate").json()["activated"]["activatedAt"]
+    auth.post("/api/v1/trades", json=_trade_body(
+        openPrice=2020.0, closePrice=2005.0, planId=gd2["id"],
+        openedAt=activated2, closedAt=activated2,
+    ))
+    auth.patch(f"/api/v1/plans/{gd2['id']}", json={"status": "cancelled"})
+
+    items = auth.get("/api/v1/plans/monthly/stage-history").json()["items"]
+    assert len(items) == 2
+    assert items[0]["stage"] == 1 and items[0]["status"] == "done" and items[0]["achievedPnl"] > 0
+    assert items[1]["stage"] == 2 and items[1]["status"] == "cancelled" and items[1]["achievedPnl"] < 0
+    first_run_node_id = items[0]["id"]
+
+    # Mở lại GD1 — CHÍNH nó về pending, chưa activate thì chưa lên thanh, và
+    # dòng nhật ký của lần chạy đầu (đã done +lãi) vẫn còn nguyên.
+    reopened = auth.post(f"/api/v1/plans/{gd1['id']}/reopen").json()
+    assert reopened["id"] == gd1["id"]
+    items = auth.get("/api/v1/plans/monthly/stage-history").json()["items"]
+    assert len(items) == 2
+    assert items[0]["id"] == first_run_node_id
+    assert items[0]["achievedPnl"] > 0  # không bị xoá/tính lại khi mở lại
+
+    # Kích hoạt lại đúng plan_id đó (GD1) — lần chạy thứ hai.
+    auth.post(f"/api/v1/plans/{gd1['id']}/activate")
+    items = auth.get("/api/v1/plans/monthly/stage-history").json()["items"]
+    assert len(items) == 3
+    assert items[0]["id"] == first_run_node_id  # lần chạy đầu của GD1 vẫn còn
+    assert items[2]["status"] == "active"
+    assert items[2]["stage"] == 1  # "Thất bại" của GD2 đưa giai đoạn về lại 1
+    assert items[2]["achievedPnl"] is None
+
+
+def test_monthly_stage_history_second_run_pnl_isolated_from_first(auth):
+    """Lần chạy thứ hai (sau khi mở lại) chỉ tính lệnh mở TỪ lúc kích hoạt
+    lại — không cộng gộp lệnh của lần chạy trước vào."""
+    gd1 = auth.post("/api/v1/plans", json=_monthly_body(name="Giai đoạn 1")).json()
+    run1_started = auth.post(f"/api/v1/plans/{gd1['id']}/activate").json()["activated"]["activatedAt"]
+    auth.post("/api/v1/trades", json=_trade_body(
+        openPrice=2000.0, closePrice=2020.0, planId=gd1["id"],
+        openedAt=run1_started, closedAt=run1_started,
+    ))
+    auth.patch(f"/api/v1/plans/{gd1['id']}", json={"status": "done"})
+
+    auth.post(f"/api/v1/plans/{gd1['id']}/reopen")
+    run2_started = auth.post(f"/api/v1/plans/{gd1['id']}/activate").json()["activated"]["activatedAt"]
+    auth.post("/api/v1/trades", json=_trade_body(
+        openPrice=2020.0, closePrice=2005.0, planId=gd1["id"],
+        openedAt=run2_started, closedAt=run2_started,
+    ))
+    auth.patch(f"/api/v1/plans/{gd1['id']}", json={"status": "cancelled"})
+
+    items = auth.get("/api/v1/plans/monthly/stage-history").json()["items"]
+    assert len(items) == 2
+    assert items[0]["achievedPnl"] > 0   # lần 1: lãi
+    assert items[1]["achievedPnl"] < 0   # lần 2: lỗ, KHÔNG cộng lãi của lần 1

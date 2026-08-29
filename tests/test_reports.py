@@ -46,7 +46,7 @@ def test_equity_curve_anchor_and_endpoint(auth):
     assert curve[-1]["balance"] == 50000.0 + 500.0  # (2010-2000)*0.5*100
 
 
-def test_equity_curve_endpoint_lags_account_equity_when_trade_open(auth):
+def test_equity_curve_matches_account_equity_when_trade_open(auth):
     auth.post("/api/v1/trades", json={
         "symbolCode": "XAU/USD", "direction": "buy", "size": 0.1, "openPrice": 2000.0,
     })
@@ -54,8 +54,9 @@ def test_equity_curve_endpoint_lags_account_equity_when_trade_open(auth):
 
     report = auth.get("/api/v1/reports?timeframe=month").json()
     account = auth.get("/api/v1/account").json()
-    # đường cong lịch sử KHÔNG cộng P&L trôi của lệnh đang mở
-    assert report["equity"][-1]["balance"] != account["equity"]
+    # Cả đường cong lịch sử lẫn vốn hiện có đều KHÔNG cộng P&L trôi của lệnh
+    # đang mở — chỉ đổi khi lệnh thực sự đóng, nên hai con số khớp nhau.
+    assert report["equity"][-1]["balance"] == account["equity"]
     assert report["equity"][-1]["balance"] == 50000.0
 
 
@@ -93,6 +94,30 @@ def test_range_too_large_rejected(auth):
 def test_unknown_timeframe_rejected(auth):
     resp = auth.get("/api/v1/reports?timeframe=year")
     assert resp.status_code == 422
+
+
+def test_h4_timeframe_empty_account(auth):
+    # Regression: `_H4_EXPR` dùng `:off` HAI lần trong cùng biểu thức (hai
+    # `strftime` con) — trước khi sửa, `_series`/`_positions_by_bucket` chỉ
+    # bind `tz_off` một lần nên SQLite ném "Incorrect number of bindings
+    # supplied" cho MỌI request khung 4H, kể cả tài khoản rỗng.
+    resp = auth.get("/api/v1/reports?timeframe=h4")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert len(body["frequency"]) == 12  # 12 nhóm 4H gần nhất mặc định
+
+
+def test_h4_timeframe_groups_trades_into_4_hour_buckets(auth):
+    _closed_trade(auth, closePrice=2010.0, closedAt="2026-06-15T09:00:00Z")  # nhóm 08:00 (8h//4*4)
+    _closed_trade(auth, closePrice=1990.0, closedAt="2026-06-15T21:00:00Z")  # nhóm 20:00
+
+    resp = auth.get("/api/v1/reports?timeframe=h4&from=2026-06-15&to=2026-06-16")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    by_key = {b["bucket"]["key"]: b["pnl"] for b in body["pnlByBucket"]}
+    assert by_key.get("2026-06-15T08") == 500.0  # (2010-2000)*0.5*100
+    assert by_key.get("2026-06-15T20") == -500.0  # (1990-2000)*0.5*100
+    assert round(sum(by_key.values()), 2) == body["cards"]["totalPnl"]
 
 
 def test_by_symbol_grouping(auth):
