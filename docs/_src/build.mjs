@@ -1,7 +1,7 @@
 // Dựng các file HTML trong docs/ từ mảnh nội dung trong docs/_src/pages/.
 // Chạy:  node docs/_src/build.mjs
 //
-// Vì sao có bước dựng: mười hai tài liệu dùng chung một bộ style và một thanh
+// Vì sao có bước dựng: mười bốn tài liệu dùng chung một bộ style và một thanh
 // điều hướng. Chép tay stylesheet vào từng file thì sau vài lần sửa chúng sẽ lệch
 // nhau. Sửa nội dung ở docs/_src/pages/, sửa giao diện ở docs/_src/style.css,
 // rồi chạy lại lệnh trên.
@@ -106,6 +106,20 @@ export const PAGES = [
     route: "/market",
     scope: "app/api/v1/market.py",
     desc: "Phân tích AI, tin tức và lịch kinh tế — ba khối đọc cache, chỉ gọi nhà cung cấp khi người dùng bấm.",
+  },
+  {
+    file: "api-market-outlooks.html",
+    title: "Nhận định thị trường",
+    route: "/market-outlooks",
+    scope: "app/api/v1/market_outlooks.py",
+    desc: "Năm thẻ nhận định, một khung thời gian một thẻ, luật thẻ mới thay thế thẻ cũ cùng khung.",
+  },
+  {
+    file: "api-strategy-notes.html",
+    title: "Chiến lược và bài học kinh nghiệm",
+    route: "/strategy-notes",
+    scope: "app/api/v1/strategy_notes.py",
+    desc: "Hai loại ghi chú tự do trong một bảng, phân biệt bằng kind — CRUD đơn giản, không luật nghiệp vụ khác.",
   },
 ];
 

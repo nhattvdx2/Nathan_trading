@@ -1,0 +1,159 @@
+<header class="masthead">
+  <div class="eyebrow">Thiết kế API · nhóm chức năng</div>
+  <h1>Nhận định thị trường</h1>
+  <p class="standfirst">Năm thẻ nhận định, một khung thời gian một thẻ — người dùng tự viết, tự đọc lại. Không có provider nào đứng sau; toàn bộ nhóm này chỉ là một bảng và một luật "mới đè cũ".</p>
+  <div class="facts">
+    <div>Router<b>app/api/v1/market_outlooks.py</b></div>
+    <div>Service<b>market_outlook_service</b></div>
+    <div>Bảng<b>market_outlooks</b></div>
+    <div>Màn hình<b>Nhận định thị trường</b></div>
+  </div>
+</header>
+
+<section id="tong-quat">
+  <div class="sec-head">
+    <div class="sec-route">tổng quát</div>
+    <h2>Năm endpoint</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Phương thức</th><th>Đường dẫn</th><th>Trả về</th></tr></thead>
+      <tbody>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/market-outlooks</td><td>200 — thẻ đang hiệu lực hoặc đã hết hiệu lực</td></tr>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/market-outlooks</td><td>201 — thẻ vừa tạo</td></tr>
+        <tr><td><span class="chip c-patch">PATCH</span></td><td class="k m">/api/v1/market-outlooks/{id}</td><td>200 — thẻ sau khi sửa</td></tr>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/market-outlooks/{id}/invalidate</td><td>200 — thẻ sau khi hết hiệu lực</td></tr>
+        <tr><td><span class="chip c-del">DELETE</span></td><td class="k m">/api/v1/market-outlooks/{id}</td><td>204</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Mỗi thẻ gắn với đúng một khung thời gian trong năm khung <code>D · 4H · 1H · 15M · 5M</code>. Nội dung là văn xuôi người dùng tự viết — backend không phân tích, không gọi AI, không kiểm tra logic bên trong.</p>
+</section>
+
+<section id="doc">
+  <div class="sec-head">
+    <div class="sec-route">GET /market-outlooks</div>
+    <h2>Đọc bảng</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/market-outlooks?status=active</span></div>
+  <pre><span class="cm">// nhận về 200 — tối đa 5 thẻ, sắp D &gt; 4H &gt; 1H &gt; 15M &gt; 5M</span>
+{
+  "items": [
+    {
+      "id": "mo_04", "timeframe": "1H", "trend": "up",
+      "supportZone": "2380-2385", "resistanceZone": "2400-2405",
+      "specialNote": "Chờ NFP tối nay",
+      "content": "Chỉ vào lệnh khi giá đóng nến H4 phá vùng 2380-2390.",
+      "strategyDate": "2026-08-29",
+      "createdAt": "2026-08-29T02:00:00Z", "updatedAt": "2026-08-29T02:00:00Z",
+      "invalidatedAt": null
+    }
+  ]
+}</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tham số</th><th>Giá trị</th><th>Mặc định</th><th>Ghi chú</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">status</td><td class="m">active · expired</td><td class="m">active</td><td><code>active</code>: tối đa 5 thẻ, một mỗi khung. <code>expired</code>: lịch sử, mới nhất trước, không giới hạn số lượng</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <div class="note-label">"Hiệu lực" không theo ngày</div>
+    <p>Một khung thời gian chỉ có <strong>tối đa một</strong> thẻ hiệu lực tại một thời điểm (<code>invalidatedAt IS NULL</code>) — không phải một thẻ mỗi ngày. <code>strategyDate</code> chỉ còn mang tính thông tin (ngày tạo theo múi giờ người dùng lúc tạo), <strong>không</strong> dùng để lọc hay nhóm. Một thẻ tạo hôm qua vẫn là thẻ đang hiệu lực của khung đó nếu chưa có gì thay thế nó.</p>
+  </div>
+</section>
+
+<section id="tao-sua">
+  <div class="sec-head">
+    <div class="sec-route">POST · PATCH</div>
+    <h2>Tạo và sửa</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/market-outlooks</span></div>
+  <pre><span class="cm">// gửi đi</span>
+{
+  "timeframe": "1H", "trend": "up",
+  "supportZone": "2380-2385", "resistanceZone": "2400-2405",
+  "specialNote": "Chờ NFP tối nay",
+  "content": "Chỉ vào lệnh khi giá đóng nến H4 phá vùng 2380-2390."
+}
+<span class="cm">// nhận về 201 — bản ghi hoàn chỉnh, strategyDate server tự gán = hôm nay</span></pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Trường</th><th>Kiểu</th><th>Ràng buộc</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">timeframe</td><td class="m">D · 4H · 1H · 15M · 5M</td><td>Bắt buộc</td></tr>
+        <tr><td class="k m">trend</td><td class="m">up · down · sideway</td><td>Bắt buộc</td></tr>
+        <tr><td class="k m">supportZone · resistanceZone</td><td class="m">string</td><td>Tuỳ chọn, mặc định chuỗi rỗng, ≤ 200 ký tự</td></tr>
+        <tr><td class="k m">specialNote</td><td class="m">string</td><td>Tuỳ chọn, mặc định chuỗi rỗng, ≤ 100 ký tự</td></tr>
+        <tr><td class="k m">content</td><td class="m">string</td><td>Bắt buộc, 1 – 20.000 ký tự</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><code>strategyDate</code> <strong>không</strong> nằm trong body tạo — server luôn tự gán ngày hiện tại theo múi giờ người dùng, không cho client chọn ngày khác.</p>
+
+  <div class="note warn">
+    <div class="note-label">Thẻ mới của một khung tự động thay thế thẻ cũ CÙNG khung</div>
+    <p>Tạo một thẻ khung <code>D</code> trong khi đã có một thẻ <code>D</code> đang hiệu lực → thẻ cũ chuyển <code>invalidatedAt</code> sang thời điểm này ngay trong cùng transaction, <strong>bất kể thẻ cũ được tạo ngày nào</strong>. Bốn khung còn lại không bị đụng tới. Đây là cách duy nhất một thẻ trở thành "hết hiệu lực" ngoài việc gọi <code>/invalidate</code> trực tiếp.</p>
+    <p><strong>Sửa <code>timeframe</code> của một thẻ đang hiệu lực</strong> qua PATCH áp dụng đúng luật này cho khung <em>đích</em>: nếu khung đích đã có thẻ hiệu lực khác, thẻ đó bị thay thế. Không áp dụng nếu thẻ đang sửa đã hết hiệu lực từ trước.</p>
+  </div>
+
+  <div class="ep"><span class="chip c-patch">PATCH</span><span class="path">/api/v1/market-outlooks/{id}</span></div>
+  <pre><span class="cm">// gửi đi — chỉ trường thay đổi, mọi trường đều tuỳ chọn</span>
+{ "supportZone": "2390-2392", "specialNote": "Đã huỷ tin" }
+<span class="cm">// nhận về 200 — bản ghi sau khi sửa, trường không gửi giữ nguyên</span></pre>
+
+  <p>Không sửa được <code>strategyDate</code> — nó cố định từ lúc tạo. Không tìm thấy hoặc thuộc tài khoản khác → 404 <code>market_outlook_not_found</code>.</p>
+</section>
+
+<section id="het-hieu-luc">
+  <div class="sec-head">
+    <div class="sec-route">/invalidate · DELETE</div>
+    <h2>Đánh dấu hết hiệu lực và xoá</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/market-outlooks/{id}/invalidate</span></div>
+  <pre><span class="cm">// gửi đi: body rỗng</span>
+
+<span class="cm">// nhận về 200 — invalidatedAt gán ngay bây giờ</span></pre>
+
+  <p>Đánh dấu một thẻ hết hiệu lực <strong>ngay</strong> theo yêu cầu người dùng — dùng khi tình huống đổi trước khi có thẻ mới thay thế. <strong>Một chiều</strong>: không có endpoint nào đưa <code>invalidatedAt</code> về <code>null</code> lại. Không tìm thấy → 404 <code>market_outlook_not_found</code>.</p>
+
+  <div class="ep"><span class="chip c-del">DELETE</span><span class="path">/api/v1/market-outlooks/{id}</span></div>
+  <p>Trả 204, kể cả với thẻ đang hiệu lực — xoá không bị chặn bởi trạng thái hiệu lực. Không tìm thấy → 404 <code>market_outlook_not_found</code>.</p>
+</section>
+
+<section id="kiem-thu">
+  <div class="sec-head">
+    <div class="sec-route">kiểm thử</div>
+    <h2>Những gì test_market_outlooks.py phải phủ</h2>
+  </div>
+
+  <ul>
+    <li>Tạo thẻ đầy đủ trường → 201, response khớp body gửi lên.</li>
+    <li><code>supportZone</code>/<code>resistanceZone</code>/<code>specialNote</code> bỏ trống → mặc định chuỗi rỗng, không phải lỗi.</li>
+    <li><code>specialNote</code> quá 100 ký tự → 422.</li>
+    <li><code>content</code> rỗng → 422.</li>
+    <li>Danh sách đang hiệu lực chỉ trả bản mới nhất của mỗi khung, sắp đúng thứ tự D · 4H · 1H · 15M · 5M.</li>
+    <li>Tạo thẻ thứ hai cùng khung → thẻ đầu chuyển sang <code>status=expired</code> với <code>invalidatedAt</code> khác <code>null</code>, thẻ mới là thẻ hiệu lực duy nhất của khung đó.</li>
+    <li>PATCH sửa <code>supportZone</code>/<code>specialNote</code> → chỉ hai trường đó đổi, các trường khác giữ nguyên.</li>
+    <li>PATCH đổi <code>timeframe</code> của thẻ đang hiệu lực sang khung đã có thẻ hiệu lực khác → thẻ khung đích cũ bị thay thế (<code>expired</code>), thẻ đang sửa trở thành thẻ hiệu lực duy nhất của khung mới.</li>
+    <li>PATCH/invalidate/DELETE một id không tồn tại → 404 <code>market_outlook_not_found</code>.</li>
+    <li>Invalidate một thẻ → <code>invalidatedAt</code> khác <code>null</code>, thẻ chuyển từ danh sách <code>active</code> sang <code>expired</code>.</li>
+    <li>Xoá một thẻ → biến mất khỏi cả hai danh sách <code>active</code> và <code>expired</code>.</li>
+  </ul>
+</section>
+
+<footer>
+  <div>Meridian Journal · Nhận định thị trường</div>
+  <div>Màn hình: Nhận định thị trường</div>
+  <div>29/08/2026</div>
+</footer>

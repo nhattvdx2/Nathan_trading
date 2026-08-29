@@ -83,6 +83,7 @@
         <tr><td class="k m">AI_API_KEY · AI_MODEL</td><td class="dim">không</td><td class="m">deepseek-chat</td><td>Thiếu → khối AI rỗng, không lỗi</td></tr>
         <tr><td class="k m">TRANSLATION_API_KEY</td><td class="dim">không</td><td class="dim">rỗng</td><td>Thiếu → mọi nội dung trả bản gốc với <code>isFallbackLang: true</code></td></tr>
         <tr><td class="k m">NEWS_RETENTION_DAYS</td><td class="dim">không</td><td class="m">90</td><td>Dọn tin cũ khi làm mới</td></tr>
+        <tr><td class="k m">QUOTE_FEED_ENABLED</td><td class="dim">không</td><td class="m">false</td><td>Bật thì <code>quotes.mid</code> của XAU/USD tự làm mới từ <code>api.gold-api.com</code> — xem <a href="./api-accounts.html">Tài khoản và dòng vốn</a> § Vốn hiện có. Tắt để test/máy dev không gọi mạng thật</td></tr>
         <tr><td class="k m">LOG_LEVEL</td><td class="dim">không</td><td class="m">INFO</td><td>—</td></tr>
       </tbody>
     </table>
@@ -246,5 +247,5 @@ sudo JWT_SECRET="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
 <footer>
   <div>Meridian Journal · Vận hành và kiểm thử</div>
   <div>Nguồn: repo hiện tại · bản thiết kế mới</div>
-  <div>23/08/2026</div>
+  <div>29/08/2026</div>
 </footer>

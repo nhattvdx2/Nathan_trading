@@ -305,7 +305,7 @@ footer{
     <div class="rail-name">Tài khoản và dòng vốn<span>/account · /cash-flows</span></div>
   </div>
   <div class="rail-group">Trong trang</div>
-  <a href="#tong-quat"><span class="r">§</span> Bốn endpoint</a>
+  <a href="#tong-quat"><span class="r">§</span> Năm endpoint</a>
   <a href="#von"><span class="r">§</span> Vốn hiện có</a>
   <a href="#dong-von"><span class="r">§</span> Nạp và rút vốn</a>
   <a href="#nhat-quan"><span class="r">§</span> Ba màn hình cùng hiện vốn, một hàm tính</a>
@@ -328,7 +328,7 @@ footer{
 <section id="tong-quat">
   <div class="sec-head">
     <div class="sec-route">tổng quát</div>
-    <h2>Bốn endpoint</h2>
+    <h2>Năm endpoint</h2>
   </div>
 
   <div class="tw">
@@ -338,6 +338,7 @@ footer{
         <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/account</td><td>200 — thông tin tài khoản và vốn hiện có</td></tr>
         <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/cash-flows</td><td>200 — danh sách nạp rút, có phân trang</td></tr>
         <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/cash-flows</td><td>201 — bản ghi vừa tạo</td></tr>
+        <tr><td><span class="chip c-put">PUT</span></td><td class="k m">/api/v1/cash-flows/{id}</td><td>200 — bản ghi sau khi sửa</td></tr>
         <tr><td><span class="chip c-del">DELETE</span></td><td class="k m">/api/v1/cash-flows/{id}</td><td>204</td></tr>
       </tbody>
     </table>
@@ -481,6 +482,20 @@ SELECT COALESCE(SUM(
     <p>Ràng buộc <code>CHECK (amount &gt; 0)</code> trong lược đồ chốt lại điều đó ở tầng cuối cùng.</p>
   </div>
 
+  <h3>Sửa</h3>
+  <div class="ep"><span class="chip c-put">PUT</span><span class="path">/api/v1/cash-flows/{id}</span></div>
+  <pre><span class="cm">// gửi đi — cả bốn trường, y hệt body của POST, không có PATCH từng phần</span>
+{
+  "occurredAt": "2026-01-02T00:00:00Z",
+  "direction": "withdraw",
+  "amount": 250,
+  "note": null
+}
+
+<span class="cm">// nhận về 200 — bản ghi sau khi sửa</span></pre>
+
+  <p>Cùng ràng buộc như tạo mới: <code>amount</code> luôn dương, <code>occurredAt</code> không được ở tương lai (→ 422 <code>validation_failed</code>, <code>field: "occurredAt"</code>). Không tìm thấy hoặc thuộc tài khoản khác → 404 <code>cash_flow_not_found</code>. Sửa xong đổi luôn vốn hiện có và mọi báo cáo phụ thuộc — không có nhánh 409 nào, dòng vốn không bị bản ghi nào tham chiếu tới.</p>
+
   <h3>Xoá</h3>
   <div class="ep"><span class="chip c-del">DELETE</span><span class="path">/api/v1/cash-flows/{id}</span></div>
   <p>Trả 204. Không tìm thấy hoặc thuộc tài khoản khác → 404. Không có nhánh 409 nào: dòng vốn không bị bản ghi nào tham chiếu tới, xoá nó chỉ làm vốn hiện có tính lại.</p>
@@ -534,13 +549,16 @@ SELECT COALESCE(SUM(
     <li>Xoá dòng vốn của tài khoản khác → 404, và hàng đó vẫn còn nguyên.</li>
     <li><code>direction=deposit</code> → chỉ trả khoản nạp, <code>summary</code> tính lại trên đúng tập đã lọc, không phải toàn bảng.</li>
     <li><code>direction=bogus</code> → 422.</li>
+    <li>Sửa một dòng vốn → <code>direction</code>/<code>amount</code>/<code>occurredAt</code> đổi đúng theo body mới, vốn hiện có tính lại theo giá trị mới.</li>
+    <li>Sửa dòng vốn không tồn tại → 404 <code>cash_flow_not_found</code>.</li>
+    <li>Sửa với <code>occurredAt</code> ở tương lai → 422.</li>
   </ul>
 </section>
 
 <footer>
   <div>Meridian Journal · Tài khoản và dòng vốn</div>
   <div>Màn hình: Tổng quan · Báo cáo · Lịch sử</div>
-  <div>24/08/2026</div>
+  <div>29/08/2026</div>
 </footer>
 </main>
 </div>

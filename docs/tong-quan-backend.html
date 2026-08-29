@@ -327,6 +327,8 @@ footer{
   <a href="./api-overview.html"><span class="r">/overview</span> Tổng quan phiên</a>
   <a href="./api-reports.html"><span class="r">/reports</span> Báo cáo hiệu suất</a>
   <a href="./api-market.html"><span class="r">/market</span> Dữ liệu thị trường</a>
+  <a href="./api-market-outlooks.html"><span class="r">/market-outlooks</span> Nhận định thị trường</a>
+  <a href="./api-strategy-notes.html"><span class="r">/strategy-notes</span> Chiến lược và bài học kinh nghiệm</a>
 </nav>
 
 <main class="main">
@@ -349,7 +351,7 @@ footer{
     <h2>Mười hai tài liệu, một nguồn sự thật</h2>
   </div>
 
-  <p>Mỗi nhóm chức năng có đúng một tài liệu thiết kế. Tài liệu này giữ phần chung; hai tài liệu nền tảng giữ những thứ xuyên suốt nhưng không thuộc về một endpoint nào; chín tài liệu còn lại mô tả từng nhóm API — đường dẫn, tham số, hình dạng response, luật nghiệp vụ và mọi nhánh lỗi.</p>
+  <p>Mỗi nhóm chức năng có đúng một tài liệu thiết kế. Tài liệu này giữ phần chung; hai tài liệu nền tảng giữ những thứ xuyên suốt nhưng không thuộc về một endpoint nào; mười một tài liệu còn lại mô tả từng nhóm API — đường dẫn, tham số, hình dạng response, luật nghiệp vụ và mọi nhánh lỗi.</p>
 
   <h4>Nền tảng</h4>
   <div class="cards">
@@ -421,6 +423,18 @@ footer{
       <div class="d">Phân tích AI, tin tức, lịch kinh tế. Đọc cache, chỉ gọi nhà cung cấp khi người dùng bấm.</div>
       <div class="ab">Màn hình: Tổng quan</div>
     </a>
+    <a class="card" href="./api-market-outlooks.html">
+      <div class="r">/market-outlooks</div>
+      <div class="t">Nhận định thị trường</div>
+      <div class="d">Năm thẻ nhận định, một khung thời gian một thẻ, thẻ mới tự thay thế thẻ cũ cùng khung.</div>
+      <div class="ab">Màn hình: Nhận định thị trường</div>
+    </a>
+    <a class="card" href="./api-strategy-notes.html">
+      <div class="r">/strategy-notes</div>
+      <div class="t">Chiến lược và bài học kinh nghiệm</div>
+      <div class="d">Hai loại ghi chú tự do trong một bảng, phân biệt bằng kind, CRUD đơn giản.</div>
+      <div class="ab">Màn hình: Chiến lược giao dịch</div>
+    </a>
   </div>
 
   <div class="note">
@@ -437,7 +451,7 @@ footer{
 
   <p>Router không bao giờ viết SQL. Repository không bao giờ biết HTTP. Giữa hai tầng đó là service — nơi duy nhất chứa luật nghiệp vụ và cũng là nơi duy nhất mở transaction.</p>
 
-  <pre><b>Router</b>  auth · settings · symbols · accounts · plans · trades · overview · reports · market
+  <pre><b>Router</b>  auth · settings · symbols · accounts · plans · trades · overview · reports · market · market_outlooks · strategy_notes
   <span class="cm">↓ nhận Pydantic request model, gọi service, trả Pydantic response model</span>
 <b>Service</b>  luật nghiệp vụ, transaction, sinh mã lỗi nghiệp vụ
   <span class="cm">↓ gọi repository, gọi provider</span>
@@ -456,8 +470,10 @@ footer{
       router.py      <span class="cm"># gom mọi router con dưới tiền tố /api/v1</span>
       auth.py  settings.py  symbols.py  accounts.py
       plans.py  trades.py  overview.py  reports.py  market.py
+      market_outlooks.py  strategy_notes.py
   schemas/           <span class="cm"># Pydantic model của request và response — không chứa logic</span>
-    common.py  auth.py  plans.py  trades.py  reports.py  market.py …
+    common.py  auth.py  plans.py  trades.py  reports.py  market.py
+    market_outlook.py  strategy_note.py …
   services/          <span class="cm"># luật nghiệp vụ, một file một nhóm chức năng</span>
     auth_service.py  plan_service.py  trade_service.py
     overview_service.py  report_service.py  market_service.py …
@@ -939,7 +955,7 @@ floating = round(sign * (quote_mid - open_price) * size * contract_size, 2)</pre
 <footer>
   <div>Meridian Journal · Thiết kế backend</div>
   <div>Nguồn: FE_Trade_journal/docs · FastAPI · SQLite</div>
-  <div>23/08/2026</div>
+  <div>29/08/2026</div>
 </footer>
 </main>
 </div>

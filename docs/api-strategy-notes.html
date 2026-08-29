@@ -1,0 +1,447 @@
+<title>Chiến lược và bài học kinh nghiệm · Backend Meridian Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+
+<style>
+:root{
+  --bg:#070A11;
+  --surface:#101828;
+  --alt:#0C1120;
+  --border:#1E293B;
+  --ink:#E7E8EE;
+  --muted:#8B96AD;
+  --faint:#5E7488;
+  --accent:#2F6BFF;
+  --accent-tint:#101F3D;
+  --pos:#3DD9A4;
+  --pos-tint:#0F2A20;
+  --neg:#E8402C;
+  --neg-tint:#3A1620;
+  --warn:#E0942F;
+  --warn-tint:#2E2213;
+  --violet:#9B8CFF;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#F5F6FA;
+    --surface:#FFFFFF;
+    --alt:#F1F3F8;
+    --border:#E3E7F0;
+    --ink:#111827;
+    --muted:#6B7280;
+    --faint:#8A93A5;
+    --accent:#2453D6;
+    --accent-tint:#E7EDFD;
+    --pos:#0F9D74;
+    --pos-tint:#DCFCE9;
+    --neg:#D6331E;
+    --neg-tint:#FDE4E1;
+    --warn:#A9691A;
+    --warn-tint:#FBEEDA;
+    --violet:#6A57DE;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#F5F6FA;
+  --surface:#FFFFFF;
+  --alt:#F1F3F8;
+  --border:#E3E7F0;
+  --ink:#111827;
+  --muted:#6B7280;
+  --faint:#8A93A5;
+  --accent:#2453D6;
+  --accent-tint:#E7EDFD;
+  --pos:#0F9D74;
+  --pos-tint:#DCFCE9;
+  --neg:#D6331E;
+  --neg-tint:#FDE4E1;
+  --warn:#A9691A;
+  --warn-tint:#FBEEDA;
+  --violet:#6A57DE;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:"Manrope","Segoe UI",system-ui,sans-serif;
+  font-size:15px;
+  line-height:1.62;
+  -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+
+/* ---------- shell ---------- */
+.shell{
+  display:grid;
+  grid-template-columns:250px minmax(0,1fr);
+  max-width:1360px;
+  margin:0 auto;
+}
+.rail{
+  position:sticky;top:0;align-self:start;
+  height:100vh;overflow-y:auto;
+  padding:34px 22px 40px 28px;
+  border-right:1px solid var(--border);
+}
+.rail-brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.rail-mark{
+  width:26px;height:26px;border-radius:7px;background:var(--accent);color:#fff;
+  font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none;
+}
+.rail-name{font-size:13.5px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.rail-name span{display:block;color:var(--faint);font-weight:500;font-size:11px}
+.rail-group{
+  font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--faint);margin:24px 0 9px;
+}
+.rail a{
+  display:flex;align-items:baseline;gap:8px;
+  padding:5px 0;color:var(--muted);text-decoration:none;font-size:13px;font-weight:500;
+}
+.rail a:hover{color:var(--ink)}
+.rail a.here{color:var(--ink);font-weight:700}
+.rail a .r{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--faint);flex:none;
+}
+.rail a.here .r{color:var(--accent)}
+.rail .back{
+  display:inline-flex;align-items:center;gap:7px;margin-bottom:22px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;
+  color:var(--accent);text-decoration:none;
+}
+.rail .back:hover{text-decoration:underline}
+.main{padding:34px 40px 120px 44px;min-width:0}
+
+/* ---------- masthead ---------- */
+.masthead{border-bottom:1px solid var(--border);padding-bottom:26px;margin-bottom:8px}
+.eyebrow{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);
+  margin-bottom:14px;
+}
+h1{
+  font-size:clamp(1.65rem,3.2vw,2.25rem);font-weight:800;letter-spacing:-.028em;
+  line-height:1.1;margin:0 0 14px;text-wrap:balance;max-width:24ch;
+}
+.standfirst{color:var(--muted);font-size:16px;max-width:66ch;margin:0}
+.facts{
+  display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:20px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;color:var(--faint);
+}
+.facts b{display:block;color:var(--ink);font-weight:500;font-size:11.5px;margin-top:2px}
+
+/* ---------- sections ---------- */
+section{margin-top:52px;scroll-margin-top:24px}
+.sec-head{border-bottom:2px solid var(--ink);padding-bottom:9px;margin-bottom:20px}
+.sec-route{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:11px;color:var(--accent);letter-spacing:.04em;margin-bottom:5px;
+}
+h2{font-size:1.38rem;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.2;text-wrap:balance}
+h3{font-size:1.02rem;font-weight:700;letter-spacing:-.008em;margin:32px 0 10px;text-wrap:balance}
+h4{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--muted);margin:26px 0 9px;
+}
+p{margin:0 0 12px;max-width:74ch}
+ul,ol{margin:0 0 14px;padding-left:20px;max-width:74ch}
+li{margin-bottom:5px}
+li::marker{color:var(--faint)}
+strong{font-weight:700}
+a{color:var(--accent)}
+code{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.855em;
+  background:var(--alt);border:1px solid var(--border);
+  padding:.06em .34em;border-radius:5px;
+}
+
+/* ---------- chips ---------- */
+.chip{
+  display:inline-block;font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;
+  padding:2px 7px;border-radius:5px;white-space:nowrap;
+}
+.c-get{background:var(--pos-tint);color:var(--pos)}
+.c-post{background:var(--accent-tint);color:var(--accent)}
+.c-put{background:var(--warn-tint);color:var(--warn)}
+.c-del{background:var(--neg-tint);color:var(--neg)}
+.c-nav{background:var(--alt);color:var(--muted);border:1px solid var(--border)}
+.c-local{background:var(--alt);color:var(--faint);border:1px solid var(--border)}
+.c-api{background:var(--accent-tint);color:var(--accent)}
+
+/* ---------- endpoint ---------- */
+.ep{
+  display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;
+  background:var(--surface);border:1px solid var(--border);border-radius:9px;
+  padding:9px 13px;margin:16px 0 10px;
+}
+.ep .path{font-weight:500}
+
+/* ---------- code ---------- */
+pre{
+  margin:10px 0 16px;padding:14px 16px;overflow-x:auto;
+  background:var(--alt);border:1px solid var(--border);border-radius:9px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.4px;line-height:1.6;
+  color:var(--ink);
+}
+pre .cm{color:var(--faint)}
+
+/* ---------- tables ---------- */
+.tw{
+  overflow-x:auto;margin:14px 0 18px;
+  border:1px solid var(--border);border-radius:9px;background:var(--surface);
+}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+thead th{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-weight:600;font-size:10px;letter-spacing:.11em;text-transform:uppercase;
+  color:var(--muted);background:var(--alt);white-space:nowrap;
+}
+tbody tr:last-child td{border-bottom:0}
+td.m{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;font-variant-numeric:tabular-nums}
+td.k{white-space:nowrap;font-weight:600}
+.dim{color:var(--muted)}
+
+/* ---------- flow steps ---------- */
+ol.flow{counter-reset:s;list-style:none;padding-left:0;margin:14px 0 18px;max-width:76ch}
+ol.flow li{counter-increment:s;position:relative;padding:0 0 12px 34px;margin:0}
+ol.flow li::before{
+  content:counter(s,decimal-leading-zero);
+  position:absolute;left:0;top:.24em;
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:10.5px;font-weight:600;color:var(--accent);
+}
+
+/* ---------- severity ---------- */
+.sev{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.sev i{width:7px;height:7px;border-radius:50%;flex:none;display:block}
+.sev-field i{background:var(--warn)}
+.sev-block i{background:var(--accent)}
+.sev-session i{background:var(--neg)}
+
+/* ---------- note ---------- */
+.note{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:9px;padding:15px 18px;margin:18px 0;max-width:78ch;
+}
+.note-label{
+  display:inline-block;font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:9.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--violet);border:1px solid var(--violet);border-radius:4px;
+  padding:1px 6px;margin-bottom:9px;
+}
+.note.warn .note-label{color:var(--warn);border-color:var(--warn)}
+.note.i18n .note-label{color:var(--pos);border-color:var(--pos)}
+.note p:last-child,.note ul:last-child{margin-bottom:0}
+
+/* ---------- doc cards (hub) ---------- */
+.cards{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));
+  gap:14px;margin:18px 0 8px;
+}
+.card{
+  display:block;text-decoration:none;color:inherit;
+  background:var(--surface);border:1px solid var(--border);border-radius:11px;
+  padding:16px 18px;
+}
+.card:hover{border-color:var(--accent)}
+.card .r{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--accent);letter-spacing:.04em;
+}
+.card .t{font-size:14.5px;font-weight:700;margin-top:5px}
+.card .d{font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.5}
+.card .ab{
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:10.5px;
+  color:var(--faint);margin-top:9px;
+}
+
+hr{border:0;border-top:1px solid var(--border);margin:44px 0}
+
+footer{
+  margin-top:80px;padding-top:22px;border-top:1px solid var(--border);
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;color:var(--faint);
+  display:flex;flex-wrap:wrap;gap:8px 26px;justify-content:space-between;
+}
+
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+@media (max-width:1080px){
+  .shell{grid-template-columns:1fr}
+  .rail{position:static;height:auto;border-right:0;border-bottom:1px solid var(--border);padding:26px 24px}
+  .main{padding:30px 24px 100px}
+}
+
+/* ---------- bổ sung cho tài liệu backend ---------- */
+.c-patch{background:var(--warn-tint);color:var(--warn)}
+.c-svc{background:var(--alt);color:var(--violet);border:1px solid var(--border)}
+.c-db{background:var(--alt);color:var(--pos);border:1px solid var(--border)}
+.c-ext{background:var(--neg-tint);color:var(--neg)}
+.c-off{background:var(--alt);color:var(--faint);border:1px solid var(--border)}
+.tree{
+  margin:10px 0 16px;padding:14px 16px;overflow-x:auto;
+  background:var(--alt);border:1px solid var(--border);border-radius:9px;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.4px;line-height:1.72;
+  color:var(--ink);
+}
+.tree .cm{color:var(--faint)}
+.tree b{color:var(--accent);font-weight:600}
+</style>
+
+<div class="shell">
+
+<nav class="rail">
+  <a class="back" href="./tong-quan-backend.html">&#8592; Tổng quan backend</a>
+  <div class="rail-brand">
+    <div class="rail-mark">M</div>
+    <div class="rail-name">Chiến lược và bài học kinh nghiệm<span>/strategy-notes</span></div>
+  </div>
+  <div class="rail-group">Trong trang</div>
+  <a href="#tong-quat"><span class="r">§</span> Bốn endpoint</a>
+  <a href="#doc"><span class="r">§</span> Đọc theo loại</a>
+  <a href="#tao-sua-xoa"><span class="r">§</span> Tạo, sửa, xoá</a>
+  <a href="#kiem-thu"><span class="r">§</span> Chưa có test riêng cho nhóm này</a>
+</nav>
+
+<main class="main">
+<header class="masthead">
+  <div class="eyebrow">Thiết kế API · nhóm chức năng</div>
+  <h1>Chiến lược và bài học kinh nghiệm</h1>
+  <p class="standfirst">Hai loại ghi chú tự do trong cùng một bảng, phân biệt bằng một cột <code>kind</code>. Không luật nghiệp vụ nào khác — nhóm chức năng đơn giản nhất của hệ thống.</p>
+  <div class="facts">
+    <div>Router<b>app/api/v1/strategy_notes.py</b></div>
+    <div>Service<b>strategy_note_service</b></div>
+    <div>Bảng<b>strategy_notes</b></div>
+    <div>Màn hình<b>Chiến lược giao dịch</b></div>
+  </div>
+</header>
+
+<section id="tong-quat">
+  <div class="sec-head">
+    <div class="sec-route">tổng quát</div>
+    <h2>Bốn endpoint</h2>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Phương thức</th><th>Đường dẫn</th><th>Trả về</th></tr></thead>
+      <tbody>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/strategy-notes?kind=</td><td>200 — danh sách theo <code>kind</code></td></tr>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/strategy-notes</td><td>201 — ghi chú vừa tạo</td></tr>
+        <tr><td><span class="chip c-patch">PATCH</span></td><td class="k m">/api/v1/strategy-notes/{id}</td><td>200 — ghi chú sau khi sửa</td></tr>
+        <tr><td><span class="chip c-del">DELETE</span></td><td class="k m">/api/v1/strategy-notes/{id}</td><td>204</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <div class="note-label">Một bảng, hai loại ghi chú</div>
+    <p><code>kind</code> nhận đúng hai giá trị: <code>strategy</code> (chiến lược giao dịch đang theo) và <code>lesson</code> (bài học kinh nghiệm rút ra). Không có bảng riêng cho từng loại — tách bằng một cột enum vì hai loại có cùng hình dạng dữ liệu (tiêu đề + nội dung) và cùng bộ thao tác CRUD; khác bảng sẽ nhân đôi router, service, repository cho một khác biệt chỉ nằm ở ý nghĩa, không ở cấu trúc.</p>
+  </div>
+</section>
+
+<section id="doc">
+  <div class="sec-head">
+    <div class="sec-route">GET /strategy-notes</div>
+    <h2>Đọc theo loại</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/strategy-notes?kind=strategy</span></div>
+  <pre><span class="cm">// nhận về 200</span>
+{
+  "items": [
+    {
+      "id": "sn_02", "kind": "strategy",
+      "title": "Breakout khung H4",
+      "content": "Chỉ vào lệnh khi có nến xác nhận đóng ngoài vùng tích luỹ.",
+      "createdAt": "2026-08-29T02:00:00Z", "updatedAt": "2026-08-29T02:00:00Z"
+    }
+  ]
+}</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tham số</th><th>Giá trị</th><th>Mặc định</th><th>Ghi chú</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">kind</td><td class="m">strategy · lesson</td><td class="dim"><strong>bắt buộc</strong> — không có giá trị mặc định</td><td>Thiếu hoặc giá trị khác → 422 <code>validation_failed</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">kind là tham số bắt buộc — khác mọi bộ lọc khác trong hệ thống</div>
+    <p>Hầu hết tham số lọc trong các nhóm chức năng khác đều tuỳ chọn, bỏ trống nghĩa là "tất cả". Ở đây thì không: hai loại ghi chú hiển thị ở hai tab riêng trên màn hình, không có màn hình nào cần đọc gộp cả hai loại cùng lúc, nên endpoint không hỗ trợ trạng thái đó — mỗi lần load một tab luôn truyền đúng <code>kind</code> của tab đó.</p>
+  </div>
+</section>
+
+<section id="tao-sua-xoa">
+  <div class="sec-head">
+    <div class="sec-route">POST · PATCH · DELETE</div>
+    <h2>Tạo, sửa, xoá</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/strategy-notes</span></div>
+  <pre><span class="cm">// gửi đi</span>
+{ "kind": "lesson", "title": "Đừng gồng lệnh ngược xu hướng chính", "content": "…" }
+<span class="cm">// nhận về 201 — bản ghi hoàn chỉnh</span></pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Trường</th><th>Kiểu</th><th>Ràng buộc</th></tr></thead>
+      <tbody>
+        <tr><td class="k m">kind</td><td class="m">strategy · lesson</td><td>Bắt buộc</td></tr>
+        <tr><td class="k m">title</td><td class="m">string</td><td>Bắt buộc, 1 – 200 ký tự</td></tr>
+        <tr><td class="k m">content</td><td class="m">string</td><td>Tuỳ chọn, mặc định chuỗi rỗng, ≤ 20.000 ký tự</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><code>kind</code> không sửa được sau khi tạo — PATCH chỉ nhận <code>title</code>/<code>content</code>. Đổi loại một ghi chú nghĩa là nó thuộc danh sách khác hoàn toàn; xoá và tạo lại đúng ở tab kia rõ ràng hơn một endpoint chuyển loại.</p>
+
+  <div class="ep"><span class="chip c-patch">PATCH</span><span class="path">/api/v1/strategy-notes/{id}</span></div>
+  <pre><span class="cm">// gửi đi — chỉ trường thay đổi</span>
+{ "title": "Breakout khung H4 (đã cập nhật)" }
+<span class="cm">// nhận về 200</span></pre>
+
+  <div class="ep"><span class="chip c-del">DELETE</span><span class="path">/api/v1/strategy-notes/{id}</span></div>
+  <p>Trả 204. Không có bản ghi nào tham chiếu tới <code>strategy_notes</code> — xoá không có nhánh 409.</p>
+
+  <p>Cả PATCH và DELETE: không tìm thấy hoặc thuộc tài khoản khác → 404 <code>strategy_note_not_found</code>.</p>
+</section>
+
+<section id="kiem-thu">
+  <div class="sec-head">
+    <div class="sec-route">kiểm thử</div>
+    <h2>Chưa có test riêng cho nhóm này</h2>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">Khoảng trống thật, không phải sơ suất tài liệu</div>
+    <p>Tại thời điểm viết trang này, <code>tests/</code> chưa có file <code>test_strategy_notes.py</code> — nhóm chức năng này chưa có test tầng HTTP nào, khác với mọi nhóm khác trong hệ thống. Danh sách dưới đây là những gì file đó <strong>nên</strong> phủ khi được viết, suy từ hành vi hiện tại của <code>strategy_note_service</code> — không phải test đã tồn tại.</p>
+  </div>
+
+  <ul>
+    <li>Tạo ghi chú <code>strategy</code> và <code>lesson</code> → 201, mỗi loại chỉ xuất hiện khi lọc đúng <code>kind</code> của nó.</li>
+    <li><code>content</code> bỏ trống → mặc định chuỗi rỗng, không phải lỗi; <code>title</code> bỏ trống → 422.</li>
+    <li><code>GET</code> thiếu <code>kind</code>, hoặc <code>kind</code> ngoài hai giá trị hợp lệ → 422.</li>
+    <li>PATCH chỉ trường gửi lên đổi, trường còn lại giữ nguyên; gửi <code>kind</code> trong body PATCH bị từ chối hoặc bị bỏ qua (schema <code>StrategyNotePatch</code> không có trường <code>kind</code>).</li>
+    <li>PATCH/DELETE id không tồn tại hoặc của tài khoản khác → 404 <code>strategy_note_not_found</code>.</li>
+    <li>Ghi chú của tài khoản khác không lọt vào danh sách của tài khoản hiện tại.</li>
+  </ul>
+</section>
+
+<footer>
+  <div>Meridian Journal · Chiến lược và bài học kinh nghiệm</div>
+  <div>Màn hình: Chiến lược giao dịch</div>
+  <div>29/08/2026</div>
+</footer>
+</main>
+</div>

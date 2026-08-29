@@ -305,10 +305,11 @@ footer{
     <div class="rail-name">Kế hoạch giao dịch<span>/plans</span></div>
   </div>
   <div class="rail-group">Trong trang</div>
-  <a href="#tong-quat"><span class="r">§</span> Sáu endpoint</a>
+  <a href="#tong-quat"><span class="r">§</span> Tám endpoint</a>
   <a href="#doc-danh-sach"><span class="r">§</span> Danh sách kế hoạch</a>
   <a href="#tao"><span class="r">§</span> Tạo kế hoạch</a>
   <a href="#kich-hoat"><span class="r">§</span> Đánh dấu đang thực hiện</a>
+  <a href="#giai-doan"><span class="r">§</span> Mở lại và thanh lịch sử &quot;giai đoạn&quot;</a>
   <a href="#sua-xoa"><span class="r">§</span> Sửa và xoá</a>
   <a href="#kiem-thu"><span class="r">§</span> Những gì test_plans.py phải phủ</a>
 </nav>
@@ -329,7 +330,7 @@ footer{
 <section id="tong-quat">
   <div class="sec-head">
     <div class="sec-route">tổng quát</div>
-    <h2>Sáu endpoint</h2>
+    <h2>Tám endpoint</h2>
   </div>
 
   <div class="tw">
@@ -337,13 +338,20 @@ footer{
       <thead><tr><th>Phương thức</th><th>Đường dẫn</th><th>Trả về</th><th>Dùng ở</th></tr></thead>
       <tbody>
         <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/plans</td><td>200 — danh sách</td><td>Hai tab màn hình Kế hoạch, bảng phải của AppShell</td></tr>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/plans/monthly/stage-history</td><td>200 — chuỗi giai đoạn</td><td>Thanh lịch sử đầu tab Kế hoạch tháng</td></tr>
         <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/plans/{id}</td><td>200 — một kế hoạch</td><td>Vào thẳng <code>/plans?planId=</code></td></tr>
         <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/plans</td><td>201 — bản ghi hoàn chỉnh</td><td>Form tạo kế hoạch</td></tr>
         <tr><td><span class="chip c-patch">PATCH</span></td><td class="k m">/api/v1/plans/{id}</td><td>200 — bản ghi sau khi sửa</td><td>Nút “Sửa” trên thẻ kế hoạch</td></tr>
         <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/plans/{id}/activate</td><td>200 — cặp activated + demoted</td><td>Nút “Đánh dấu đang thực hiện”</td></tr>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/plans/{id}/reopen</td><td>200 — bản ghi sau khi mở lại</td><td>Nút “Mở lại” trên kế hoạch tháng đã kết thúc</td></tr>
         <tr><td><span class="chip c-del">DELETE</span></td><td class="k m">/api/v1/plans/{id}</td><td>204</td><td>Nút “Xóa”</td></tr>
       </tbody>
     </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">GET /plans/monthly/stage-history khai báo TRƯỚC GET /plans/{id}</div>
+    <p>Nếu không, FastAPI khớp đoạn đường dẫn <code>monthly</code> như một <code>plan_id</code> và request không bao giờ tới đúng handler. Xem thứ tự route trong <code>app/api/v1/plans.py</code>.</p>
   </div>
 
   <div class="note">
@@ -589,6 +597,55 @@ COMMIT;</pre>
   <p>Kích hoạt kế hoạch đổi thẻ “Plan đang thực hiện” ở màn hình Tổng quan và đổi cả khối hướng dẫn chiến lược. Backend <strong>không</strong> có cơ chế đẩy thông báo; front-end tự đánh dấu <code>OverviewStore</code> là hết hạn sau khi kích hoạt thành công. Ghi lại ở đây vì đó là một phụ thuộc thật giữa hai nhóm chức năng, chỉ là nó được xử lý ở phía bên kia.</p>
 </section>
 
+<section id="giai-doan">
+  <div class="sec-head">
+    <div class="sec-route">monthly · giai đoạn</div>
+    <h2>Mở lại và thanh lịch sử "giai đoạn"</h2>
+  </div>
+
+  <p>Người dùng coi các kế hoạch tháng ("Giai đoạn 1", "Giai đoạn 2"…) là một bộ mẫu <strong>cố định</strong>, dựng sẵn để chọn nhanh — không tạo kế hoạch tháng mới mỗi lần bắt đầu lại. Hai endpoint dưới đây phục vụ đúng cách dùng đó.</p>
+
+  <h3>Mở lại</h3>
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/plans/{id}/reopen</span></div>
+  <pre><span class="cm">// gửi đi: body rỗng</span>
+
+<span class="cm">// nhận về 200 — CHÍNH kế hoạch đó, không phải bản ghi mới</span>
+{ "id": "p_02", "status": "pending", "endedAt": null, "monthly": { … } }</pre>
+
+  <p>Đưa <strong>chính</strong> kế hoạch tháng đã kết thúc (<code>done</code>/<code>cancelled</code>) về <code>pending</code> để kích hoạt lại — không tạo bản ghi mới, không đổi cấu hình <code>monthly</code>. Kết cục của lần chạy vừa xong đã được chốt vào <code>plan_stage_runs</code> lúc kế hoạch chuyển sang <code>done</code>/<code>cancelled</code> (xem dưới), nên không mất khi mở lại — chỉ có dòng nhật ký <strong>mới</strong> khi kế hoạch này <code>done</code>/<code>cancelled</code> lần kế tiếp.</p>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tình huống</th><th>HTTP</th><th>code</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Không tồn tại hoặc thuộc tài khoản khác</td><td class="m">404</td><td class="m">plan_not_found</td></tr>
+        <tr><td class="k">Kế hoạch <strong>ngày</strong>, không phải tháng</td><td class="m">409</td><td class="m">plan_reopen_not_allowed</td></tr>
+        <tr><td class="k">Kế hoạch tháng chưa kết thúc (<code>pending</code>/<code>active</code>)</td><td class="m">409</td><td class="m">plan_reopen_not_allowed</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Thanh lịch sử giai đoạn</h3>
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/plans/monthly/stage-history</span></div>
+  <pre><span class="cm">// nhận về 200 — theo thứ tự thời gian tăng dần</span>
+{
+  "items": [
+    { "id": "psr_01", "name": "Giai đoạn 1", "status": "done",      "stage": 1, "achievedPnl": 320.00 },
+    { "id": "psr_02", "name": "Giai đoạn 2", "status": "cancelled", "stage": 2, "achievedPnl": -150.00 },
+    { "id": "active:p_02", "name": "Giai đoạn 1", "status": "active", "stage": 1, "achievedPnl": null }
+  ]
+}</pre>
+
+  <div class="note warn">
+    <div class="note-label">Không suy ra được từ trạng thái hiện tại của plans</div>
+    <p>Một kế hoạch tháng có thể đã <code>done</code>/<code>cancelled</code> rồi được mở lại nhiều lần, mỗi lần một kết cục khác nhau — trạng thái <em>hiện tại</em> của <code>plans</code> chỉ còn giữ lần chạy cuối. Nguồn thật là bảng <code>plan_stage_runs</code>: một dòng nhật ký mỗi lần một kế hoạch tháng chuyển sang <code>done</code> hoặc <code>cancelled</code>, ghi ngay trong transaction của <code>PATCH</code>. Xoá/sửa kế hoạch không đụng tới các dòng đã ghi.</p>
+  </div>
+
+  <p><strong>Số hiệu giai đoạn tính từ chuỗi nhật ký, không lưu cột riêng:</strong> bắt đầu ở 1, mỗi lần <code>done</code> thì giai đoạn <em>kế tiếp</em> tăng một bậc, mỗi lần <code>cancelled</code> thì giai đoạn <em>kế tiếp</em> quay về 1. Kế hoạch tháng đang <code>active</code> (nếu có, tối đa một) được nối thêm ở <strong>cuối</strong> làm nút hiện tại với <code>achievedPnl: null</code> — chưa có kết cục nên chưa tính. Kế hoạch <code>pending</code> chưa từng kích hoạt thì không xuất hiện; thanh trống cho tới lần kích hoạt đầu tiên.</p>
+
+  <p><code>achievedPnl</code> của một nút đã kết thúc là PnL thực hiện <strong>trong đúng lần chạy đó</strong> — tính từ lúc kế hoạch được kích hoạt (<code>started_at</code>) tới lúc nó <code>done</code>/<code>cancelled</code>. Mở lại rồi chạy lần hai <strong>không</strong> cộng gộp lệnh của lần chạy trước.</p>
+</section>
+
 <section id="sua-xoa">
   <div class="sec-head">
     <div class="sec-route">PATCH · DELETE</div>
@@ -666,13 +723,18 @@ COMMIT;</pre>
     <li>Tạo kế hoạch tháng thất bại ở bước kiểm <code>endCapital</code> → <strong>không hàng nào</strong> còn lại ở <code>plans</code> lẫn <code>plan_monthly</code>.</li>
     <li>Kế hoạch của tài khoản khác: đọc, sửa, xoá, kích hoạt đều trả 404.</li>
     <li>PATCH đúng bộ trường Form kế hoạch gửi khi sửa (name/direction/strategy + toàn bộ khối ngày, hoặc + toàn bộ khối tháng) → 200, không kèm <code>symbolCode</code>/<code>timeframe</code>/<code>status</code>.</li>
+    <li>Kế hoạch tháng mới tạo, chưa từng kích hoạt → <code>stage-history</code> rỗng.</li>
+    <li>Mở lại kế hoạch tháng <code>done</code>/<code>cancelled</code> → 200, <strong>cùng <code>id</code></strong>, <code>status: "pending"</code>, <code>endedAt: null</code>, cấu hình <code>monthly</code> giữ nguyên; dòng nhật ký của lần chạy trước không đổi.</li>
+    <li>Mở lại kế hoạch <code>pending</code>/<code>active</code>, hoặc kế hoạch ngày → 409 <code>plan_reopen_not_allowed</code>.</li>
+    <li>Kịch bản GD1 done (+lãi) → GD2 cancelled (-lỗ) → mở lại GD1 → kích hoạt lại: thanh lịch sử có ba nút đúng thứ tự, nút thứ ba (<code>active</code>) có <code>stage: 1</code> (vì nút liền trước là <code>cancelled</code>) và <code>achievedPnl: null</code>; nút đầu vẫn còn nguyên <code>achievedPnl</code> cũ.</li>
+    <li>Lần chạy thứ hai sau khi mở lại chỉ tính PnL của lệnh mở <strong>từ lúc kích hoạt lại</strong> — không cộng lệnh của lần chạy trước.</li>
   </ul>
 </section>
 
 <footer>
   <div>Meridian Journal · Kế hoạch giao dịch</div>
   <div>Màn hình: Kế hoạch · Form kế hoạch</div>
-  <div>24/08/2026</div>
+  <div>29/08/2026</div>
 </footer>
 </main>
 </div>

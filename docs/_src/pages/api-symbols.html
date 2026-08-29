@@ -1,7 +1,7 @@
 <header class="masthead">
   <div class="eyebrow">Thiết kế API · nhóm chức năng</div>
   <h1>Danh mục và báo giá</h1>
-  <p class="standfirst">Bảy mã giao dịch dùng chung cho mọi tài khoản, tên hiển thị theo ngôn ngữ, và một bảng báo giá giữ đúng một hàng mỗi mã. Ở giai đoạn chưa nối nhà cung cấp, giá vào bằng tay — nhưng cờ báo giá cũ đã có sẵn trong hợp đồng từ ngày đầu.</p>
+  <p class="standfirst">Bảy mã giao dịch dùng chung cho mọi tài khoản, tên hiển thị theo ngôn ngữ, và một bảng báo giá giữ đúng một hàng mỗi mã. XAU/USD đã nối nhà cung cấp thật, tự làm mới khi bị đọc; bốn mã còn lại vẫn nhập tay — cờ báo giá cũ dùng chung cho cả hai đường.</p>
   <div class="facts">
     <div>Router<b>app/api/v1/symbols.py</b></div>
     <div>Service<b>symbol_service · quote_service</b></div>
@@ -155,9 +155,10 @@ is_stale = age &gt; STALE_AFTER_SECONDS</pre>
   <p>Ba trường <code>ageSeconds</code>, <code>isStale</code> và <code>asOf</code> được tính lại mỗi lần đọc, không lưu. Cùng lý do với P&amp;L trôi: chúng thay đổi theo từng giây và không phải sự kiện lịch sử.</p>
 
   <div class="note">
-    <div class="note-label">Chỗ nối nhà cung cấp thật</div>
-    <p>Khi có nhà cung cấp, thêm <code>providers/quotes.py</code> với đúng một hàm: <code>fetch(codes) -&gt; dict[str, Quote]</code>, và một tác vụ nền gọi nó rồi ghi vào cùng bảng <code>quotes</code> với <code>source = '&lt;tên nhà cung cấp&gt;'</code>. <strong>Không endpoint nào khác phải đổi</strong> — <code>/trades?status=open</code> vẫn đọc <code>quotes.mid</code> như cũ, cờ <code>isStale</code> vẫn tính như cũ, và <code>PUT /quotes/{code}</code> giữ lại làm cửa ghi đè tay khi nhà cung cấp chết.</p>
-    <p>Đó là toàn bộ lý do bảng <code>quotes</code> tồn tại ngay từ giai đoạn nhập tay, thay vì để client tự nhập giá mỗi lần xem.</p>
+    <div class="note-label">XAU/USD đã nối nhà cung cấp thật — bốn mã còn lại vẫn nhập tay</div>
+    <p>Đúng như dự tính ở ghi chú cũ của mục này: không endpoint nào phải đổi. <code>app/providers/price.py</code> (<code>PriceProvider.fetch_xauusd_mid()</code>, gọi <code>https://api.gold-api.com/price/XAU</code> — nguồn miễn phí, không cần khoá, cùng loại giá tham chiếu với OANDA:XAUUSD trên TradingView) cộng <code>app/services/price_feed_service.py::ensure_fresh_xauusd_quote</code> làm mới <code>quotes.mid</code> của <code>XAU/USD</code> <strong>khi bị đọc</strong>, không chạy nền/cron: mỗi lần <code>GET /account</code> (<code>account_service.get_account</code>) hoặc <code>GET /trades?status=open</code> (<code>trade_service.list_open</code>) thực sự cần <code>quotes.mid</code> để tính P&amp;L trôi, hàm này mới gọi provider — và chỉ khi báo giá đang thiếu hoặc cũ hơn 20 giây, trừ khi client truyền <code>force=true</code> (nút “Làm mới” bấm tay ở FE) thì bỏ qua ngưỡng đó.</p>
+    <p>Ghi vào <code>quotes</code> với <code>source = 'oanda_xauusd'</code> — tên nguồn phản ánh <em>loại giá tham chiếu</em>, không phải nhà cung cấp thật sự trả dữ liệu. Gật <code>QUOTE_FEED_ENABLED=true</code> ở production để bật; mặc định tắt để test/máy dev không gọi mạng thật (xem <a href="./van-hanh.html">Vận hành và kiểm thử</a>). Provider tắt, lỗi mạng, hoặc timeout (3 giây) đều là <strong>no-op im lặng</strong> — request luôn tiếp tục dùng báo giá đang có, không bao giờ vì nguồn ngoài sập mà hỏng response.</p>
+    <p><code>PUT /quotes/{code}</code> vẫn là cách duy nhất nhập giá cho bốn mã còn lại (chưa có provider), và vẫn là cửa ghi đè tay cho XAU/USD nếu <code>QUOTE_FEED_ENABLED</code> tắt hoặc provider chết.</p>
   </div>
 </section>
 
@@ -182,5 +183,5 @@ is_stale = age &gt; STALE_AFTER_SECONDS</pre>
 <footer>
   <div>Meridian Journal · Danh mục và báo giá</div>
   <div>Màn hình: Form kế hoạch · Tổng quan</div>
-  <div>23/08/2026</div>
+  <div>29/08/2026</div>
 </footer>
