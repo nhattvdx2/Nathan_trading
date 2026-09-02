@@ -72,6 +72,12 @@ def app(db_path, seeded, monkeypatch):
     monkeypatch.setenv("DB_PATH", db_path)
     monkeypatch.setenv("JWT_SECRET", "test-secret-not-used-anywhere-else-32bytes")
     monkeypatch.setenv("COOKIE_SECURE", "false")
+    # Ép TẮT bất kể .env cục bộ đang đặt gì — đây là poll NỀN DUY NHẤT trong
+    # BE (asyncio task sống suốt vòng đời app, xem app/main.py lifespan), để
+    # bật lộ qua .env (như production) thì MỌI test dùng TestClient sẽ tự gọi
+    # mạng thật tapchiphowall.com và treo/chậm cả suite — không giống
+    # QUOTE_FEED_ENABLED (chỉ gọi lười khi có request chạm đúng endpoint).
+    monkeypatch.setenv("HOT_NEWS_POLL_ENABLED", "false")
     from app.main import create_app
 
     settings = load_settings()

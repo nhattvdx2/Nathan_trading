@@ -29,6 +29,7 @@ state/*.txt
 state/*.sqlite3
 state/*.sqlite3-shm
 state/*.sqlite3-wal
+state/backups/
 
 # Dữ liệu giá lịch sử OANDA — ngoài phạm vi bản thiết kế mới, giữ ngoài repo
 data/

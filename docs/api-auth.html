@@ -305,10 +305,11 @@ footer{
     <div class="rail-name">Xác thực và phiên<span>/auth</span></div>
   </div>
   <div class="rail-group">Trong trang</div>
-  <a href="#tong-quat"><span class="r">§</span> Bốn endpoint</a>
+  <a href="#tong-quat"><span class="r">§</span> Năm endpoint</a>
   <a href="#login"><span class="r">§</span> Đăng nhập</a>
   <a href="#refresh"><span class="r">§</span> Làm mới access token</a>
   <a href="#logout"><span class="r">§</span> Đăng xuất</a>
+  <a href="#select-account"><span class="r">§</span> Chuyển tài khoản đang hoạt động</a>
   <a href="#doi-mat-khau"><span class="r">§</span> Đổi mật khẩu</a>
   <a href="#token"><span class="r">§</span> Token, cookie và mật khẩu</a>
   <a href="#kiem-thu"><span class="r">§</span> Những gì test_auth.py phải phủ</a>
@@ -331,7 +332,7 @@ footer{
 <section id="tong-quat">
   <div class="sec-head">
     <div class="sec-route">tổng quát</div>
-    <h2>Bốn endpoint</h2>
+    <h2>Năm endpoint</h2>
   </div>
 
   <div class="tw">
@@ -341,6 +342,7 @@ footer{
         <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/auth/login</td><td class="dim">không</td><td>200 + access token + cookie</td></tr>
         <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/auth/refresh</td><td class="dim">không — dùng cookie</td><td>200 + access token mới + cookie mới</td></tr>
         <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/auth/logout</td><td class="dim">không — dùng cookie</td><td>204 + cookie rỗng</td></tr>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/auth/select-account</td><td>có</td><td>200 + access token mới (claim <code>act</code> đổi) + cookie mới</td></tr>
         <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/auth/change-password</td><td>có</td><td>204 + cookie mới</td></tr>
       </tbody>
     </table>
@@ -372,7 +374,7 @@ footer{
   "expiresIn": 900,
   "user":    { "id": "u_01", "email": "demo@meridianjournal.vn",
                "displayName": "Minh Trader", "isDemo": true },
-  "account": { "id": "a_01", "baseCurrency": "USD" },
+  "account": { "id": "a_01", "name": "Tài khoản chính", "baseCurrency": "USD" },
   "settings": {
     "locale": "vi", "timezone": "Asia/Ho_Chi_Minh",
     "theme": "dark", "accent": "#2F6BFF",
@@ -432,11 +434,16 @@ footer{
   "accessToken": "eyJhbGciOi…",
   "expiresIn": 900,
   "user":    { "id": "u_01", … },
-  "account": { "id": "a_01", "baseCurrency": "USD" },
+  "account": { "id": "a_01", "name": "Tài khoản chính", "baseCurrency": "USD" },
   "settings": { … }
 }</pre>
 
   <p>Response giống hệt đăng nhập. Client dùng chính endpoint này lúc khởi động ứng dụng để khôi phục phiên, nên nó phải trả đủ mọi thứ mà đăng nhập trả.</p>
+
+  <div class="note">
+    <div class="note-label">account_id trong token đến từ đâu — cùng một chỗ ở login và refresh</div>
+    <p>Cả login lẫn refresh gọi <code>user_repo.resolve_active_account_id</code>: đọc <code>users.active_account_id</code> nếu còn hợp lệ (thuộc đúng user, chưa bị xoá), rơi về tài khoản cũ nhất nếu chưa từng chọn. Nhờ vậy <code>POST /auth/select-account</code> ghi lựa chọn một lần là đủ — lần refresh kế tiếp (khôi phục phiên sau khi tải lại trang) vẫn giữ đúng tài khoản đó, không đá về tài khoản cũ nhất. Xem <a href="./api-accounts.html">Tài khoản và dòng vốn</a> § Nhiều tài khoản trên một user.</p>
+  </div>
 
   <h3>Xoay vòng token</h3>
   <ol class="flow">
@@ -470,6 +477,50 @@ footer{
   <div class="note">
     <div class="note-label">Vì sao không bao giờ báo lỗi</div>
     <p>Front-end đã quyết định bỏ qua kết quả: bấm đăng xuất là xoá phiên phía client rồi về <code>/login</code> bất kể server trả gì. Trả lỗi ở đây chỉ tạo ra dòng log gây hiểu nhầm mà không đổi được hành vi nào. Chỉ thu hồi <strong>đúng một phiên</strong> — phiên của cookie này. Người dùng đăng xuất trên máy tính không có nghĩa là muốn bị đăng xuất trên điện thoại.</p>
+  </div>
+</section>
+
+<section id="select-account">
+  <div class="sec-head">
+    <div class="sec-route">POST /auth/select-account</div>
+    <h2>Chuyển tài khoản đang hoạt động</h2>
+  </div>
+
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/auth/select-account</span></div>
+  <pre><span class="cm">// gửi đi</span>
+{ "accountId": "a_02" }
+
+<span class="cm">// nhận về 200 — cùng hình dạng response đăng nhập, kèm Set-Cookie refreshToken MỚI</span>
+{
+  "accessToken": "eyJhbGciOi…",   <span class="cm">// claim "act" giờ là "a_02"</span>
+  "expiresIn": 900,
+  "user":    { "id": "u_01", … },
+  "account": { "id": "a_02", "name": "Tài khoản demo sàn B", "baseCurrency": "USD" },
+  "settings": { … }
+}</pre>
+
+  <p>Đổi tài khoản mà <strong>không bắt đăng nhập lại</strong>: cấp một access token mới mang claim <code>act</code> mới, xoay refresh token cùng kiểu với <code>/auth/refresh</code>. Cần bearer token hợp lệ (khác ba endpoint công khai ở trên).</p>
+
+  <h3>Server làm gì</h3>
+  <ol class="flow">
+    <li><strong>Kiểm sở hữu.</strong> <code>account_repo.get_for_user(user_id, account_id)</code> — không thấy (không tồn tại, hoặc thuộc user khác) → 404 <code>account_not_found</code>. Một mã lỗi cho cả hai tình huống, giống nguyên tắc chống dò ID ở mọi endpoint có <code>{id}</code> khác trong hệ thống.</li>
+    <li><strong>Trong một transaction:</strong> ghi <code>users.active_account_id = accountId</code>; nếu cookie refresh hiện tại còn hợp lệ và thuộc đúng user thì thu hồi nó; cấp access token + refresh token mới.</li>
+  </ol>
+
+  <div class="note warn">
+    <div class="note-label">Access token cũ vẫn còn hạn tới 15 phút</div>
+    <p>Access token là JWT tự chứa, server không "thu hồi" được nó — chỉ cookie refresh bị xoay vòng. Client cầm access token cũ (mang <code>act</code> của tài khoản trước) vẫn gọi được API cho tới khi nó hết hạn tự nhiên. FE xử lý bằng cách <strong>tải lại toàn bộ trang</strong> ngay sau khi <code>select-account</code> thành công — không có access token cũ nào tồn tại lâu hơn một lượt chuyển trang.</p>
+  </div>
+
+  <h3>Nhánh lỗi</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tình huống</th><th>HTTP</th><th>code</th></tr></thead>
+      <tbody>
+        <tr><td class="k">accountId không tồn tại hoặc của user khác</td><td class="m">404</td><td class="m">account_not_found</td></tr>
+        <tr><td class="k">Không có bearer token</td><td class="m">401</td><td class="m">token_missing</td></tr>
+      </tbody>
+    </table>
   </div>
 </section>
 
@@ -569,6 +620,9 @@ UPDATE refresh_tokens
     <li>Đăng xuất không cookie → 204.</li>
     <li>Đổi mật khẩu → phiên hiện tại còn dùng được với cookie mới; cookie của phiên thứ hai không còn làm mới được.</li>
     <li>Đổi mật khẩu bằng đúng mật khẩu cũ → <code>password_reused</code>.</li>
+    <li><code>select-account</code> sang tài khoản thứ hai → access token mới giải mã có <code>act</code> đúng bằng tài khoản đó, <code>GET /account</code> tiếp theo trả đúng tài khoản đó.</li>
+    <li><code>select-account</code> rồi gọi <code>/auth/refresh</code> (giả lập tải lại trang) → vẫn giữ tài khoản vừa chọn, không rơi về tài khoản cũ nhất.</li>
+    <li><code>select-account</code> với <code>accountId</code> không tồn tại hoặc thuộc user khác → 404 <code>account_not_found</code> (xem thêm <code>test_isolation.py</code>).</li>
     <li><strong>Không response nào chứa <code>password_hash</code> hay <code>token_hash</code></strong> — kiểm bằng cách tìm chuỗi trong toàn bộ body.</li>
   </ul>
 </section>
@@ -576,7 +630,7 @@ UPDATE refresh_tokens
 <footer>
   <div>Meridian Journal · Xác thực và phiên</div>
   <div>Màn hình: Đăng nhập · Lớp phủ</div>
-  <div>23/08/2026</div>
+  <div>29/08/2026</div>
 </footer>
 </main>
 </div>

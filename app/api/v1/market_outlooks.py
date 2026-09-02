@@ -49,6 +49,13 @@ def invalidate_market_outlook(
     return market_outlook_service.invalidate(ctx.db, ctx.account_id, outlook_id, ctx.now)
 
 
+@router.post("/{outlook_id}/reactivate", response_model=MarketOutlookOut)
+def reactivate_market_outlook(
+    outlook_id: str, ctx: RequestContext = Depends(get_context)
+) -> dict:
+    return market_outlook_service.reactivate(ctx.db, ctx.account_id, outlook_id, ctx.now)
+
+
 @router.delete("/{outlook_id}", status_code=204, response_model=None)
 def delete_market_outlook(outlook_id: str, ctx: RequestContext = Depends(get_context)) -> None:
     market_outlook_service.delete(ctx.db, ctx.account_id, outlook_id)

@@ -34,8 +34,8 @@ def deactivate_active_for_timeframe(
     conn: sqlite3.Connection, account_id: str, timeframe: str, at: str
 ) -> None:
     """Chuyển hết hiệu lực thẻ (nếu có) đang hiệu lực của CÙNG khung — gọi
-    trước khi tạo/đổi khung một thẻ để giữ luật tối đa MỘT thẻ hiệu lực mỗi
-    khung (xem migration 0016)."""
+    trước khi tạo/đổi khung/kích hoạt lại một thẻ để giữ luật tối đa MỘT thẻ
+    hiệu lực mỗi khung (xem migration 0016)."""
     conn.execute(
         "UPDATE market_outlooks SET invalidated_at = ?, updated_at = ? "
         "WHERE account_id = ? AND timeframe = ? AND invalidated_at IS NULL",

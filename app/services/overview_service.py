@@ -6,11 +6,12 @@ Hai khối trong một request: bốn thẻ tổng hợp và kế hoạch ngày 
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from app.core.i18n import day_bounds, iso_utc
 from app.core.money import money, ratio
 from app.repositories import account_repo, trade_repo
+from app.services import plan_risk
 
 
 def _cards(conn: sqlite3.Connection, account_id: str, tz, now: datetime, price_provider=None) -> dict:
@@ -114,32 +115,14 @@ def _active_daily_plan(conn: sqlite3.Connection, account_id: str, now: datetime)
 
     trades_entered = len(trades)
     open_trades = len(open_rows)
-    open_size_sum = money(sum(t["size"] for t in open_rows))
-    positions_n = len(initial_rows)
-    loss_count = sum(1 for t in closed_rows if (t["pnl"] - t["fee"]) < 0)
     done = money(sum(t["pnl"] - t["fee"] for t in closed_rows))
-
-    one_hour_ago = iso_utc(now - timedelta(hours=1))
-    last_hour_count = sum(1 for t in trades if t["opened_at"] >= one_hour_ago)
 
     loss_since_activation = max(0.0, -done)
     drawdown_remaining = max(0.0, row["max_drawdown"] - loss_since_activation)
 
-    alerts: list[dict] = []
-    if open_size_sum > row["max_size"]:
-        alerts.append({"code": "max_size", "current": open_size_sum, "limit": row["max_size"]})
-    if last_hour_count > row["max_trades_per_hour"]:
-        alerts.append({
-            "code": "trades_per_hour", "current": last_hour_count, "limit": row["max_trades_per_hour"],
-        })
-    if positions_n > row["max_positions"]:
-        alerts.append({"code": "max_positions", "current": positions_n, "limit": row["max_positions"]})
-    if loss_count > row["max_losses"]:
-        alerts.append({"code": "max_losses", "current": loss_count, "limit": row["max_losses"]})
-    if loss_since_activation > row["max_drawdown"]:
-        alerts.append({
-            "code": "max_drawdown", "current": money(loss_since_activation), "limit": row["max_drawdown"],
-        })
+    # 5 ngưỡng rủi ro — công thức DÙNG CHUNG với plan_service (chụp lại lúc kế
+    # hoạch done/cancelled), xem plan_risk.compute.
+    alerts = plan_risk.compute(conn, row["id"], row["activated_at"], row, now)
 
     return {
         "id": row["id"],

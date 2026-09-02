@@ -13,14 +13,18 @@
 <section id="tong-quat">
   <div class="sec-head">
     <div class="sec-route">tổng quát</div>
-    <h2>Năm endpoint</h2>
+    <h2>Chín endpoint</h2>
   </div>
 
   <div class="tw">
     <table>
       <thead><tr><th>Phương thức</th><th>Đường dẫn</th><th>Trả về</th></tr></thead>
       <tbody>
-        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/account</td><td>200 — thông tin tài khoản và vốn hiện có</td></tr>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/account</td><td>200 — tài khoản <strong>đang hoạt động</strong> và vốn hiện có</td></tr>
+        <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/accounts</td><td>200 — mọi tài khoản của user, kèm <code>isActive</code></td></tr>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/accounts</td><td>201 — tài khoản vừa tạo (chưa active)</td></tr>
+        <tr><td><span class="chip c-patch">PATCH</span></td><td class="k m">/api/v1/accounts/{id}</td><td>200 — sau khi sửa tên/tiền/vốn khởi tạo</td></tr>
+        <tr><td><span class="chip c-del">DELETE</span></td><td class="k m">/api/v1/accounts/{id}</td><td>204 — chặn nếu là tài khoản cuối cùng</td></tr>
         <tr><td><span class="chip c-get">GET</span></td><td class="k m">/api/v1/cash-flows</td><td>200 — danh sách nạp rút, có phân trang</td></tr>
         <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/cash-flows</td><td>201 — bản ghi vừa tạo</td></tr>
         <tr><td><span class="chip c-put">PUT</span></td><td class="k m">/api/v1/cash-flows/{id}</td><td>200 — bản ghi sau khi sửa</td></tr>
@@ -28,6 +32,8 @@
       </tbody>
     </table>
   </div>
+
+  <p><code>POST /api/v1/auth/select-account</code> — đổi tài khoản đang hoạt động — nằm ở <a href="./api-auth.html">Xác thực và phiên</a> vì nó cấp lại token, không phải một thao tác CRUD trên <code>accounts</code>.</p>
 
   <div class="note">
     <div class="note-label">Không có màn hình nào cho nhóm này — và nó vẫn phải có</div>
@@ -191,6 +197,45 @@ SELECT COALESCE(SUM(
   </div>
 </section>
 
+<section id="nhieu-tai-khoan">
+  <div class="sec-head">
+    <div class="sec-route">/accounts</div>
+    <h2>Nhiều tài khoản trên một user</h2>
+  </div>
+
+  <p><code>accounts.user_id</code> chưa bao giờ là unique — lược đồ cho phép nhiều tài khoản trên một user từ đầu. Cái thiếu trước 29/08/2026 chỉ là: không endpoint nào liệt kê/tạo/sửa/xoá chúng, và JWT nhét cứng một <code>account_id</code> chọn lúc login (tài khoản cũ nhất), không đổi được.</p>
+
+  <div class="ep"><span class="chip c-get">GET</span><span class="path">/api/v1/accounts</span></div>
+  <pre><span class="cm">// nhận về 200</span>
+{
+  "items": [
+    { "id": "a_01", "name": "Tài khoản chính", "baseCurrency": "USD",
+      "initialCapital": 50000.00, "createdAt": "2026-01-04T00:00:00Z",
+      "equity": 51866.00, "isActive": true },
+    { "id": "a_02", "name": "Tài khoản demo sàn B", "baseCurrency": "USD",
+      "initialCapital": 1000.00, "createdAt": "2026-08-20T00:00:00Z",
+      "equity": 1000.00, "isActive": false }
+  ]
+}</pre>
+
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/accounts</span></div>
+  <pre><span class="cm">// gửi đi</span>
+{ "name": "Tài khoản demo sàn B", "baseCurrency": "USD", "initialCapital": 1000 }
+<span class="cm">// nhận về 201 — cùng hình dạng một phần tử của GET /accounts, isActive: false</span></pre>
+  <p><code>baseCurrency</code> khớp mẫu ba chữ hoa (<code>^[A-Z]{3}$</code>), mặc định <code>USD</code> nếu bỏ trống. <code>initialCapital</code> bắt buộc, <code>&gt;= 0</code>. Tài khoản mới tạo <strong>không</strong> tự động trở thành active — phải gọi <code>POST /auth/select-account</code> riêng (xem <a href="./api-auth.html">Xác thực và phiên</a>).</p>
+
+  <div class="ep"><span class="chip c-patch">PATCH</span><span class="path">/api/v1/accounts/{id}</span></div>
+  <p>Body bắt buộc đủ ba trường (<code>name</code>, <code>baseCurrency</code>, <code>initialCapital</code>) — cùng phong cách với <code>PUT /cash-flows/{id}</code>, không có PATCH từng phần. Không sở hữu → 404 <code>account_not_found</code>, dùng chung mã với "không tồn tại" để không cho dò ID của user khác.</p>
+
+  <div class="ep"><span class="chip c-del">DELETE</span><span class="path">/api/v1/accounts/{id}</span></div>
+  <p>Trả 204. Không sở hữu → 404 <code>account_not_found</code>. Là tài khoản cuối cùng của user → 422 <code>last_account</code>, không xoá. Nếu tài khoản bị xoá đang là tài khoản active, <code>users.active_account_id</code> được chuyển sang tài khoản còn lại cũ nhất trong cùng transaction — access token cũ (còn hạn tối đa 15 phút) sẽ 404 ở mọi endpoint cho tới khi client gọi lại <code>/auth/refresh</code> hoặc <code>/auth/select-account</code>.</p>
+
+  <div class="note warn">
+    <div class="note-label">Vì sao chọn tài khoản active nằm ở users.active_account_id, không phải bảng settings</div>
+    <p>Access token sống 15 phút nhưng <code>/auth/refresh</code> chạy lại mỗi lần tải trang (khôi phục phiên từ cookie) — nếu không lưu lựa chọn ở server, mỗi lần refresh sẽ tính lại "tài khoản cũ nhất" và đá người dùng khỏi tài khoản họ vừa chuyển sang. Không dùng bảng <code>settings</code> (key-value) vì <code>settings_service</code> có SPEC bảy khoá cố định phục vụ đúng những gì FE hiển thị ở màn Cài đặt — nhét thêm khoá phiên vào đó là lạm dụng một cơ chế khác mục đích. Xem <code>user_repo.resolve_active_account_id</code>.</p>
+  </div>
+</section>
+
 <section id="nhat-quan">
   <div class="sec-head">
     <div class="sec-route">nhất quán</div>
@@ -237,6 +282,12 @@ SELECT COALESCE(SUM(
     <li>Sửa một dòng vốn → <code>direction</code>/<code>amount</code>/<code>occurredAt</code> đổi đúng theo body mới, vốn hiện có tính lại theo giá trị mới.</li>
     <li>Sửa dòng vốn không tồn tại → 404 <code>cash_flow_not_found</code>.</li>
     <li>Sửa với <code>occurredAt</code> ở tương lai → 422.</li>
+    <li>User mới → <code>GET /accounts</code> trả đúng một phần tử, <code>isActive: true</code>.</li>
+    <li>Tạo tài khoản thứ hai → xuất hiện trong danh sách với <code>isActive: false</code>, đúng một phần tử còn lại là active.</li>
+    <li>Sửa/xoá tài khoản không tồn tại → 404 <code>account_not_found</code>.</li>
+    <li>Xoá tài khoản cuối cùng → 422 <code>last_account</code>, tài khoản vẫn còn.</li>
+    <li>Xoá tài khoản đang active → active chuyển sang tài khoản còn lại cũ nhất.</li>
+    <li>Sửa/xoá/chọn tài khoản của user khác → 404, dữ liệu người kia không đổi (xem <code>test_isolation.py</code>).</li>
   </ul>
 </section>
 

@@ -26,7 +26,12 @@ class UserOut(ApiModel):
 
 class AccountBrief(ApiModel):
     id: str
+    name: str
     base_currency: str
+
+
+class SelectAccountIn(StrictApiModel):
+    account_id: str = Field(min_length=1)
 
 
 class SessionOut(ApiModel):
@@ -48,6 +53,7 @@ __all__ = [
     "AccountBrief",
     "ChangePasswordIn",
     "LoginIn",
+    "SelectAccountIn",
     "SessionOut",
     "UserOut",
 ]

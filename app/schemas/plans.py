@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from app.schemas.common import ApiModel, StrictApiModel
+from app.schemas.overview import PlanAlertOut
 
 TIME_PATTERN = r"^([01]\d|2[0-3]):[0-5]\d$"
 DATE_PATTERN = r"^\d{4}-\d{2}-\d{2}$"
@@ -46,6 +47,10 @@ class PlanResultOut(ApiModel):
     total_seconds: float | None
     rest_seconds: float | None
     verdict: Literal["pass", "fail"] | None
+    # Snapshot 5 cảnh báo rủi ro chụp lúc kế hoạch chuyển done/cancelled — xem
+    # plan_service._snapshot_finish_alerts. Rỗng nếu kế hoạch chưa từng active
+    # hoặc không cảnh báo nào bị vượt lúc đó.
+    alerts: list[PlanAlertOut]
 
 
 class PlanOut(ApiModel):

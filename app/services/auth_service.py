@@ -45,6 +45,7 @@ def _issue_session(
     conn: sqlite3.Connection,
     settings: Settings,
     user_row: sqlite3.Row,
+    account_id: str,
     now: datetime,
     *,
     user_agent: str | None,
@@ -52,7 +53,7 @@ def _issue_session(
     access_token, expires_in = create_access_token(
         secret=settings.jwt_secret,
         user_id=user_row["id"],
-        account_id=user_repo.default_account_id(conn, user_row["id"]) or "",
+        account_id=account_id,
         ttl_seconds=settings.access_token_ttl,
         now=now,
     )
@@ -111,13 +112,13 @@ def login(
     if user_row["disabled_at"]:
         raise AppError("account_disabled", 403, message=f"user {user_row['id']} is disabled")
 
-    account_id = user_repo.default_account_id(conn, user_row["id"])
+    account_id = user_repo.resolve_active_account_id(conn, user_row["id"])
     if account_id is None:
         raise AppError("internal_error", 500, message=f"user {user_row['id']} has no account")
     account_row = user_repo.get_account(conn, account_id)
 
     access_token, expires_in, refresh_token = _issue_session(
-        conn, settings, user_row, now, user_agent=user_agent
+        conn, settings, user_row, account_id, now, user_agent=user_agent
     )
     limiter.clear(rate_key)
 
@@ -163,14 +164,14 @@ def refresh(
     if user_row["disabled_at"]:
         raise AppError("account_disabled", 403, message=f"user {user_row['id']} is disabled")
 
-    account_id = user_repo.default_account_id(conn, user_row["id"])
+    account_id = user_repo.resolve_active_account_id(conn, user_row["id"])
     account_row = user_repo.get_account(conn, account_id) if account_id else None
     # Xoay vòng: thu hồi hàng cũ và cấp hàng mới trong một transaction — nửa
     # vời ở đây nghĩa là một refresh token còn sống ở cả hai dạng cũ và mới.
     with transaction(conn):
         user_repo.revoke_refresh_token(conn, row["id"], iso_utc(now))
         access_token, expires_in, new_refresh = _issue_session(
-            conn, settings, user_row, now, user_agent=user_agent
+            conn, settings, user_row, account_id or "", now, user_agent=user_agent
         )
 
     return LoginResult(
@@ -180,6 +181,53 @@ def refresh(
         user=user_row,
         account=account_row,
         settings=_load_session_settings(conn, user_row["id"]),
+    )
+
+
+def select_account(
+    conn: sqlite3.Connection,
+    settings: Settings,
+    *,
+    user_id: str,
+    account_id: str,
+    refresh_token: str | None,
+    now: datetime,
+    user_agent: str | None,
+) -> LoginResult:
+    """Đổi tài khoản đang hoạt động — cấp lại token thay vì bắt đăng nhập lại.
+
+    Dùng `get_for_user` để kiểm sở hữu: 404 dùng chung cho "account không tồn
+    tại" lẫn "account của người khác", không cho dò ID qua mã lỗi khác nhau."""
+    from app.repositories import account_repo
+
+    account_row = account_repo.get_for_user(conn, user_id, account_id)
+    if account_row is None:
+        raise AppError("account_not_found", 404, message=f"account {account_id} not found")
+
+    user_row = user_repo.get_by_id(conn, user_id)
+    if user_row is None or user_row["disabled_at"]:
+        raise AppError("account_disabled", 403, message=f"user {user_id} disabled or missing")
+
+    with transaction(conn):
+        user_repo.set_active_account_id(conn, user_id, account_id, iso_utc(now))
+        # Xoay vòng như refresh(): thu hồi cookie hiện tại nếu còn hợp lệ, cấp
+        # cặp token mới. Không có/không hợp lệ thì bỏ qua — request này đã tự
+        # xác thực bằng access token, cookie chỉ là phần thưởng.
+        if refresh_token:
+            current = user_repo.get_refresh_token(conn, hash_refresh_token(refresh_token))
+            if current is not None and current["user_id"] == user_id and current["revoked_at"] is None:
+                user_repo.revoke_refresh_token(conn, current["id"], iso_utc(now))
+        access_token, expires_in, new_refresh_token = _issue_session(
+            conn, settings, user_row, account_id, now, user_agent=user_agent
+        )
+
+    return LoginResult(
+        access_token=access_token,
+        expires_in=expires_in,
+        refresh_token=new_refresh_token,
+        user=user_row,
+        account=account_row,
+        settings=_load_session_settings(conn, user_id),
     )
 
 

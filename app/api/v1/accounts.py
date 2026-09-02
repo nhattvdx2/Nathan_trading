@@ -9,7 +9,16 @@ from fastapi import APIRouter, Depends, Query
 from app.api.deps import RequestContext, get_context, get_providers
 from app.core.errors import AppError
 from app.core.i18n import range_bounds
-from app.schemas.accounts import AccountOut, CashFlowIn, CashFlowListOut, CashFlowOut
+from app.schemas.accounts import (
+    AccountCreateIn,
+    AccountListOut,
+    AccountOut,
+    AccountSummaryOut,
+    AccountUpdateIn,
+    CashFlowIn,
+    CashFlowListOut,
+    CashFlowOut,
+)
 from app.services import account_service
 
 router = APIRouter(tags=["accounts"])
@@ -20,6 +29,34 @@ _DIRECTION_WHITELIST = {"deposit", "withdraw"}
 @router.get("/account", response_model=AccountOut)
 def get_account(ctx: RequestContext = Depends(get_context), providers=Depends(get_providers)) -> dict:
     return account_service.get_account(ctx.db, ctx.account_id, ctx.now, price_provider=providers.price)
+
+
+@router.get("/accounts", response_model=AccountListOut)
+def list_accounts(ctx: RequestContext = Depends(get_context)) -> dict:
+    return account_service.list_accounts(ctx.db, ctx.user_id, ctx.account_id)
+
+
+@router.post("/accounts", response_model=AccountSummaryOut, status_code=201)
+def create_account(body: AccountCreateIn, ctx: RequestContext = Depends(get_context)) -> dict:
+    return account_service.create_account(
+        ctx.db, ctx.user_id, name=body.name, base_currency=body.base_currency,
+        initial_capital=body.initial_capital, active_account_id=ctx.account_id, now=ctx.now,
+    )
+
+
+@router.patch("/accounts/{account_id}", response_model=AccountSummaryOut)
+def update_account(
+    account_id: str, body: AccountUpdateIn, ctx: RequestContext = Depends(get_context),
+) -> dict:
+    return account_service.update_account(
+        ctx.db, ctx.user_id, account_id, name=body.name, base_currency=body.base_currency,
+        initial_capital=body.initial_capital, active_account_id=ctx.account_id,
+    )
+
+
+@router.delete("/accounts/{account_id}", status_code=204, response_model=None)
+def delete_account(account_id: str, ctx: RequestContext = Depends(get_context)) -> None:
+    account_service.delete_account(ctx.db, ctx.user_id, account_id, ctx.account_id, ctx.now)
 
 
 @router.get("/cash-flows", response_model=CashFlowListOut)

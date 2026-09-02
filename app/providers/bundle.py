@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from app.config import Settings
 from app.providers.ai import AiProvider
 from app.providers.calendar import CalendarProvider
+from app.providers.hot_news import HotNewsProvider
 from app.providers.news import NewsProvider
 from app.providers.price import PriceProvider
 from app.providers.translation import TranslationProvider
@@ -23,6 +24,7 @@ class Providers:
     translation: TranslationProvider
     ai: AiProvider
     price: PriceProvider
+    hot_news: HotNewsProvider
 
 
 def build_providers(settings: Settings) -> Providers:
@@ -38,4 +40,5 @@ def build_providers(settings: Settings) -> Providers:
             timeout=settings.ai_timeout,
         ),
         price=PriceProvider(enabled=settings.quote_feed_enabled, timeout=settings.quote_timeout),
+        hot_news=HotNewsProvider(url=settings.hot_news_source_url, timeout=settings.provider_timeout),
     )

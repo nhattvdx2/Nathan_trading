@@ -14,8 +14,9 @@ from app.api.deps import RequestContext, get_context, get_limiter, get_providers
 from app.config import Settings
 from app.core.i18n import range_bounds
 from app.core.ratelimit import RateLimiter
+from app.schemas.hot_news import HotNewsListOut
 from app.schemas.market import AiAnalysisOut, CalendarListOut, NewsItemOut, NewsListOut, NewsSavedIn
-from app.services import market_service
+from app.services import hot_news_service, market_service
 
 router = APIRouter(prefix="/market", tags=["market"])
 
@@ -74,6 +75,16 @@ def refresh_news(
 def set_news_saved(article_id: str, body: NewsSavedIn, ctx: RequestContext = Depends(get_context)) -> dict:
     result = market_service.set_news_saved(ctx.db, article_id, body.is_saved, ctx.locale)
     return NewsItemOut.model_validate(result).model_dump(by_alias=True)
+
+
+@router.get("/hot-news", response_model=HotNewsListOut)
+def list_hot_news(
+    limit: int = Query(default=50, ge=1, le=200),
+    ctx: RequestContext = Depends(get_context),
+) -> dict:
+    """Luôn đọc cache — không có nút "làm mới": poll nền tự đổ tin vào DB, xem
+    app/services/hot_news_service.py."""
+    return {"items": hot_news_service.list_recent(ctx.db, limit)}
 
 
 @router.get("/calendar", response_model=CalendarListOut)

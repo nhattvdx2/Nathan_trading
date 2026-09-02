@@ -54,6 +54,35 @@ class CashFlowListOut(ApiModel):
     total: int
 
 
+class AccountSummaryOut(ApiModel):
+    id: str
+    name: str
+    base_currency: str
+    initial_capital: float
+    created_at: str
+    equity: float
+    is_active: bool
+
+
+class AccountListOut(ApiModel):
+    items: list[AccountSummaryOut]
+
+
+_CURRENCY_PATTERN = r"^[A-Z]{3}$"
+
+
+class AccountCreateIn(StrictApiModel):
+    name: str = Field(min_length=1, max_length=80)
+    base_currency: str = Field(default="USD", pattern=_CURRENCY_PATTERN)
+    initial_capital: float = Field(ge=0)
+
+
+class AccountUpdateIn(StrictApiModel):
+    name: str = Field(min_length=1, max_length=80)
+    base_currency: str = Field(pattern=_CURRENCY_PATTERN)
+    initial_capital: float = Field(ge=0)
+
+
 class CashFlowIn(StrictApiModel):
     occurred_at: str
     direction: Literal["deposit", "withdraw"]

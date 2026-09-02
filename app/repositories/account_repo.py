@@ -9,6 +9,61 @@ def get(conn: sqlite3.Connection, account_id: str) -> sqlite3.Row | None:
     return conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone()
 
 
+def get_for_user(conn: sqlite3.Connection, user_id: str, account_id: str) -> sqlite3.Row | None:
+    return conn.execute(
+        "SELECT * FROM accounts WHERE id = ? AND user_id = ?", (account_id, user_id)
+    ).fetchone()
+
+
+def list_for_user(conn: sqlite3.Connection, user_id: str) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT * FROM accounts WHERE user_id = ? ORDER BY created_at", (user_id,)
+    ).fetchall()
+
+
+def count_for_user(conn: sqlite3.Connection, user_id: str) -> int:
+    return conn.execute(
+        "SELECT COUNT(*) AS n FROM accounts WHERE user_id = ?", (user_id,)
+    ).fetchone()["n"]
+
+
+def insert(
+    conn: sqlite3.Connection,
+    *,
+    account_id: str,
+    user_id: str,
+    name: str,
+    base_currency: str,
+    initial_capital: float,
+    now: str,
+) -> None:
+    conn.execute(
+        "INSERT INTO accounts (id, user_id, name, base_currency, initial_capital, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (account_id, user_id, name, base_currency, initial_capital, now),
+    )
+
+
+def update(
+    conn: sqlite3.Connection,
+    account_id: str,
+    *,
+    name: str,
+    base_currency: str,
+    initial_capital: float,
+) -> int:
+    cur = conn.execute(
+        "UPDATE accounts SET name = ?, base_currency = ?, initial_capital = ? WHERE id = ?",
+        (name, base_currency, initial_capital, account_id),
+    )
+    return cur.rowcount
+
+
+def delete(conn: sqlite3.Connection, account_id: str) -> int:
+    cur = conn.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
+    return cur.rowcount
+
+
 def equity_components(conn: sqlite3.Connection, account_id: str) -> sqlite3.Row:
     """Bốn thành phần trong một truy vấn. Không lưu tổng thành cột — xem
     core/money.py và docs/api-accounts.html."""

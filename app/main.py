@@ -7,6 +7,9 @@ test riêng.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -17,9 +20,40 @@ from app.config import Settings, load_settings
 from app.core.errors import register_error_handlers
 from app.core.ratelimit import RateLimiter
 from app.core.request_ctx import RequestIdMiddleware
+from app.core.security import utcnow
 from app.db.connection import connect
 from app.db.migrate import migrate
 from app.providers.bundle import build_providers
+from app.providers.hot_news import HotNewsProvider
+from app.services import hot_news_service
+
+logger = logging.getLogger(__name__)
+
+
+async def _hot_news_poll_loop(settings: Settings, provider: HotNewsProvider) -> None:
+    """Vòng lặp poll NỀN duy nhất trong BE — mọi nội dung khác (báo giá, tin
+    tức chung, lịch kinh tế) đều làm mới theo yêu cầu (đọc-lười hoặc nút bấm
+    tay), xem app/services/price_feed_service.py và app/services/
+    market_service.py. Tin nóng là ngoại lệ có chủ đích: cần luôn sẵn tin mới
+    nhất cho MỌI người xem mà không đợi ai chủ động làm mới.
+
+    Một kết nối DB riêng mỗi lượt (mở/đóng ngay trong lượt đó), giống
+    `get_db` mở/đóng theo từng request — không giữ một kết nối sống suốt đời
+    tiến trình. Lỗi bất kỳ (mạng, DB) bị nuốt và ghi log: một lượt lỗi không
+    được phép làm chết cả vòng lặp, lượt sau cứ thử lại bình thường.
+    """
+    while True:
+        try:
+            conn = connect(settings.db_path)
+            try:
+                await hot_news_service.poll_once(
+                    conn, provider, now=utcnow(), retention_days=settings.hot_news_retention_days,
+                )
+            finally:
+                conn.close()
+        except Exception:
+            logger.exception("hot_news poll thất bại")
+        await asyncio.sleep(settings.hot_news_poll_interval_seconds)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -32,7 +66,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             migrate(conn)
         finally:
             conn.close()
+
+        poll_task: asyncio.Task | None = None
+        if settings.hot_news_poll_enabled:
+            poll_task = asyncio.create_task(_hot_news_poll_loop(settings, app.state.providers.hot_news))
+
         yield
+
+        if poll_task is not None:
+            poll_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await poll_task
 
     app = FastAPI(title="Meridian Journal API", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings

@@ -9,7 +9,7 @@ from app.api.deps import PublicContext, get_context, get_limiter, get_public_con
 from app.api.deps import RequestContext
 from app.config import Settings
 from app.core.ratelimit import RateLimiter
-from app.schemas.auth import ChangePasswordIn, LoginIn, SessionOut
+from app.schemas.auth import ChangePasswordIn, LoginIn, SelectAccountIn, SessionOut
 from app.services import auth_service, settings_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -44,7 +44,11 @@ def _session_body(result: auth_service.LoginResult) -> dict:
             "displayName": result.user["display_name"],
             "isDemo": bool(result.user["is_demo"]),
         },
-        "account": {"id": result.account["id"], "baseCurrency": result.account["base_currency"]},
+        "account": {
+            "id": result.account["id"],
+            "name": result.account["name"],
+            "baseCurrency": result.account["base_currency"],
+        },
         "settings": settings_service.to_api_shape(result.settings),
     }
 
@@ -94,6 +98,24 @@ def logout(
     token = request.cookies.get(COOKIE_NAME)
     auth_service.logout(ctx.db, refresh_token=token, now=ctx.now)
     _clear_refresh_cookie(response, settings)
+
+
+@router.post("/select-account", response_model=SessionOut, status_code=200)
+def select_account(
+    body: SelectAccountIn,
+    request: Request,
+    response: Response,
+    ctx: RequestContext = Depends(get_context),
+    settings: Settings = Depends(get_settings),
+) -> dict:
+    result = auth_service.select_account(
+        ctx.db, settings,
+        user_id=ctx.user_id, account_id=body.account_id,
+        refresh_token=request.cookies.get(COOKIE_NAME),
+        now=ctx.now, user_agent=request.headers.get("User-Agent"),
+    )
+    _set_refresh_cookie(response, result.refresh_token, settings)
+    return _session_body(result)
 
 
 @router.post("/change-password", status_code=204, response_model=None)

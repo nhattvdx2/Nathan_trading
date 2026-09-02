@@ -104,6 +104,35 @@ def test_second_account_starts_with_its_own_equity(auth, other_account, client):
     assert body["initialCapital"] == 10000.0
 
 
+def test_accounts_list_isolated_across_users(auth, other_account, client):
+    other = client.post("/api/v1/auth/login", json={"email": "second@example.com", "password": "second-pass-123"})
+    other_headers = {"Authorization": f"Bearer {other.json()['accessToken']}"}
+
+    mine = auth.get("/api/v1/accounts").json()["items"]
+    theirs = client.get("/api/v1/accounts", headers=other_headers).json()["items"]
+    assert {a["id"] for a in mine}.isdisjoint({a["id"] for a in theirs})
+
+
+def test_cannot_patch_or_delete_another_users_account(auth, other_account, client):
+    other = client.post("/api/v1/auth/login", json={"email": "second@example.com", "password": "second-pass-123"})
+    other_headers = {"Authorization": f"Bearer {other.json()['accessToken']}"}
+
+    assert auth.patch(
+        f"/api/v1/accounts/{other_account['account_id']}",
+        json={"name": "x", "baseCurrency": "USD", "initialCapital": 0},
+    ).status_code == 404
+    assert auth.delete(f"/api/v1/accounts/{other_account['account_id']}").status_code == 404
+
+    # tài khoản của người kia vẫn còn nguyên
+    assert client.get("/api/v1/account", headers=other_headers).json()["id"] == other_account["account_id"]
+
+
+def test_cannot_select_another_users_account(auth, other_account):
+    resp = auth.post("/api/v1/auth/select-account", json={"accountId": other_account["account_id"]})
+    assert resp.status_code == 404
+    assert resp.json()["error"]["code"] == "account_not_found"
+
+
 def test_settings_isolated_across_users(auth, other_account, client):
     auth.put("/api/v1/settings", json={"theme": "light"})
 

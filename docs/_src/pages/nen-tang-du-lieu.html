@@ -171,7 +171,7 @@ def list_by(conn, account_id: str, *, timeframe: str | None,
     <p>Ba truy vấn nặng nhất của hệ thống — vốn hiện có, tiến độ kế hoạch, gom nhóm báo cáo — đều là SQL có truy vấn con và hàm gom nhóm phụ thuộc múi giờ. Viết chúng bằng ORM nghĩa là viết SQL qua một lớp phiên dịch rồi phải đọc lại SQL sinh ra để kiểm. Bốn mươi hàm repository bằng <code>sqlite3</code> thuần ngắn hơn và đọc thẳng được.</p>
   </div>
 
-  <h3>Bảy chỉ mục, mỗi cái phục vụ một truy vấn có thật</h3>
+  <h3>Mỗi chỉ mục phục vụ một truy vấn có thật</h3>
   <div class="tw">
     <table>
       <thead><tr><th>Chỉ mục</th><th>Phục vụ</th></tr></thead>
@@ -184,6 +184,7 @@ def list_by(conn, account_id: str, *, timeframe: str | None,
         <tr><td class="k m">calendar_events (occurs_at)</td><td>Lịch kinh tế sắp tới</td></tr>
         <tr><td class="k m">news_articles (published_at DESC)</td><td>Khối “Tin vừa ra”</td></tr>
         <tr><td class="k m">refresh_tokens (user_id, revoked_at)</td><td>Thu hồi mọi phiên khác khi đổi mật khẩu</td></tr>
+        <tr><td class="k m">accounts (user_id) <span class="dim">— mới 29/08/2026</span></td><td><code>GET /accounts</code> — liệt kê mọi tài khoản của một user</td></tr>
       </tbody>
     </table>
   </div>
@@ -293,5 +294,5 @@ def migrate(conn) -&gt; None:
 <footer>
   <div>Meridian Journal · Lược đồ và tầng dữ liệu</div>
   <div>Nguồn: FE_Trade_journal/docs/co-so-du-lieu.html</div>
-  <div>23/08/2026</div>
+  <div>29/08/2026</div>
 </footer>

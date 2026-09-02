@@ -72,8 +72,19 @@ class FakeAiProvider:
 
 
 @dataclass
+class FakeHotNewsProvider:
+    items: list[dict] = field(default_factory=list)
+    calls: int = 0
+
+    async def fetch(self) -> list[dict]:
+        self.calls += 1
+        return self.items
+
+
+@dataclass
 class FakeProviders:
     news: FakeNewsProvider = field(default_factory=FakeNewsProvider)
     calendar: FakeCalendarProvider = field(default_factory=FakeCalendarProvider)
     translation: FakeTranslationProvider = field(default_factory=FakeTranslationProvider)
     ai: FakeAiProvider = field(default_factory=FakeAiProvider)
+    hot_news: FakeHotNewsProvider = field(default_factory=FakeHotNewsProvider)

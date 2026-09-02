@@ -22,6 +22,32 @@ def default_account_id(conn: sqlite3.Connection, user_id: str) -> str | None:
     return row["id"] if row else None
 
 
+def resolve_active_account_id(conn: sqlite3.Connection, user_id: str) -> str | None:
+    """Tài khoản sẽ được nhét vào claim `act` lúc login/refresh.
+
+    Ưu tiên `users.active_account_id` (chọn bằng /auth/select-account); rơi về
+    tài khoản cũ nhất nếu chưa từng chọn, hoặc tài khoản đã chọn không còn
+    thuộc user này nữa (bị xoá, hoặc — không nên xảy ra — đổi chủ)."""
+    row = conn.execute(
+        """
+        SELECT a.id FROM users u JOIN accounts a
+          ON a.id = u.active_account_id AND a.user_id = u.id
+         WHERE u.id = ?
+        """,
+        (user_id,),
+    ).fetchone()
+    if row:
+        return row["id"]
+    return default_account_id(conn, user_id)
+
+
+def set_active_account_id(conn: sqlite3.Connection, user_id: str, account_id: str, now: str) -> None:
+    conn.execute(
+        "UPDATE users SET active_account_id = ?, updated_at = ? WHERE id = ?",
+        (account_id, now, user_id),
+    )
+
+
 def get_account(conn: sqlite3.Connection, account_id: str) -> sqlite3.Row | None:
     return conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone()
 

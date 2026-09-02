@@ -158,3 +158,94 @@ def test_cash_flow_filter_by_direction(auth):
 def test_cash_flow_unknown_direction_rejected(auth):
     resp = auth.get("/api/v1/cash-flows?direction=bogus")
     assert resp.status_code == 422
+
+
+# ------------------------------------------------------------ nhiều tài khoản
+
+def test_new_user_has_exactly_one_account_listed(auth):
+    body = auth.get("/api/v1/accounts").json()
+    assert len(body["items"]) == 1
+    assert body["items"][0]["isActive"] is True
+    assert body["items"][0]["equity"] == 50000.0
+
+
+def test_create_account_appears_in_list_and_is_not_active(auth):
+    created = auth.post("/api/v1/accounts", json={
+        "name": "Tài khoản live sàn A", "baseCurrency": "USD", "initialCapital": 1000,
+    })
+    assert created.status_code == 201
+    body = created.json()
+    assert body["name"] == "Tài khoản live sàn A"
+    assert body["equity"] == 1000.0
+    assert body["isActive"] is False
+
+    listed = auth.get("/api/v1/accounts").json()["items"]
+    assert len(listed) == 2
+    assert sum(1 for a in listed if a["isActive"]) == 1
+
+
+def test_update_account(auth):
+    created = auth.post("/api/v1/accounts", json={
+        "name": "Cũ", "baseCurrency": "USD", "initialCapital": 100,
+    }).json()
+    resp = auth.patch(f"/api/v1/accounts/{created['id']}", json={
+        "name": "Mới", "baseCurrency": "EUR", "initialCapital": 500,
+    })
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["name"] == "Mới"
+    assert body["baseCurrency"] == "EUR"
+    assert body["initialCapital"] == 500.0
+
+
+def test_update_account_not_found(auth):
+    resp = auth.patch("/api/v1/accounts/does-not-exist", json={
+        "name": "x", "baseCurrency": "USD", "initialCapital": 0,
+    })
+    assert resp.status_code == 404
+    assert resp.json()["error"]["code"] == "account_not_found"
+
+
+def test_delete_non_active_account(auth):
+    created = auth.post("/api/v1/accounts", json={
+        "name": "Phụ", "baseCurrency": "USD", "initialCapital": 0,
+    }).json()
+    resp = auth.delete(f"/api/v1/accounts/{created['id']}")
+    assert resp.status_code == 204
+
+    listed = auth.get("/api/v1/accounts").json()["items"]
+    assert len(listed) == 1
+
+
+def test_cannot_delete_last_account(auth):
+    only = auth.get("/api/v1/accounts").json()["items"][0]
+    resp = auth.delete(f"/api/v1/accounts/{only['id']}")
+    assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "last_account"
+
+
+def test_delete_active_account_reassigns_active_to_remaining(auth):
+    second = auth.post("/api/v1/accounts", json={
+        "name": "Phụ", "baseCurrency": "USD", "initialCapital": 0,
+    }).json()
+    active = next(a for a in auth.get("/api/v1/accounts").json()["items"] if a["isActive"])
+
+    resp = auth.delete(f"/api/v1/accounts/{active['id']}")
+    assert resp.status_code == 204
+
+    remaining = auth.get("/api/v1/accounts").json()["items"]
+    assert len(remaining) == 1
+    assert remaining[0]["id"] == second["id"]
+
+
+def test_delete_account_not_found(auth):
+    resp = auth.delete("/api/v1/accounts/does-not-exist")
+    assert resp.status_code == 404
+    assert resp.json()["error"]["code"] == "account_not_found"
+
+
+def test_create_account_requires_non_negative_initial_capital(auth):
+    resp = auth.post("/api/v1/accounts", json={
+        "name": "x", "baseCurrency": "USD", "initialCapital": -1,
+    })
+    assert resp.status_code == 422

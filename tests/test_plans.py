@@ -351,33 +351,152 @@ def test_finished_daily_plan_includes_result(auth):
         "planId": p["id"],
     })
 
-    done = auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "done"}).json()
+    auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "done"})
+    # total_seconds/rest_seconds giờ tính từ started_at/ended_at THỰC TẾ, không
+    # phải khung time_start/time_end cấu hình — chốt lại khung thực tế 4 tiếng
+    # (14:00-18:00) để so được với các số cố định bên dưới; started_at/ended_at
+    # là hai trường DUY NHẤT còn sửa được sau khi done (xem patch()).
+    done = auth.patch(f"/api/v1/plans/{p['id']}", json={
+        "startedAt": "2026-08-22T14:00:00Z", "endedAt": "2026-08-22T18:00:00Z",
+    }).json()
     result = done["result"]
-    # Khung giờ mặc định của _daily_body là 14:00–18:00 → 4 tiếng = 14400 giây.
     assert result == {
         "positions": 2,        # 1 lệnh gốc "buy" + 1 lệnh gốc "sell", lệnh nhồi thêm không tính
         "orders": 3,
         "winCount": 2,          # hai lệnh mua thắng theo giá lên
         "lossCount": 1,         # lệnh bán lỗ theo giá lên
         "achievedPnl": result["achievedPnl"],
-        "avgTradeSeconds": 700.0,   # (600 + 300 + 1200) / 3
+        "avgTradeSeconds": 700.0,   # (600 + 300 + 1200) / 3, KHÔNG khử trùng lặp — đo tốc độ mỗi lệnh
         "totalSeconds": 14400.0,
-        "restSeconds": 12300.0,     # 14400 - 2100 giây bận
+        # busy gộp trùng: lệnh nhồi 14:05–14:10 nằm TRỌN trong lệnh gốc 14:00–14:10
+        # nên không cộng thêm — chỉ còn 14:00–14:10 (600s) + 15:00–15:20 (1200s) = 1800s bận.
+        "restSeconds": 12600.0,     # 14400 - 1800 giây bận (đã gộp trùng)
         "verdict": result["verdict"],
+        "alerts": result["alerts"],
     }
     assert result["verdict"] in ("pass", "fail")
+
+
+def test_finishing_daily_plan_snapshots_risk_alerts(auth):
+    """Cảnh báo rủi ro (cùng 5 ngưỡng như /overview) được CHỤP LẠI lúc kế
+    hoạch NGÀY chuyển done/cancelled — đọc lại sau đó vẫn thấy dù lệnh đã
+    đóng hết, khác với /overview vốn tính lại real-time và sẽ không còn thấy
+    được nữa một khi kế hoạch kết thúc."""
+    p = auth.post("/api/v1/plans", json=_daily_body(maxLosses=1)).json()
+    auth.post(f"/api/v1/plans/{p['id']}/activate")
+
+    # KHÔNG truyền openedAt/closedAt => ctx.now — cảnh báo lọc trade kể từ
+    # activated_at (thật, giờ hệ thống lúc test chạy), lệnh gắn ngày cứng
+    # trong quá khứ (như các test result() khác) sẽ bị lọc mất.
+    for _ in range(2):
+        losing = auth.post("/api/v1/trades", json={
+            "symbolCode": "XAU/USD", "direction": "buy", "size": 0.1, "openPrice": 2000.0,
+            "planId": p["id"],
+        }).json()
+        auth.put(f"/api/v1/trades/{losing['id']}/close", json={"closePrice": 1990.0})
+
+    done = auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "done"}).json()
+    assert {"code": "max_losses", "current": 2, "limit": 1} in done["result"]["alerts"]
+
+    # Đọc lại sau đó vẫn thấy — đây là snapshot đã lưu, không tính lại real-time.
+    refetched = auth.get(f"/api/v1/plans/{p['id']}").json()
+    assert {"code": "max_losses", "current": 2, "limit": 1} in refetched["result"]["alerts"]
+
+
+def test_daily_plan_without_breaches_has_empty_alerts(auth):
+    p = auth.post("/api/v1/plans", json=_daily_body()).json()
+    auth.post(f"/api/v1/plans/{p['id']}/activate")
+
+    done = auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "done"}).json()
+    assert done["result"]["alerts"] == []
+
+
+def test_finishing_daily_plan_auto_links_trades_missed_while_not_active(auth):
+    """Lệnh mở trong lúc kế hoạch bị hạ tạm về pending (không active) không được
+    open_trade() auto-link — trước fix, "Hoàn thành" không resync lại nên card
+    hiện 0 vị thế dù tài khoản đã thực sự vào lệnh trong khung giờ của kế
+    hoạch. started_at set từ lần activate() đầu vẫn còn nguyên sau khi hạ về
+    pending (không trường nào xoá nó), nên finishing_daily có đủ mốc để quét
+    lại lúc "Hoàn thành"/"Thất bại".
+
+    time.sleep xen giữa để started_at/opened_at/ended_at rơi vào ba giây khác
+    nhau — now() bị làm tròn xuống giây (xem app/core/security.py), một test
+    chạy đủ nhanh có thể khiến started_at == ended_at, làm link_within_window
+    (khoảng nửa-mở [start, end)) loại bỏ chính lệnh đang muốn kiểm tra dù fix
+    hoàn toàn đúng."""
+    import time
+
+    p = auth.post("/api/v1/plans", json=_daily_body(targetProfit=100)).json()
+    auth.post(f"/api/v1/plans/{p['id']}/activate")
+    demoted = auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "pending"}).json()
+    assert demoted["status"] == "pending"
+    assert demoted["startedAt"] is not None  # vẫn giữ mốc activate() lần đầu
+
+    time.sleep(1.1)
+    trade = auth.post("/api/v1/trades", json={
+        "symbolCode": "XAU/USD", "direction": "buy", "size": 0.1, "openPrice": 2000.0,
+    }).json()
+    assert trade["planId"] is None  # không active lúc mở → open_trade() không tự gắn
+
+    time.sleep(1.1)
+    cancelled = auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "cancelled"}).json()
+    result = cancelled["result"]
+    assert result["positions"] == 1
+    assert result["orders"] == 1
+
+    linked = auth.get(f"/api/v1/trades/{trade['id']}").json()
+    assert linked["planId"] == p["id"]
+
+
+def test_result_busy_seconds_merges_overlapping_addons_instead_of_summing(auth):
+    """3 lệnh (1 gốc + 2 nhồi) đều mở/đóng trùng khung 14:00-16:00 (2 tiếng).
+    Cộng thô (bug cũ) ra 3x2=6 tiếng bận, vượt cả totalSeconds (4 tiếng) →
+    restSeconds bị kẹp về 0 một cách giả tạo dù thực tế còn nguyên 2 tiếng
+    trống. Gộp trùng đúng (fix) phải ra đúng 2 tiếng bận → còn 2 tiếng trống."""
+    p = auth.post("/api/v1/plans", json=_daily_body()).json()
+    auth.post(f"/api/v1/plans/{p['id']}/activate")
+
+    root = auth.post("/api/v1/trades", json={
+        "symbolCode": "XAU/USD", "direction": "buy", "size": 0.1, "openPrice": 2000.0,
+        "openedAt": "2026-08-22T14:00:00Z",
+        "closePrice": 2010.0, "closedAt": "2026-08-22T16:00:00Z",
+        "planId": p["id"],
+    }).json()
+    for _ in range(2):
+        auth.post("/api/v1/trades", json={
+            "symbolCode": "XAU/USD", "direction": "buy", "size": 0.1, "openPrice": 2000.0,
+            "openedAt": "2026-08-22T14:00:00Z",
+            "closePrice": 2010.0, "closedAt": "2026-08-22T16:00:00Z",
+            "planId": p["id"], "parentTradeId": root["id"],
+        })
+
+    auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "done"})
+    # total_seconds tính từ started_at/ended_at thực tế — chốt lại khung 4 tiếng
+    # (14:00-18:00) để so được với số cứng bên dưới.
+    done = auth.patch(f"/api/v1/plans/{p['id']}", json={
+        "startedAt": "2026-08-22T14:00:00Z", "endedAt": "2026-08-22T18:00:00Z",
+    }).json()
+    result = done["result"]
+    assert result["totalSeconds"] == 14400.0        # khung 14:00-18:00
+    assert result["restSeconds"] == 7200.0           # 4h - 2h bận (gộp trùng), KHÔNG phải 0
 
 
 def test_cancelled_daily_plan_with_no_trades_still_has_result(auth):
     p = auth.post("/api/v1/plans", json=_daily_body(targetProfit=100)).json()
     auth.post(f"/api/v1/plans/{p['id']}/activate")
-    cancelled = auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "cancelled"}).json()
+    auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "cancelled"})
+    # total_seconds/rest_seconds tính từ started_at/ended_at THỰC TẾ — chốt lại
+    # khung cố định để so được với số cứng bên dưới (xem test ở trên).
+    cancelled = auth.patch(f"/api/v1/plans/{p['id']}", json={
+        "startedAt": "2026-08-22T14:00:00Z", "endedAt": "2026-08-22T18:00:00Z",
+    }).json()
     result = cancelled["result"]
     assert result == {
         "positions": 0, "orders": 0, "winCount": 0, "lossCount": 0,
         "achievedPnl": 0.0, "avgTradeSeconds": None,
         "totalSeconds": 14400.0, "restSeconds": 14400.0,  # không lệnh nào → toàn bộ là nghỉ
         "verdict": "fail",
+        "alerts": [],
     }
 
 
@@ -422,18 +541,19 @@ def test_patch_timing_rejects_ended_before_started(auth):
     assert resp.json()["error"]["code"] == "ended_at_must_follow_started_at"
 
 
-def test_patch_timing_does_not_change_result_window(auth):
-    """total_seconds/rest_seconds vẫn tính từ time_start/time_end cấu hình sẵn, không đổi theo startedAt/endedAt mới."""
+def test_patch_timing_changes_result_window(auth):
+    """total_seconds/rest_seconds tính từ started_at/ended_at THỰC TẾ — sửa lại
+    khung giờ sau khi done/cancelled phải đổi luôn total_seconds theo, không
+    còn cố định theo time_start/time_end cấu hình sẵn như trước."""
     p = auth.post("/api/v1/plans", json=_daily_body()).json()
     auth.post(f"/api/v1/plans/{p['id']}/activate")
     auth.patch(f"/api/v1/plans/{p['id']}", json={"status": "cancelled"})
 
-    before = auth.get(f"/api/v1/plans/{p['id']}").json()["result"]["totalSeconds"]
     resp = auth.patch(f"/api/v1/plans/{p['id']}", json={
         "startedAt": "2026-08-21T00:00:00Z", "endedAt": "2026-08-23T00:00:00Z",
     })
     after = resp.json()["result"]["totalSeconds"]
-    assert before == after == 14400.0
+    assert after == 172800.0  # đúng 2 ngày (172800s), khớp startedAt/endedAt mới
 
 
 def _trade_body(**overrides):

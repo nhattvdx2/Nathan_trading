@@ -6,7 +6,9 @@ một thời điểm (`invalidated_at IS NULL`) — thẻ MỚI TẠO của mộ
 khiến thẻ đang hiệu lực trước đó của CÙNG khung chuyển hết hiệu lực, bất kể
 thẻ đó tạo ngày nào (xem `create`). Sửa khung của một thẻ đang hiệu lực sang
 khung khác cũng áp dụng luật này (xem `update`). Đánh dấu hết hiệu lực thủ
-công qua `invalidate` — một chiều, không có hàm ngược lại.
+công qua `invalidate`; đưa một thẻ đã hết hiệu lực trở lại hiệu lực qua
+`reactivate` — áp dụng lại luật trên, nên thẻ đang hiệu lực hiện tại của
+CÙNG khung (nếu có) sẽ tự động hết hiệu lực.
 
 `strategy_date` chỉ còn mang tính thông tin (ngày tạo theo múi giờ người dùng
 lúc tạo) — không dùng để lọc/nhóm nữa.
@@ -114,8 +116,8 @@ def update(
 
 
 def invalidate(conn: sqlite3.Connection, account_id: str, outlook_id: str, now: datetime) -> dict:
-    """Đánh dấu một thẻ hết hiệu lực NGAY theo yêu cầu người dùng. Một chiều —
-    không có hàm ngược lại."""
+    """Đánh dấu một thẻ hết hiệu lực NGAY theo yêu cầu người dùng. Xem
+    `reactivate` để đưa lại hiệu lực."""
     current = market_outlook_repo.get(conn, account_id, outlook_id)
     if current is None:
         raise AppError(
@@ -126,6 +128,33 @@ def invalidate(conn: sqlite3.Connection, account_id: str, outlook_id: str, now: 
     with transaction(conn):
         market_outlook_repo.update(
             conn, account_id, outlook_id, {"invalidated_at": at, "updated_at": at}
+        )
+
+    return _shape(market_outlook_repo.get(conn, account_id, outlook_id))
+
+
+def reactivate(conn: sqlite3.Connection, account_id: str, outlook_id: str, now: datetime) -> dict:
+    """Đưa một thẻ đã hết hiệu lực trở lại hiệu lực NGAY theo yêu cầu người
+    dùng. Áp dụng lại luật tối đa một thẻ hiệu lực mỗi khung — chuyển hết
+    hiệu lực thẻ đang hiệu lực hiện tại của CÙNG khung (nếu có) trước."""
+    current = market_outlook_repo.get(conn, account_id, outlook_id)
+    if current is None:
+        raise AppError(
+            "market_outlook_not_found", 404, message=f"market outlook {outlook_id} not found"
+        )
+    if current["invalidated_at"] is None:
+        raise AppError(
+            "market_outlook_already_active", 409,
+            message=f"market outlook {outlook_id} is already active",
+        )
+
+    at = iso_utc(now)
+    with transaction(conn):
+        market_outlook_repo.deactivate_active_for_timeframe(
+            conn, account_id, current["timeframe"], at
+        )
+        market_outlook_repo.update(
+            conn, account_id, outlook_id, {"invalidated_at": None, "updated_at": at}
         )
 
     return _shape(market_outlook_repo.get(conn, account_id, outlook_id))

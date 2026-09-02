@@ -108,3 +108,42 @@ def test_protected_endpoint_requires_token(client):
     resp = client.get("/api/v1/settings")
     assert resp.status_code == 401
     assert resp.json()["error"]["code"] == "token_missing"
+
+
+def test_select_account_switches_active_account(auth):
+    import jwt as pyjwt
+
+    second = auth.post("/api/v1/accounts", json={
+        "name": "Tài khoản 2", "baseCurrency": "USD", "initialCapital": 2000,
+    }).json()
+
+    resp = auth.post("/api/v1/auth/select-account", json={"accountId": second["id"]})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["account"]["id"] == second["id"]
+
+    new_token = body["accessToken"]
+    claims = pyjwt.decode(new_token, options={"verify_signature": False})
+    assert claims["act"] == second["id"]
+
+    auth.headers.update({"Authorization": f"Bearer {new_token}"})
+    assert auth.get("/api/v1/account").json()["id"] == second["id"]
+
+
+def test_select_account_survives_refresh(auth):
+    second = auth.post("/api/v1/accounts", json={
+        "name": "Tài khoản 2", "baseCurrency": "USD", "initialCapital": 2000,
+    }).json()
+    auth.post("/api/v1/auth/select-account", json={"accountId": second["id"]})
+
+    # /auth/refresh (dùng lúc tải lại trang) phải giữ nguyên lựa chọn, không
+    # đá về tài khoản cũ nhất.
+    refreshed = auth.post("/api/v1/auth/refresh")
+    assert refreshed.status_code == 200
+    assert refreshed.json()["account"]["id"] == second["id"]
+
+
+def test_select_account_rejects_unknown_account(auth):
+    resp = auth.post("/api/v1/auth/select-account", json={"accountId": "not-a-real-account"})
+    assert resp.status_code == 404
+    assert resp.json()["error"]["code"] == "account_not_found"

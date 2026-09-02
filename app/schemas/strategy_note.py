@@ -6,7 +6,7 @@ from pydantic import Field
 
 from app.schemas.common import ApiModel, StrictApiModel
 
-StrategyNoteKind = Literal["strategy", "lesson"]
+StrategyNoteKind = Literal["strategy", "lesson", "summary"]
 
 
 class StrategyNoteOut(ApiModel):

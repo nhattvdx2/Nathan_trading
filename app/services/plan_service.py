@@ -8,6 +8,7 @@ Nhóm nhiều luật nghiệp vụ nhất trong hệ thống. Hai điểm mấu 
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import datetime
 
@@ -17,6 +18,7 @@ from app.core.money import money
 from app.core.security import new_id
 from app.db.connection import transaction
 from app.repositories import plan_repo, plan_stage_run_repo, symbol_repo, trade_repo
+from app.services import plan_risk
 
 
 # --------------------------------------------------------------------- output
@@ -49,22 +51,41 @@ def _shape_monthly(row: sqlite3.Row) -> dict:
 _FINISHED_STATUSES = {"done", "cancelled"}
 
 
-def _window_seconds(time_start: str, time_end: str) -> float:
-    """`time_end`/`time_start` là "HH:MM" cùng ngày, đã được validate `end > start`."""
-    start_h, start_m = (int(part) for part in time_start.split(":"))
-    end_h, end_m = (int(part) for part in time_end.split(":"))
-    return float((end_h * 60 + end_m) - (start_h * 60 + start_m)) * 60
+def _merged_busy_seconds(closed: list[sqlite3.Row]) -> float:
+    """Tổng thời gian THỰC SỰ đang giữ ít nhất một vị thế — gộp các khoảng
+    [opened_at, closed_at] chồng lấn trước khi cộng, KHÔNG cộng thô từng lệnh.
+    Một lệnh nhồi thêm luôn mở trong lúc lệnh cha còn đang mở (chồng thời gian
+    với cha), nên cộng thô như trước sẽ đếm trùng cùng một khoảng thời gian
+    nhiều lần — càng nhiều lệnh nhồi, busy_seconds càng bị thổi phồng, khiến
+    rest_seconds (`total_seconds - busy_seconds`, xem `_compute_result`) bị
+    âm rồi kẹp về 0 một cách giả tạo dù thực tế còn thời gian trống."""
+    intervals = sorted(
+        (parse_iso(r["opened_at"]), parse_iso(r["closed_at"])) for r in closed
+    )
+    merged: list[list[datetime]] = []
+    for start, end in intervals:
+        if merged and start <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    return sum((end - start).total_seconds() for start, end in merged)
 
 
-def _compute_result(conn: sqlite3.Connection, plan_id: str, daily: sqlite3.Row) -> dict:
+def _compute_result(conn: sqlite3.Connection, plan_id: str, daily: sqlite3.Row, plan: sqlite3.Row) -> dict:
     """Khối "kết quả" của một kế hoạch ngày đã done/cancelled — luôn trả về dữ
     liệu dù kế hoạch chưa vào lệnh nào (0 vị thế vẫn là một kết quả hợp lệ,
     khác với "chưa tính").
 
-    "Tổng thời gian" lấy từ khung giờ đã đặt sẵn (`time_start`/`time_end`) chứ
-    không phải `activated_at`→`ended_at`: `activated_at` bị patch() xoá về NULL
-    ngay khi kế hoạch rời trạng thái active (xem `patch`), nên không còn tồn
-    tại lúc kế hoạch đã done/cancelled.
+    "Tổng thời gian" lấy từ mốc THỰC TẾ `started_at`→`ended_at` của kế hoạch
+    (KHÔNG phải khung `time_start`/`time_end` cấu hình sẵn) — nếu hai khung
+    lệch nhau (vd kế hoạch cấu hình giờ giao dịch 19:00-23:59 nhưng thực tế
+    kích hoạt/vào lệnh lúc 12:09), "% thời gian không vào lệnh" phải phản ánh
+    đúng khoảng thời gian kế hoạch THỰC SỰ diễn ra, không phải khung dự tính
+    ban đầu. `started_at` có thể NULL nếu kế hoạch bị huỷ thẳng từ pending mà
+    chưa từng activate (xem `_STATUS_TRANSITIONS`) — khi đó không có mốc thời
+    gian thực nào để tính, total_seconds trả về 0. Sửa `startedAt`/`endedAt`
+    sau khi đã done/cancelled (xem `patch`) giờ ĐỔI cả total_seconds/
+    rest_seconds, không chỉ positions/orders/achieved_pnl như trước.
 
     "Vị thế" (`positions`) CHỈ đếm lệnh khởi đầu (`parent_trade_id IS NULL`)
     đã gắn kế hoạch này — tức có thời gian mở nằm trong khung `startedAt`→
@@ -76,6 +97,12 @@ def _compute_result(conn: sqlite3.Connection, plan_id: str, daily: sqlite3.Row) 
     này) — xem trade_repo.with_addons (công thức dùng chung với
     overview_service._active_daily_plan). Lợi nhuận (`achieved_pnl`) tính
     trên cả hai loại lệnh này.
+
+    "alerts": 5 cảnh báo rủi ro tại thời điểm kế hoạch chuyển done/cancelled,
+    ĐỌC LẠI từ `daily["finish_alerts"]` — snapshot JSON được lưu MỘT LẦN lúc
+    đó (xem `_snapshot_finish_alerts`), không tính lại ở đây vì nhiều ngưỡng
+    (vd max_size đang mở, trades_per_hour) không thể suy ngược sau khi kế
+    hoạch đã kết thúc. Rỗng nếu kế hoạch chưa từng active (`started_at` NULL).
     """
     initial_rows = [r for r in trade_repo.list_by_plan(conn, plan_id) if r["parent_trade_id"] is None]
     rows = trade_repo.with_addons(conn, initial_rows)
@@ -90,11 +117,13 @@ def _compute_result(conn: sqlite3.Connection, plan_id: str, daily: sqlite3.Row) 
     durations = [
         (parse_iso(r["closed_at"]) - parse_iso(r["opened_at"])).total_seconds() for r in closed
     ]
-    busy_seconds = sum(durations)
-    avg_trade_seconds = busy_seconds / len(durations) if durations else None
+    avg_trade_seconds = sum(durations) / len(durations) if durations else None
 
-    total_seconds = _window_seconds(daily["time_start"], daily["time_end"])
-    rest_seconds = max(total_seconds - busy_seconds, 0.0)
+    if plan["started_at"] is not None and plan["ended_at"] is not None:
+        total_seconds = (parse_iso(plan["ended_at"]) - parse_iso(plan["started_at"])).total_seconds()
+    else:
+        total_seconds = 0.0
+    rest_seconds = max(total_seconds - _merged_busy_seconds(closed), 0.0)
 
     target_profit = daily["target_profit"]
     return {
@@ -107,6 +136,7 @@ def _compute_result(conn: sqlite3.Connection, plan_id: str, daily: sqlite3.Row) 
         "total_seconds": total_seconds,
         "rest_seconds": rest_seconds,
         "verdict": "pass" if achieved_pnl >= target_profit else "fail",
+        "alerts": json.loads(daily["finish_alerts"]),
     }
 
 
@@ -136,7 +166,7 @@ def _shape_plan(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
         if daily is not None:
             out["daily"] = _shape_daily(daily)
         if daily is not None and row["status"] in _FINISHED_STATUSES:
-            out["result"] = _compute_result(conn, row["id"], daily)
+            out["result"] = _compute_result(conn, row["id"], daily, row)
     else:
         monthly = plan_repo.get_monthly(conn, row["id"])
         if monthly is not None:
@@ -361,12 +391,16 @@ _PLAN_FIELDS = {"name", "direction", "strategy", "effective_from", "effective_to
 
 # started_at/ended_at: hai trường DUY NHẤT còn sửa được sau khi kế hoạch đã
 # done/cancelled — mọi trường khác bị khoá hẳn (xem nhánh "đã khoá" bên dưới).
-# Không ảnh hưởng total_seconds/rest_seconds của result: khối đó cố ý tính từ
-# time_start/time_end cấu hình sẵn, không phải started_at/ended_at thực tế —
-# xem _compute_result. NHƯNG có ảnh hưởng gián tiếp tới positions/orders/
-# win_count/loss_count/achieved_pnl: sửa xong, _resync_trade_links() chạy lại
-# để lệnh nào rơi ra ngoài khung giờ mới thì gỡ plan_id, lệnh nào rơi vào mà
-# chưa gắn plan nào thì gắn vào plan này — xem _resync_trade_links.
+# Sửa hai trường này giờ ảnh hưởng TRỰC TIẾP total_seconds/rest_seconds của
+# result (tính từ chính started_at/ended_at, xem _compute_result) — sửa
+# khung giờ thực tế thì "% thời gian không vào lệnh" đổi theo là đúng ý đồ.
+# Còn ảnh hưởng gián tiếp tới positions/orders/win_count/loss_count/
+# achieved_pnl: sửa xong, _resync_trade_links() chạy lại để lệnh nào rơi ra
+# ngoài khung giờ mới thì gỡ plan_id, lệnh nào rơi vào mà chưa gắn plan nào
+# thì gắn vào plan này — xem _resync_trade_links. Kế hoạch NGÀY còn được
+# resync một lần NỮA ngay lúc chuyển done/cancelled (xem finishing_daily
+# trong patch()), dùng started_at/ended_at vừa chốt — bù cho lệnh nào lỡ
+# không được open_trade() auto-link lúc kế hoạch còn active.
 _TIMING_FIELDS = {"started_at", "ended_at"}
 
 
@@ -376,6 +410,17 @@ def _validate_timing_fields(started_at: str | None, ended_at: str | None) -> Non
             "ended_at_must_follow_started_at", 422, field="endedAt",
             message=f"endedAt {ended_at} < startedAt {started_at}",
         )
+
+
+def _snapshot_finish_alerts(conn: sqlite3.Connection, plan_id: str, activated_at: str, now: datetime) -> None:
+    """Chụp lại 5 cảnh báo rủi ro (xem plan_risk.compute) NGAY lúc kế hoạch
+    NGÀY chuyển done/cancelled, lưu vào plan_daily.finish_alerts — gọi SAU
+    khi resync lệnh (link_within_window) trong patch() để không bỏ sót lệnh
+    vừa được gắn lại. Ghi đè: kế hoạch NGÀY không "mở lại" được (chỉ kế hoạch
+    THÁNG mới có reopen_monthly) nên chỉ chụp đúng một lần trong đời plan."""
+    daily = plan_repo.get_daily(conn, plan_id)
+    alerts = plan_risk.compute(conn, plan_id, activated_at, daily, now)
+    plan_repo.update_daily(conn, plan_id, {"finish_alerts": json.dumps(alerts)})
 
 
 def _resync_trade_links(
@@ -454,6 +499,21 @@ def patch(conn: sqlite3.Connection, account_id: str, plan_id: str, fields: dict,
         and fields["status"] in ("done", "cancelled")
         and current["timeframe"] == "monthly"
     )
+    # Kế hoạch ngày kết thúc qua nút "Hoàn thành"/"Thất bại" (PATCH chỉ gửi
+    # {status}, không kèm startedAt/endedAt — xem finish() ở FE) KHÔNG đi qua
+    # nhánh timing_level phía trên, nên nếu không resync ở đây, mọi lệnh chưa
+    # từng được auto-link lúc mở (open_trade chỉ gắn plan_id nếu kế hoạch đã
+    # active ĐÚNG lúc đó) sẽ vĩnh viễn không được tính vào result — card hiện
+    # 0 vị thế/0 lệnh dù tài khoản đã thực sự vào lệnh trong khung giờ của kế
+    # hoạch. started_at đã có sẵn từ activate() (gán cùng lúc activated_at),
+    # ended_at vừa được set ở fields["ended_at"] phía trên → quét lại đúng
+    # khung giờ thật của kế hoạch trước khi _compute_result đọc plan_id.
+    finishing_daily = (
+        "status" in fields
+        and fields["status"] in ("done", "cancelled")
+        and current["timeframe"] == "daily"
+        and current["started_at"] is not None
+    )
 
     with transaction(conn):
         if finishing_monthly:
@@ -477,6 +537,20 @@ def patch(conn: sqlite3.Connection, account_id: str, plan_id: str, fields: dict,
             _resync_trade_links(
                 conn, plan_id, account_id, current["symbol_code"], merged_started, merged_ended,
             )
+        elif finishing_daily:
+            # CHỈ gắn thêm (link_within_window), KHÔNG unlink_outside_window: đây
+            # là resync tự động ngầm lúc "Hoàn thành", người dùng không hề có ý
+            # sửa timing — không được đụng tới lệnh đã gắn plan_id tường minh
+            # (vd qua planId lúc tạo lệnh, có thể openedAt nằm ngoài
+            # started_at/ended_at THẬT nếu ghi lại giao dịch quá khứ, xem
+            # open_trade/_check_plan) chỉ vì nó rơi ra ngoài khung giờ thật.
+            # _resync_trade_links (cả unlink lẫn link) vẫn dành riêng cho nhánh
+            # timing_level, nơi người dùng CHỦ ĐỘNG sửa startedAt/endedAt.
+            trade_repo.link_within_window(
+                conn, plan_id, account_id, current["symbol_code"],
+                current["started_at"], fields["ended_at"],
+            )
+            _snapshot_finish_alerts(conn, plan_id, current["activated_at"], now)
 
     return get(conn, account_id, plan_id)
 

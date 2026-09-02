@@ -305,9 +305,10 @@ footer{
     <div class="rail-name">Chiến lược và bài học kinh nghiệm<span>/strategy-notes</span></div>
   </div>
   <div class="rail-group">Trong trang</div>
-  <a href="#tong-quat"><span class="r">§</span> Bốn endpoint</a>
+  <a href="#tong-quat"><span class="r">§</span> Năm endpoint</a>
   <a href="#doc"><span class="r">§</span> Đọc theo loại</a>
   <a href="#tao-sua-xoa"><span class="r">§</span> Tạo, sửa, xoá</a>
+  <a href="#youtube-transcript"><span class="r">§</span> Lấy transcript YouTube — không ghi DB</a>
   <a href="#kiem-thu"><span class="r">§</span> Chưa có test riêng cho nhóm này</a>
 </nav>
 
@@ -315,10 +316,10 @@ footer{
 <header class="masthead">
   <div class="eyebrow">Thiết kế API · nhóm chức năng</div>
   <h1>Chiến lược và bài học kinh nghiệm</h1>
-  <p class="standfirst">Hai loại ghi chú tự do trong cùng một bảng, phân biệt bằng một cột <code>kind</code>. Không luật nghiệp vụ nào khác — nhóm chức năng đơn giản nhất của hệ thống.</p>
+  <p class="standfirst">Ba loại ghi chú tự do trong cùng một bảng, phân biệt bằng một cột <code>kind</code>. Riêng loại <code>summary</code> có thêm một endpoint phụ trợ (không đụng bảng <code>strategy_notes</code>) để lấy transcript YouTube làm mồi cho ô nội dung — phần còn lại vẫn là nhóm chức năng CRUD đơn giản như cũ.</p>
   <div class="facts">
     <div>Router<b>app/api/v1/strategy_notes.py</b></div>
-    <div>Service<b>strategy_note_service</b></div>
+    <div>Service<b>strategy_note_service · youtube_note_service</b></div>
     <div>Bảng<b>strategy_notes</b></div>
     <div>Màn hình<b>Chiến lược giao dịch</b></div>
   </div>
@@ -327,7 +328,7 @@ footer{
 <section id="tong-quat">
   <div class="sec-head">
     <div class="sec-route">tổng quát</div>
-    <h2>Bốn endpoint</h2>
+    <h2>Năm endpoint</h2>
   </div>
 
   <div class="tw">
@@ -338,13 +339,14 @@ footer{
         <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/strategy-notes</td><td>201 — ghi chú vừa tạo</td></tr>
         <tr><td><span class="chip c-patch">PATCH</span></td><td class="k m">/api/v1/strategy-notes/{id}</td><td>200 — ghi chú sau khi sửa</td></tr>
         <tr><td><span class="chip c-del">DELETE</span></td><td class="k m">/api/v1/strategy-notes/{id}</td><td>204</td></tr>
+        <tr><td><span class="chip c-post">POST</span></td><td class="k m">/api/v1/strategy-notes/youtube-transcript</td><td>200 — tiêu đề + transcript video, <strong>không ghi DB</strong></td></tr>
       </tbody>
     </table>
   </div>
 
   <div class="note">
-    <div class="note-label">Một bảng, hai loại ghi chú</div>
-    <p><code>kind</code> nhận đúng hai giá trị: <code>strategy</code> (chiến lược giao dịch đang theo) và <code>lesson</code> (bài học kinh nghiệm rút ra). Không có bảng riêng cho từng loại — tách bằng một cột enum vì hai loại có cùng hình dạng dữ liệu (tiêu đề + nội dung) và cùng bộ thao tác CRUD; khác bảng sẽ nhân đôi router, service, repository cho một khác biệt chỉ nằm ở ý nghĩa, không ở cấu trúc.</p>
+    <div class="note-label">Một bảng, ba loại ghi chú</div>
+    <p><code>kind</code> nhận đúng ba giá trị: <code>strategy</code> (chiến lược giao dịch đang theo), <code>lesson</code> (bài học kinh nghiệm rút ra) và <code>summary</code> (tóm tắt nội dung — thường soạn từ transcript một video YouTube). Không có bảng riêng cho từng loại — tách bằng một cột enum vì cả ba có cùng hình dạng dữ liệu (tiêu đề + nội dung) và cùng bộ thao tác CRUD; khác bảng sẽ nhân đôi router, service, repository cho một khác biệt chỉ nằm ở ý nghĩa, không ở cấu trúc.</p>
   </div>
 </section>
 
@@ -371,14 +373,14 @@ footer{
     <table>
       <thead><tr><th>Tham số</th><th>Giá trị</th><th>Mặc định</th><th>Ghi chú</th></tr></thead>
       <tbody>
-        <tr><td class="k m">kind</td><td class="m">strategy · lesson</td><td class="dim"><strong>bắt buộc</strong> — không có giá trị mặc định</td><td>Thiếu hoặc giá trị khác → 422 <code>validation_failed</code></td></tr>
+        <tr><td class="k m">kind</td><td class="m">strategy · lesson · summary</td><td class="dim"><strong>bắt buộc</strong> — không có giá trị mặc định</td><td>Thiếu hoặc giá trị khác → 422 <code>validation_failed</code></td></tr>
       </tbody>
     </table>
   </div>
 
   <div class="note warn">
     <div class="note-label">kind là tham số bắt buộc — khác mọi bộ lọc khác trong hệ thống</div>
-    <p>Hầu hết tham số lọc trong các nhóm chức năng khác đều tuỳ chọn, bỏ trống nghĩa là "tất cả". Ở đây thì không: hai loại ghi chú hiển thị ở hai tab riêng trên màn hình, không có màn hình nào cần đọc gộp cả hai loại cùng lúc, nên endpoint không hỗ trợ trạng thái đó — mỗi lần load một tab luôn truyền đúng <code>kind</code> của tab đó.</p>
+    <p>Hầu hết tham số lọc trong các nhóm chức năng khác đều tuỳ chọn, bỏ trống nghĩa là "tất cả". Ở đây thì không: ba loại ghi chú hiển thị ở ba tab riêng trên màn hình, không có màn hình nào cần đọc gộp nhiều loại cùng lúc, nên endpoint không hỗ trợ trạng thái đó — mỗi lần load một tab luôn truyền đúng <code>kind</code> của tab đó.</p>
   </div>
 </section>
 
@@ -397,7 +399,7 @@ footer{
     <table>
       <thead><tr><th>Trường</th><th>Kiểu</th><th>Ràng buộc</th></tr></thead>
       <tbody>
-        <tr><td class="k m">kind</td><td class="m">strategy · lesson</td><td>Bắt buộc</td></tr>
+        <tr><td class="k m">kind</td><td class="m">strategy · lesson · summary</td><td>Bắt buộc</td></tr>
         <tr><td class="k m">title</td><td class="m">string</td><td>Bắt buộc, 1 – 200 ký tự</td></tr>
         <tr><td class="k m">content</td><td class="m">string</td><td>Tuỳ chọn, mặc định chuỗi rỗng, ≤ 20.000 ký tự</td></tr>
       </tbody>
@@ -417,6 +419,55 @@ footer{
   <p>Cả PATCH và DELETE: không tìm thấy hoặc thuộc tài khoản khác → 404 <code>strategy_note_not_found</code>.</p>
 </section>
 
+<section id="youtube-transcript">
+  <div class="sec-head">
+    <div class="sec-route">POST /strategy-notes/youtube-transcript</div>
+    <h2>Lấy transcript YouTube — không ghi DB</h2>
+  </div>
+
+  <p>Riêng cho popup tạo/sửa ở tab <strong>tóm tắt nội dung</strong> (<code>kind: 'summary'</code>): người dùng dán link, bấm "Lấy nội dung", FE gọi endpoint này để lấy sẵn tiêu đề + transcript, điền vào form — <strong>không tự lưu</strong>, người dùng vẫn bấm Lưu như một <code>POST /strategy-notes</code> bình thường sau khi biên tập lại. Endpoint không đụng bảng <code>strategy_notes</code>, chỉ cần đăng nhập (không cần <code>account_id</code>).</p>
+
+  <div class="ep"><span class="chip c-post">POST</span><span class="path">/api/v1/strategy-notes/youtube-transcript</span></div>
+  <pre><span class="cm">// gửi đi</span>
+{ "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }
+<span class="cm">// nhận về 200</span>
+{
+  "title": "Rick Astley - Never Gonna Give You Up (Official Video)",
+  "content": "[♪♪♪] ♪ We're no strangers to love ♪ …"
+}</pre>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Bước</th><th>Làm gì</th><th>Nguồn</th></tr></thead>
+      <tbody>
+        <tr><td class="k">1. Tách video id</td><td>Regex khớp <code>v=</code>, <code>youtu.be/</code>, <code>/shorts/</code>, <code>/embed/</code>, <code>/live/</code> — không nhận ra → 422 <code>youtube_url_invalid</code></td><td class="m">app/providers/youtube_transcript.py</td></tr>
+        <tr><td class="k">2. Lấy transcript</td><td>Thư viện <code>youtube-transcript-api</code>, chạy đồng bộ trong threadpool (không có bản async). Ưu tiên phụ đề tiếng Việt, rồi tiếng Anh (thủ công lẫn tự sinh); không có thì lấy đại bản đầu tiên có sẵn</td><td class="m">youtube_transcript.fetch_transcript_text</td></tr>
+        <tr><td class="k">3. Lấy tiêu đề</td><td>oEmbed công khai của YouTube (<code>/oembed?url=…&amp;format=json</code>), không cần khoá API. Lỗi/timeout → <code>title: null</code>, <strong>không</strong> chặn transcript</td><td class="m">youtube_note_service._fetch_title</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th>Tình huống</th><th>HTTP</th><th>code</th></tr></thead>
+      <tbody>
+        <tr><td>Link không chứa video id nhận dạng được</td><td class="m">422</td><td class="m">youtube_url_invalid</td></tr>
+        <tr><td>Video tắt phụ đề, riêng tư, bị gỡ, hoặc không có track transcript nào</td><td class="m">422</td><td class="m">youtube_transcript_unavailable</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">Phụ thuộc mạng ngoài — không có cờ bật/tắt như QUOTE_FEED_ENABLED</div>
+    <p>Khác <code>PriceProvider</code> (chỉ gọi mạng khi <code>QUOTE_FEED_ENABLED=true</code>), endpoint này luôn gọi mạng thật khi được request — nó phục vụ một hành động người dùng chủ động bấm (không phải poll nền), nên không cần cờ tắt cho môi trường test/dev; test tầng HTTP cho endpoint này (nếu viết) cần override <code>get_providers</code> hoặc mock tầng <code>youtube_note_service</code>, tương tự cách <code>fake_providers</code> làm với <code>test_market.py</code>.</p>
+  </div>
+
+  <div class="note warn">
+    <div class="note-label">YouTube chặn phần lớn IP datacenter/VPS — cần proxy</div>
+    <p>YouTube áp tường "sign in to confirm you're not a bot" (<code>RequestBlocked</code>/<code>PoTokenRequired</code> phía thư viện) trên nhiều video khi request đến từ IP máy chủ — không phải mọi video, tuỳ heuristic riêng của YouTube cho từng video, nên có video lấy được và video khác thì không dù cùng một IP cùng một lúc. <code>YoutubeTranscriptProvider</code> (<code>app/providers/youtube_transcript.py</code>) nhận <code>proxy_username</code>/<code>proxy_password</code> — có giá trị thì dựng <code>WebshareProxyConfig</code> (proxy dân dụng xoay vòng, được chính <code>youtube-transcript-api</code> khuyến nghị), để trống thì gọi thẳng không proxy. Cấu hình qua <code>YOUTUBE_PROXY_USERNAME</code>/<code>YOUTUBE_PROXY_PASSWORD</code> trong <code>.env</code> — lấy từ <a href="https://dashboard.webshare.io/proxy/settings">dashboard.webshare.io/proxy/settings</a> sau khi mua gói "Residential" (không phải mật khẩu đăng nhập tài khoản Webshare).</p>
+  </div>
+</section>
+
 <section id="kiem-thu">
   <div class="sec-head">
     <div class="sec-route">kiểm thử</div>
@@ -429,19 +480,20 @@ footer{
   </div>
 
   <ul>
-    <li>Tạo ghi chú <code>strategy</code> và <code>lesson</code> → 201, mỗi loại chỉ xuất hiện khi lọc đúng <code>kind</code> của nó.</li>
+    <li>Tạo ghi chú <code>strategy</code>, <code>lesson</code>, <code>summary</code> → 201, mỗi loại chỉ xuất hiện khi lọc đúng <code>kind</code> của nó.</li>
     <li><code>content</code> bỏ trống → mặc định chuỗi rỗng, không phải lỗi; <code>title</code> bỏ trống → 422.</li>
-    <li><code>GET</code> thiếu <code>kind</code>, hoặc <code>kind</code> ngoài hai giá trị hợp lệ → 422.</li>
+    <li><code>GET</code> thiếu <code>kind</code>, hoặc <code>kind</code> ngoài ba giá trị hợp lệ → 422.</li>
     <li>PATCH chỉ trường gửi lên đổi, trường còn lại giữ nguyên; gửi <code>kind</code> trong body PATCH bị từ chối hoặc bị bỏ qua (schema <code>StrategyNotePatch</code> không có trường <code>kind</code>).</li>
     <li>PATCH/DELETE id không tồn tại hoặc của tài khoản khác → 404 <code>strategy_note_not_found</code>.</li>
     <li>Ghi chú của tài khoản khác không lọt vào danh sách của tài khoản hiện tại.</li>
+    <li><code>POST /youtube-transcript</code>: link hợp lệ nhưng không parse được id → 422 <code>youtube_url_invalid</code>; video không có transcript → 422 <code>youtube_transcript_unavailable</code>; oEmbed lỗi vẫn trả 200 với <code>title: null</code> (không chặn transcript).</li>
   </ul>
 </section>
 
 <footer>
   <div>Meridian Journal · Chiến lược và bài học kinh nghiệm</div>
   <div>Màn hình: Chiến lược giao dịch</div>
-  <div>29/08/2026</div>
+  <div>01/09/2026</div>
 </footer>
 </main>
 </div>

@@ -19,8 +19,76 @@ from datetime import datetime
 from app.core.errors import AppError
 from app.core.i18n import iso_utc
 from app.core.money import money
-from app.repositories import account_repo
+from app.core.security import new_id
+from app.db.connection import transaction
+from app.repositories import account_repo, user_repo
 from app.services import price_feed_service
+
+
+def _to_summary(conn: sqlite3.Connection, row: sqlite3.Row, *, active_account_id: str) -> dict:
+    parts = account_repo.equity_components(conn, row["id"])
+    equity = money(parts["initial_capital"] + parts["net_cash_flow"] + parts["realized_pnl"])
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "base_currency": row["base_currency"],
+        "initial_capital": money(row["initial_capital"]),
+        "created_at": row["created_at"],
+        "equity": equity,
+        "is_active": row["id"] == active_account_id,
+    }
+
+
+def list_accounts(conn: sqlite3.Connection, user_id: str, active_account_id: str) -> dict:
+    rows = account_repo.list_for_user(conn, user_id)
+    return {"items": [_to_summary(conn, row, active_account_id=active_account_id) for row in rows]}
+
+
+def create_account(
+    conn: sqlite3.Connection, user_id: str, *, name: str, base_currency: str,
+    initial_capital: float, active_account_id: str, now: datetime,
+) -> dict:
+    account_id = new_id()
+    account_repo.insert(
+        conn, account_id=account_id, user_id=user_id, name=name, base_currency=base_currency,
+        initial_capital=initial_capital, now=iso_utc(now),
+    )
+    row = account_repo.get(conn, account_id)
+    return _to_summary(conn, row, active_account_id=active_account_id)
+
+
+def update_account(
+    conn: sqlite3.Connection, user_id: str, account_id: str, *, name: str, base_currency: str,
+    initial_capital: float, active_account_id: str,
+) -> dict:
+    if account_repo.get_for_user(conn, user_id, account_id) is None:
+        raise AppError("account_not_found", 404, message=f"account {account_id} not found")
+
+    account_repo.update(
+        conn, account_id, name=name, base_currency=base_currency, initial_capital=initial_capital,
+    )
+    row = account_repo.get(conn, account_id)
+    return _to_summary(conn, row, active_account_id=active_account_id)
+
+
+def delete_account(
+    conn: sqlite3.Connection, user_id: str, account_id: str, active_account_id: str, now: datetime,
+) -> None:
+    if account_repo.get_for_user(conn, user_id, account_id) is None:
+        raise AppError("account_not_found", 404, message=f"account {account_id} not found")
+
+    if account_repo.count_for_user(conn, user_id) <= 1:
+        raise AppError(
+            "last_account", 422, message=f"user {user_id} cannot delete their last account"
+        )
+
+    with transaction(conn):
+        account_repo.delete(conn, account_id)
+        if account_id == active_account_id:
+            # Tài khoản vừa xoá là tài khoản đang active — trỏ lại tài khoản
+            # còn lại cũ nhất, không để token cũ trỏ vào một hàng đã mất.
+            remaining = account_repo.list_for_user(conn, user_id)
+            user_repo.set_active_account_id(conn, user_id, remaining[0]["id"], iso_utc(now))
 
 
 def get_account(conn: sqlite3.Connection, account_id: str, now: datetime, price_provider=None) -> dict:

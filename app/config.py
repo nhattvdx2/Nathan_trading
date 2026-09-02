@@ -49,6 +49,16 @@ class Settings(BaseSettings):
     quote_timeout: float = 3.0
 
     news_retention_days: int = 90
+
+    # "Tin nóng" — poll NỀN (không phải refresh-theo-yêu-cầu như news/calendar
+    # ở trên), mặc định TẮT vì lý do giống quote_feed_enabled: không để test/
+    # máy dev vô tình gọi mạng thật mỗi HOT_NEWS_POLL_INTERVAL_SECONDS giây.
+    # Bật rõ ràng qua env ở production. Xem app/main.py lifespan.
+    hot_news_poll_enabled: bool = False
+    hot_news_poll_interval_seconds: float = 20.0
+    hot_news_source_url: str = "https://tapchiphowall.com/market-updates"
+    hot_news_retention_days: int = 7
+
     log_level: str = "INFO"
 
     @field_validator("cors_origins", mode="before")
