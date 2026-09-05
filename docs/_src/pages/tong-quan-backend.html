@@ -518,9 +518,9 @@ floating = round(sign * (quote_mid - open_price) * size * contract_size, 2)</pre
 
   <div class="note warn">
     <div class="note-label">pnl là số gộp, mọi tổng là số ròng</div>
-    <p><code>trades.pnl</code> lưu lãi lỗ <strong>chưa trừ phí</strong>, và <code>trades.fee</code> đứng riêng. Nhưng <strong>mọi giá trị tổng hợp đều là ròng</strong>: <code>SUM(pnl - fee)</code>. Điều đó đúng cho vốn hiện có, tổng lãi lỗ ở Lịch sử, bốn thẻ ở Báo cáo và tiến độ kế hoạch — không có ngoại lệ.</p>
+    <p><code>trades.pnl</code> lưu lãi lỗ <strong>chưa cộng phí</strong>, và <code>trades.fee</code> đứng riêng. Nhưng <strong>mọi giá trị tổng hợp đều là ròng</strong>: <code>SUM(pnl + fee)</code>. Điều đó đúng cho vốn hiện có, tổng lãi lỗ ở Lịch sử, bốn thẻ ở Báo cáo và tiến độ kế hoạch — không có ngoại lệ.</p>
     <p>Tách hai trường vì bản ghi từng lệnh cần trả lời được “lệnh này lãi bao nhiêu” và “phí ăn mất bao nhiêu” riêng biệt. Gộp sẵn thì mất thông tin và không lấy lại được.</p>
-    <p><code>fee</code> <strong>được phép âm</strong> — hoàn phí và lãi qua đêm dương đều có thật. Đừng đặt <code>CHECK (fee &gt;= 0)</code>.</p>
+    <p><code>fee</code> là số ký hiệu, cộng thẳng vào <code>pnl</code> — <strong>âm nghĩa là chi phí</strong> (hoa hồng, phí qua đêm), <strong>dương nghĩa là được hoàn/thưởng</strong> (hoàn phí, lãi qua đêm dương). Đừng đặt <code>CHECK (fee &gt;= 0)</code>.</p>
   </div>
 
   <div class="tw">

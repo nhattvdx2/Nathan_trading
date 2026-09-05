@@ -73,7 +73,7 @@ def equity_components(conn: sqlite3.Connection, account_id: str) -> sqlite3.Row:
           a.initial_capital AS initial_capital,
           COALESCE((SELECT SUM(CASE WHEN direction = 'deposit' THEN amount ELSE -amount END)
                       FROM cash_flows WHERE account_id = a.id), 0) AS net_cash_flow,
-          COALESCE((SELECT SUM(pnl - fee)
+          COALESCE((SELECT SUM(pnl + fee)
                       FROM trades WHERE account_id = a.id AND closed_at IS NOT NULL), 0) AS realized_pnl,
           COALESCE((SELECT SUM(
                       CASE WHEN t.direction = 'buy'

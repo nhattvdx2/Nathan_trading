@@ -71,7 +71,7 @@
       <thead><tr><th>Tham số</th><th>Giá trị</th><th>Mặc định</th><th>Ghi chú</th></tr></thead>
       <tbody>
         <tr><td class="k m">status</td><td class="m">open · closed</td><td class="m">closed</td><td><code>open</code> đổi hẳn hình dạng response — xem mục dưới</td></tr>
-        <tr><td class="k m">result</td><td class="m">win · loss</td><td class="dim">bỏ trống = tất cả</td><td>Tính theo <code>pnl - fee</code>, không theo <code>pnl</code></td></tr>
+        <tr><td class="k m">result</td><td class="m">win · loss</td><td class="dim">bỏ trống = tất cả</td><td>Tính theo <code>pnl + fee</code>, không theo <code>pnl</code></td></tr>
         <tr><td class="k m">from · to</td><td>Ngày ISO</td><td class="m">90 ngày gần nhất</td><td>Theo <code>X-Timezone</code>; lọc trên <code>closed_at</code></td></tr>
         <tr><td class="k m">symbolCode</td><td>Mã giao dịch</td><td class="dim">tất cả</td><td>Chưa dùng ở màn hình nào; rẻ và sẽ cần</td></tr>
         <tr><td class="k m">planId</td><td>ID kế hoạch</td><td class="dim">tất cả</td><td>Dùng để kiểm tra trước khi xoá kế hoạch</td></tr>
@@ -92,8 +92,8 @@
 def _where(account_id: str, f: TradeFilters) -&gt; tuple[str, list]:
     parts, args = ["account_id = ?"], [account_id]
     parts.append("closed_at IS NOT NULL" if f.status == "closed" else "closed_at IS NULL")
-    if f.result == "win":   parts.append("(pnl - fee) &gt; 0")
-    if f.result == "loss":  parts.append("(pnl - fee) &lt; 0")
+    if f.result == "win":   parts.append("(pnl + fee) &gt; 0")
+    if f.result == "loss":  parts.append("(pnl + fee) &lt; 0")
     if f.from_utc:  parts.append("closed_at &gt;= ?"); args.append(f.from_utc)
     if f.to_utc:    parts.append("closed_at &lt;  ?"); args.append(f.to_utc)
     …
@@ -104,8 +104,8 @@ def _where(account_id: str, f: TradeFilters) -&gt; tuple[str, list]:
       <thead><tr><th>Trường trong summary</th><th>Công thức</th><th>Khi tập rỗng</th></tr></thead>
       <tbody>
         <tr><td class="k m">count</td><td class="m">COUNT(*)</td><td class="m">0</td></tr>
-        <tr><td class="k m">winRate</td><td>Số lệnh có <code>pnl − fee &gt; 0</code> chia tổng số lệnh</td><td class="m">null</td></tr>
-        <tr><td class="k m">totalPnl</td><td class="m">SUM(pnl − fee)</td><td class="m">0</td></tr>
+        <tr><td class="k m">winRate</td><td>Số lệnh có <code>pnl + fee &gt; 0</code> chia tổng số lệnh</td><td class="m">null</td></tr>
+        <tr><td class="k m">totalPnl</td><td class="m">SUM(pnl + fee)</td><td class="m">0</td></tr>
       </tbody>
     </table>
   </div>
@@ -114,7 +114,7 @@ def _where(account_id: str, f: TradeFilters) -&gt; tuple[str, list]:
 
   <div class="note">
     <div class="note-label">Lệnh hoà vốn không phải thắng cũng không phải thua</div>
-    <p><code>pnl − fee</code> đúng bằng 0 thì lệnh không lọt vào <code>result=win</code> lẫn <code>result=loss</code>, và không tính vào tử số của <code>winRate</code>. Tổng số lệnh <code>win</code> cộng <code>loss</code> vì thế có thể nhỏ hơn <code>count</code> — đó là đúng, không phải lỗi làm tròn. Nó hiếm nhưng có thật, và giả định “thắng hoặc thua” sẽ làm ba con số trên màn hình cộng lại không khớp đúng vào ngày đó.</p>
+    <p><code>pnl + fee</code> đúng bằng 0 thì lệnh không lọt vào <code>result=win</code> lẫn <code>result=loss</code>, và không tính vào tử số của <code>winRate</code>. Tổng số lệnh <code>win</code> cộng <code>loss</code> vì thế có thể nhỏ hơn <code>count</code> — đó là đúng, không phải lỗi làm tròn. Nó hiếm nhưng có thật, và giả định “thắng hoặc thua” sẽ làm ba con số trên màn hình cộng lại không khớp đúng vào ngày đó.</p>
   </div>
 
   <h3>Khoảng ngày</h3>
@@ -204,7 +204,7 @@ def _where(account_id: str, f: TradeFilters) -&gt; tuple[str, list]:
         <tr><td class="k m">openedAt</td><td class="dim">không</td><td>Mặc định <code>ctx.now</code>. Không được ở tương lai.</td></tr>
         <tr><td class="k m">closePrice · closedAt</td><td class="dim">không</td><td>Vắng cả hai ở nhánh này. Có cả hai → xem <a href="#ghi-tay-dong">nhánh ghi tay bên dưới</a></td></tr>
         <tr><td class="k m">stopLoss · takeProfit</td><td class="dim">không</td><td><code>&gt; 0</code> nếu có. Không kiểm quan hệ với <code>openPrice</code> — xem ghi chú.</td></tr>
-        <tr><td class="k m">fee</td><td class="dim">không</td><td>Mặc định 0. <strong>Được phép âm.</strong></td></tr>
+        <tr><td class="k m">fee</td><td class="dim">không</td><td>Mặc định 0. Số ký hiệu, cộng thẳng vào mọi tổng — <strong>âm nghĩa là chi phí, dương nghĩa là được hoàn/thưởng.</strong></td></tr>
         <tr><td class="k m">planId</td><td class="dim">không</td><td>Phải thuộc cùng tài khoản → nếu không: <code>plan_not_found</code></td></tr>
         <tr><td class="k m">note</td><td class="dim">không</td><td>≤ 500 ký tự</td></tr>
       </tbody>
@@ -269,9 +269,9 @@ def _where(account_id: str, f: TradeFilters) -&gt; tuple[str, list]:
   </div>
 
   <div class="note warn">
-    <div class="note-label">pnl vẫn là số GỘP — không trừ fee ngay tại đây</div>
-    <p>Công thức giống hệt <a href="#dong-lenh"><code>PUT /trades/{id}/close</code></a>: <code>sign × (closePrice − openPrice) × size × contractSize</code>, dùng chung <code>core/money.py#realized_pnl</code>. <code>fee</code> được ghi vào cột riêng, không trừ vào <code>pnl</code> lúc tạo.</p>
-    <p>Đây là điểm phải giữ nhất quán với phần còn lại của hệ thống: mọi tổng hợp — <code>summary.totalPnl</code>, vốn hiện có, bốn thẻ Báo cáo — đều tự trừ phí bằng <code>pnl − fee</code> lúc cộng dồn. Nếu nhánh này ghi thẳng số đã trừ phí vào <code>pnl</code>, các tổng hợp đó sẽ trừ phí <strong>hai lần</strong> cho riêng những lệnh nhập qua đường này. Ví dụ ở trên: <code>pnl</code> lưu là <code>500.0</code> (gộp), không phải <code>495.0</code>.</p>
+    <div class="note-label">pnl vẫn là số GỘP — không cộng fee ngay tại đây</div>
+    <p>Công thức giống hệt <a href="#dong-lenh"><code>PUT /trades/{id}/close</code></a>: <code>sign × (closePrice − openPrice) × size × contractSize</code>, dùng chung <code>core/money.py#realized_pnl</code>. <code>fee</code> được ghi vào cột riêng, không cộng vào <code>pnl</code> lúc tạo.</p>
+    <p>Đây là điểm phải giữ nhất quán với phần còn lại của hệ thống: mọi tổng hợp — <code>summary.totalPnl</code>, vốn hiện có, bốn thẻ Báo cáo — đều tự cộng phí (số ký hiệu) bằng <code>pnl + fee</code> lúc cộng dồn. Nếu nhánh này ghi thẳng số đã cộng phí vào <code>pnl</code>, các tổng hợp đó sẽ cộng phí <strong>hai lần</strong> cho riêng những lệnh nhập qua đường này. Ví dụ ở trên: <code>pnl</code> lưu là <code>500.0</code> (gộp), không phải <code>505.0</code>.</p>
   </div>
 </section>
 
@@ -343,7 +343,7 @@ pnl  = round(sign * (close_price - open_price) * size * contract_size, 2)</pre>
       <thead><tr><th>Trường</th><th>Sửa được</th><th>Hệ quả</th></tr></thead>
       <tbody>
         <tr><td class="k m">note · stopLoss · takeProfit</td><td>luôn</td><td>Không đổi con số nào</td></tr>
-        <tr><td class="k m">fee</td><td>luôn</td><td>Đổi mọi tổng — chúng đều là <code>pnl − fee</code></td></tr>
+        <tr><td class="k m">fee</td><td>luôn</td><td>Đổi mọi tổng — chúng đều là <code>pnl + fee</code></td></tr>
         <tr><td class="k m">planId</td><td>luôn</td><td>Đổi <code>tradeCount</code> và tiến độ của hai kế hoạch</td></tr>
         <tr><td class="k m">openPrice · size · direction · openedAt</td><td>được</td><td><strong>Tính lại <code>pnl</code></strong> nếu lệnh đã đóng</td></tr>
         <tr><td class="k m">closePrice · closedAt</td><td>chỉ khi đã đóng</td><td><strong>Tính lại <code>pnl</code></strong></td></tr>
@@ -378,7 +378,7 @@ pnl  = round(sign * (close_price - open_price) * size * contract_size, 2)</pre>
     <li>Báo giá 121 giây trước → <code>quotesStale = true</code>; hai mã với hai tuổi khác nhau → <code>quotesAsOf</code> lấy cái <strong>cũ</strong> hơn.</li>
     <li>Sáu lệnh, <code>pageSize=2</code> → <code>summary</code> giống hệt nhau ở cả ba trang.</li>
     <li>Lệnh lãi 10 với phí 12 → lọt vào <code>result=loss</code>, không lọt <code>win</code>.</li>
-    <li>Lệnh có <code>pnl − fee = 0</code> → không lọt cả hai bộ lọc, không tính vào tử số <code>winRate</code>.</li>
+    <li>Lệnh có <code>pnl + fee = 0</code> → không lọt cả hai bộ lọc, không tính vào tử số <code>winRate</code>.</li>
     <li><code>sort=id</code> → 422; <code>sort=pnl&amp;dir=asc</code> → thứ tự đúng.</li>
     <li>Chưa có lệnh nào → <code>winRate</code> là <code>null</code>, <code>totalPnl</code> là 0, <code>items</code> rỗng.</li>
     <li><code>from</code> lớn hơn <code>to</code> → 400 <code>invalid_date_range</code>.</li>

@@ -376,7 +376,7 @@ footer{
   "breakdown": {
     "initialCapital": 50000.00,
     "netCashFlow": 0.00,        <span class="cm">// nạp trừ rút</span>
-    "realizedPnl": 1866.00,     <span class="cm">// ĐÃ trừ phí</span>
+    "realizedPnl": 1866.00,     <span class="cm">// ĐÃ cộng phí (số ký hiệu)</span>
     "floatingPnl": 169.00       <span class="cm">// từ lệnh đang mở — CHỈ để hiển thị, không cộng vào equity</span>
   },
   "quotesStale": false,
@@ -386,14 +386,14 @@ footer{
   <h3>Ba thành phần</h3>
   <pre>equity = initial_capital
        + Σ(cash_flows: deposit − withdraw)
-       + Σ(trades đã đóng: pnl − fee)</pre>
+       + Σ(trades đã đóng: pnl + fee)</pre>
   <p><code>floatingPnl</code> (Σ P&amp;L trôi của trades đang mở, theo <code>quotes.mid</code>) vẫn được tính và trả về trong <code>breakdown</code> — nhưng KHÔNG cộng vào <code>equity</code>. Vốn hiện có chỉ đổi khi một lệnh thực sự đóng; nó không trồi sụt theo giá thị trường của một lệnh còn đang chạy. Xem <a href="./api-trades.html">Lệnh giao dịch</a> để biết P&amp;L trôi hiện ở đâu (thẻ “Lệnh đang mở”, lưới lệnh mở).</p>
 
   <pre>SELECT
   a.initial_capital
   + COALESCE((SELECT SUM(CASE WHEN direction = 'deposit' THEN amount ELSE -amount END)
                 FROM cash_flows WHERE account_id = a.id), 0)
-  + COALESCE((SELECT SUM(pnl - fee)
+  + COALESCE((SELECT SUM(pnl + fee)
                 FROM trades WHERE account_id = a.id AND closed_at IS NOT NULL), 0)
   AS equity
 FROM accounts a

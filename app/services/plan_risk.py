@@ -36,8 +36,8 @@ def compute(
 
     open_size_sum = money(sum(t["size"] for t in open_rows))
     positions_n = len(initial_rows)
-    loss_count = sum(1 for t in closed_rows if (t["pnl"] - t["fee"]) < 0)
-    done = money(sum(t["pnl"] - t["fee"] for t in closed_rows))
+    loss_count = sum(1 for t in closed_rows if (t["pnl"] + t["fee"]) < 0)
+    done = money(sum(t["pnl"] + t["fee"] for t in closed_rows))
 
     one_hour_ago = iso_utc(now - timedelta(hours=1))
     last_hour_count = sum(1 for t in trades if t["opened_at"] >= one_hour_ago)

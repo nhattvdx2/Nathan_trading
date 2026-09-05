@@ -404,7 +404,7 @@ footer{
       <tbody>
         <tr><td class="k">Vốn hiện có</td><td class="m">equity.amount</td><td>Ba thành phần, KHÔNG cộng P&amp;L trôi — xem <a href="./api-accounts.html">Tài khoản</a></td></tr>
         <tr><td class="k"></td><td class="m">equity.floatingPnl</td><td>Σ P&amp;L trôi của lệnh đang mở — chỉ để hiển thị, không cộng vào <code>equity.amount</code></td></tr>
-        <tr><td class="k">Lãi/lỗ (hôm nay)</td><td class="m">realizedPnl.amount</td><td class="m">SUM(pnl − fee) trên lệnh đã đóng có <code>opened_at</code> trong ngày địa phương hôm nay</td></tr>
+        <tr><td class="k">Lãi/lỗ (hôm nay)</td><td class="m">realizedPnl.amount</td><td class="m">SUM(pnl + fee) trên lệnh đã đóng có <code>opened_at</code> trong ngày địa phương hôm nay</td></tr>
         <tr><td class="k"></td><td class="m">realizedPnl.winRate</td><td>Trên đúng tập lệnh đã đóng ở trên — không phải toàn bộ lịch sử</td></tr>
         <tr><td class="k">Lệnh đã vào (phiên này)</td><td class="m">tradesThisSession.count</td><td>Số lệnh có <code>opened_at</code> trong <strong>ngày địa phương hôm nay</strong></td></tr>
         <tr><td class="k"></td><td class="m">tradesThisSession.since</td><td>00:00 giờ địa phương hôm nay, quy về UTC</td></tr>

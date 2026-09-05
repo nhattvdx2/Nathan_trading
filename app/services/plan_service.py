@@ -110,9 +110,9 @@ def _compute_result(conn: sqlite3.Connection, plan_id: str, daily: sqlite3.Row, 
     positions = len(initial_rows)
     closed = [r for r in rows if r["closed_at"] is not None]
 
-    win_count = sum(1 for r in closed if (r["pnl"] - r["fee"]) > 0)
-    loss_count = sum(1 for r in closed if (r["pnl"] - r["fee"]) < 0)
-    achieved_pnl = money(sum((r["pnl"] - r["fee"]) for r in closed))
+    win_count = sum(1 for r in closed if (r["pnl"] + r["fee"]) > 0)
+    loss_count = sum(1 for r in closed if (r["pnl"] + r["fee"]) < 0)
+    achieved_pnl = money(sum((r["pnl"] + r["fee"]) for r in closed))
 
     durations = [
         (parse_iso(r["closed_at"]) - parse_iso(r["opened_at"])).total_seconds() for r in closed
@@ -195,7 +195,7 @@ def _monthly_achieved_pnl_since(conn: sqlite3.Connection, plan_id: str, since_ut
     lệnh của lần chạy trước vào kết quả lần này."""
     rows = trade_repo.list_by_plan_since(conn, plan_id, since_utc)
     closed = [r for r in rows if r["closed_at"] is not None]
-    return money(sum((r["pnl"] - r["fee"]) for r in closed))
+    return money(sum((r["pnl"] + r["fee"]) for r in closed))
 
 
 def monthly_stage_history(conn: sqlite3.Connection, account_id: str) -> list[dict]:

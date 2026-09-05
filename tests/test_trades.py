@@ -143,7 +143,7 @@ def test_patch_fee_recalculates_totals(auth):
     before = auth.get("/api/v1/trades").json()["summary"]["totalPnl"]
     auth.patch(f"/api/v1/trades/{trade['id']}", json={"fee": 10.0})
     after = auth.get("/api/v1/trades").json()["summary"]["totalPnl"]
-    assert round(before - after, 2) == 10.0
+    assert round(after - before, 2) == 10.0
 
 
 def test_delete_trade_not_found_for_other_account(auth):
@@ -184,15 +184,15 @@ def test_post_trade_with_close_fields_creates_closed_trade(auth):
     assert resp.status_code == 201, resp.text
     body = resp.json()
     # pnl là số GỘP như mọi lệnh khác trong hệ thống — (2360-2350)*0.5*100 = 500,
-    # KHÔNG trừ fee ở đây. Mọi tổng hợp (summary, equity, report) đều tự trừ
-    # fee lúc cộng dồn (pnl - fee) — trừ hai lần sẽ sai.
+    # KHÔNG cộng fee ở đây. Mọi tổng hợp (summary, equity, report) đều tự cộng
+    # fee (số ký hiệu) lúc cộng dồn (pnl + fee) — cộng hai lần sẽ sai.
     assert body["pnl"] == 500.0
     assert body["fee"] == 5.0
     assert body["closePrice"] == 2360.0
     assert body["planId"] is None
 
     listed = auth.get("/api/v1/trades").json()
-    assert listed["summary"]["totalPnl"] == 495.0  # 500 - fee 5, tính ở tầng tổng hợp
+    assert listed["summary"]["totalPnl"] == 505.0  # 500 + fee 5, tính ở tầng tổng hợp
 
 
 def test_post_trade_closed_before_opened_rejected(auth):

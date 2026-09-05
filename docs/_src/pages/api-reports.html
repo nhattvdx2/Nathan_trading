@@ -91,8 +91,8 @@ substr('0' || (CAST(strftime('%H', closed_at, :off) AS INTEGER) / 4) * 4, -2)</p
   <pre><span class="cm">-- ví dụ đầy đủ: pnlByBucket theo tháng</span>
 SELECT strftime('%Y-%m', closed_at, :tz_offset) AS bucket_key,
        COUNT(*)                                  AS trades,
-       SUM(CASE WHEN (pnl - fee) &gt; 0 THEN 1 ELSE 0 END) AS wins,
-       SUM(pnl - fee)                            AS pnl
+       SUM(CASE WHEN (pnl + fee) &gt; 0 THEN 1 ELSE 0 END) AS wins,
+       SUM(pnl + fee)                            AS pnl
   FROM trades
  WHERE account_id = :account_id
    AND closed_at IS NOT NULL
@@ -130,7 +130,7 @@ SELECT strftime('%Y-%m', closed_at, :tz_offset) AS bucket_key,
       <thead><tr><th>Điểm</th><th>at</th><th>delta</th><th>positions</th></tr></thead>
       <tbody>
         <tr><td class="k">Điểm neo đầu chuỗi</td><td>Biên trái của khoảng</td><td class="m">0</td><td class="m">[]</td></tr>
-        <tr><td class="k">Một lệnh đóng</td><td class="m">closed_at</td><td class="m">pnl − fee</td><td>Lệnh đó</td></tr>
+        <tr><td class="k">Một lệnh đóng</td><td class="m">closed_at</td><td class="m">pnl + fee</td><td>Lệnh đó</td></tr>
         <tr><td class="k">Nhiều lệnh đóng cùng lúc</td><td class="m">closed_at</td><td>Tổng của chúng</td><td>Cả nhóm</td></tr>
         <tr><td class="k">Nạp hoặc rút vốn</td><td class="m">occurred_at</td><td class="m">±amount</td><td class="m">[]</td></tr>
       </tbody>
@@ -160,14 +160,14 @@ SELECT strftime('%Y-%m', closed_at, :tz_offset) AS bucket_key,
     <table>
       <thead><tr><th>Chuỗi</th><th>Trường</th><th>Công thức</th></tr></thead>
       <tbody>
-        <tr><td class="k">cards</td><td class="m">totalPnl</td><td class="m">SUM(pnl − fee)</td></tr>
+        <tr><td class="k">cards</td><td class="m">totalPnl</td><td class="m">SUM(pnl + fee)</td></tr>
         <tr><td class="k"></td><td class="m">tradeCount</td><td class="m">COUNT(*)</td></tr>
-        <tr><td class="k"></td><td class="m">avgWin</td><td>Trung bình <code>pnl − fee</code> của các lệnh dương; <code>null</code> khi không có</td></tr>
+        <tr><td class="k"></td><td class="m">avgWin</td><td>Trung bình <code>pnl + fee</code> của các lệnh dương; <code>null</code> khi không có</td></tr>
         <tr><td class="k"></td><td class="m">avgLoss</td><td>Trung bình của các lệnh âm — <strong>là số âm</strong>; <code>null</code> khi không có</td></tr>
-        <tr><td class="k">frequency</td><td class="m">count · wins</td><td>Số lệnh đóng trong nhóm, và số lệnh có <code>pnl − fee &gt; 0</code></td></tr>
+        <tr><td class="k">frequency</td><td class="m">count · wins</td><td>Số lệnh đóng trong nhóm, và số lệnh có <code>pnl + fee &gt; 0</code></td></tr>
         <tr><td class="k">volume</td><td class="m">notional</td><td class="m">SUM(size × contract_size × open_price)</td></tr>
         <tr><td class="k"></td><td class="m">positions</td><td>Tối đa 20 lệnh lớn nhất trong nhóm, phục vụ tooltip</td></tr>
-        <tr><td class="k">pnlByBucket</td><td class="m">pnl</td><td class="m">SUM(pnl − fee)</td></tr>
+        <tr><td class="k">pnlByBucket</td><td class="m">pnl</td><td class="m">SUM(pnl + fee)</td></tr>
         <tr><td class="k">bySymbol</td><td class="m">count · winRate · pnl</td><td>Gom theo <code>symbol_code</code>, sắp xếp <code>pnl</code> giảm dần</td></tr>
       </tbody>
     </table>

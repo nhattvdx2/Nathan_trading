@@ -25,9 +25,9 @@ def _where_closed(
     parts = ["account_id = ?", "closed_at IS NOT NULL"]
     args: list = [account_id]
     if result == "win":
-        parts.append("(pnl - fee) > 0")
+        parts.append("(pnl + fee) > 0")
     elif result == "loss":
-        parts.append("(pnl - fee) < 0")
+        parts.append("(pnl + fee) < 0")
     if from_utc:
         parts.append("closed_at >= ?")
         args.append(from_utc)
@@ -65,8 +65,8 @@ def list_closed(
     summary = conn.execute(
         f"""
         SELECT COUNT(*) AS count,
-               SUM(CASE WHEN (pnl - fee) > 0 THEN 1 ELSE 0 END) AS win_count,
-               COALESCE(SUM(pnl - fee), 0) AS total_pnl
+               SUM(CASE WHEN (pnl + fee) > 0 THEN 1 ELSE 0 END) AS win_count,
+               COALESCE(SUM(pnl + fee), 0) AS total_pnl
           FROM trades WHERE {where}
         """,
         args,

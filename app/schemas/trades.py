@@ -15,7 +15,7 @@ class ClosedTradeOut(ApiModel):
     size: float
     open_price: float
     close_price: float
-    pnl: float          # gộp — mọi tổng là pnl - fee
+    pnl: float          # gộp — mọi tổng là pnl + fee
     fee: float
     stop_loss: float | None
     take_profit: float | None

@@ -32,8 +32,8 @@ def _cards(conn: sqlite3.Connection, account_id: str, tz, now: datetime, price_p
     day_start, day_end = day_bounds(today, tz)
     daily_row = conn.execute(
         """
-        SELECT COUNT(*) AS n, SUM(CASE WHEN (pnl - fee) > 0 THEN 1 ELSE 0 END) AS wins,
-               COALESCE(SUM(pnl - fee), 0) AS total_pnl
+        SELECT COUNT(*) AS n, SUM(CASE WHEN (pnl + fee) > 0 THEN 1 ELSE 0 END) AS wins,
+               COALESCE(SUM(pnl + fee), 0) AS total_pnl
           FROM trades
          WHERE account_id = ? AND closed_at IS NOT NULL AND closed_at >= ? AND closed_at < ?
         """,
@@ -115,7 +115,7 @@ def _active_daily_plan(conn: sqlite3.Connection, account_id: str, now: datetime)
 
     trades_entered = len(trades)
     open_trades = len(open_rows)
-    done = money(sum(t["pnl"] - t["fee"] for t in closed_rows))
+    done = money(sum(t["pnl"] + t["fee"] for t in closed_rows))
 
     loss_since_activation = max(0.0, -done)
     drawdown_remaining = max(0.0, row["max_drawdown"] - loss_since_activation)

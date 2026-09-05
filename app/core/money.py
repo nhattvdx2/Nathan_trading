@@ -3,10 +3,11 @@
 Ba màn hình cùng hiện lãi lỗ và ba chỗ đó phải ra cùng một con số, nên mọi công
 thức nằm ở đây chứ không rải ra service.
 
-Quy ước quan trọng nhất của hệ thống: `trades.pnl` là số **gộp** (chưa trừ phí),
-`trades.fee` đứng riêng, và **mọi giá trị tổng hợp đều là ròng** — `pnl - fee`.
-Đúng cho vốn hiện có, tổng lãi lỗ ở Lịch sử, bốn thẻ ở Báo cáo và tiến độ kế
-hoạch. Không có ngoại lệ.
+Quy ước quan trọng nhất của hệ thống: `trades.pnl` là số **gộp** (chưa cộng phí),
+`trades.fee` đứng riêng (số ký hiệu — âm nghĩa là chi phí, dương nghĩa là được
+hoàn/thưởng), và **mọi giá trị tổng hợp đều là ròng** — `pnl + fee`. Đúng cho
+vốn hiện có, tổng lãi lỗ ở Lịch sử, bốn thẻ ở Báo cáo và tiến độ kế hoạch.
+Không có ngoại lệ.
 """
 
 from __future__ import annotations

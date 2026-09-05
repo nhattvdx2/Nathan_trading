@@ -31,8 +31,8 @@ def test_realized_pnl_is_net_of_fee(auth):
     }).json()
     auth.put(f"/api/v1/trades/{trade['id']}/close", json={"closePrice": 2010.0, "fee": 5.0})
     body = auth.get("/api/v1/account").json()
-    # (2010-2000)*1*100 = 1000, trừ phí 5 => 995
-    assert body["breakdown"]["realizedPnl"] == 995.0
+    # (2010-2000)*1*100 = 1000, cộng fee 5 (số ký hiệu, dương = được hoàn/thưởng) => 1005
+    assert body["breakdown"]["realizedPnl"] == 1005.0
 
 
 def test_breakdown_sums_to_equity(auth):

@@ -182,9 +182,9 @@ def _cards(conn: sqlite3.Connection, account_id: str, from_utc: str, to_utc: str
     row = conn.execute(
         """
         SELECT COUNT(*) AS n,
-               COALESCE(SUM(pnl - fee), 0) AS total_pnl,
-               AVG(CASE WHEN (pnl - fee) > 0 THEN (pnl - fee) END) AS avg_win,
-               AVG(CASE WHEN (pnl - fee) < 0 THEN (pnl - fee) END) AS avg_loss
+               COALESCE(SUM(pnl + fee), 0) AS total_pnl,
+               AVG(CASE WHEN (pnl + fee) > 0 THEN (pnl + fee) END) AS avg_win,
+               AVG(CASE WHEN (pnl + fee) < 0 THEN (pnl + fee) END) AS avg_loss
           FROM trades
          WHERE account_id = ? AND closed_at IS NOT NULL AND closed_at >= ? AND closed_at < ?
         """,
@@ -213,8 +213,8 @@ def _series(conn, account_id, timeframe: str, from_utc, to_utc, tz, tz_off, *, k
         f"""
         SELECT {spec.bucket_expr.replace(':off', '?')} AS bucket_key,
                COUNT(*) AS trades,
-               SUM(CASE WHEN (pnl - fee) > 0 THEN 1 ELSE 0 END) AS wins,
-               SUM(pnl - fee) AS pnl,
+               SUM(CASE WHEN (pnl + fee) > 0 THEN 1 ELSE 0 END) AS wins,
+               SUM(pnl + fee) AS pnl,
                SUM(open_price * size * contract_size) AS notional
           FROM trades
          WHERE account_id = ? AND closed_at IS NOT NULL AND closed_at >= ? AND closed_at < ?
@@ -249,10 +249,10 @@ def _positions_by_bucket(conn, account_id, spec: TimeframeSpec, from_utc, to_utc
     rows = conn.execute(
         f"""
         SELECT {spec.bucket_expr.replace(':off', '?')} AS bucket_key,
-               symbol_code, direction, size, (pnl - fee) AS pnl
+               symbol_code, direction, size, (pnl + fee) AS pnl
           FROM trades
          WHERE account_id = ? AND closed_at IS NOT NULL AND closed_at >= ? AND closed_at < ?
-         ORDER BY ABS(pnl - fee) DESC
+         ORDER BY ABS(pnl + fee) DESC
         """,
         (*_off_bindings(spec, tz_off), account_id, from_utc, to_utc),
     ).fetchall()
@@ -270,8 +270,8 @@ def _by_symbol(conn: sqlite3.Connection, account_id: str, from_utc: str, to_utc:
     rows = conn.execute(
         """
         SELECT symbol_code, COUNT(*) AS n,
-               SUM(CASE WHEN (pnl - fee) > 0 THEN 1 ELSE 0 END) AS wins,
-               SUM(pnl - fee) AS pnl
+               SUM(CASE WHEN (pnl + fee) > 0 THEN 1 ELSE 0 END) AS wins,
+               SUM(pnl + fee) AS pnl
           FROM trades
          WHERE account_id = ? AND closed_at IS NOT NULL AND closed_at >= ? AND closed_at < ?
          GROUP BY symbol_code
@@ -300,7 +300,7 @@ def _equity_curve(conn: sqlite3.Connection, account_id: str, from_utc: str, to_u
         (account_id, from_utc),
     ).fetchone()["n"]
     before_pnl = conn.execute(
-        "SELECT COALESCE(SUM(pnl - fee), 0) AS n FROM trades "
+        "SELECT COALESCE(SUM(pnl + fee), 0) AS n FROM trades "
         "WHERE account_id = ? AND closed_at IS NOT NULL AND closed_at < ?",
         (account_id, from_utc),
     ).fetchone()["n"]
@@ -313,7 +313,7 @@ def _equity_curve(conn: sqlite3.Connection, account_id: str, from_utc: str, to_u
     ).fetchall()
 
     trade_events = conn.execute(
-        "SELECT closed_at AS at, symbol_code, direction, size, (pnl - fee) AS delta FROM trades "
+        "SELECT closed_at AS at, symbol_code, direction, size, (pnl + fee) AS delta FROM trades "
         "WHERE account_id = ? AND closed_at IS NOT NULL AND closed_at >= ? AND closed_at < ? "
         "ORDER BY closed_at",
         (account_id, from_utc, to_utc),

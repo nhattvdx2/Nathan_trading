@@ -218,7 +218,7 @@ def open_trade(conn: sqlite3.Connection, account_id: str, body: dict, now: datet
     """Vắng closePrice/closedAt → mở lệnh sống. Cả hai có mặt → ghi tay một
 
     lệnh đã đóng ngay lúc tạo (chép lại giao dịch đã thực hiện nơi khác), pnl
-    tính giống hệt close_trade — số GỘP, chưa trừ fee. Xem docs/api-trades.html.
+    tính giống hệt close_trade — số GỘP, chưa cộng fee. Xem docs/api-trades.html.
     """
     symbol = symbol_repo.get_symbol(conn, body["symbol_code"])
     if symbol is None:
