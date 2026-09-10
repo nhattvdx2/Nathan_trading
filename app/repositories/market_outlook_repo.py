@@ -60,6 +60,14 @@ def insert(
     support_zone: str,
     resistance_zone: str,
     special_note: str,
+    structure: str,
+    current_leg: str,
+    ema: str,
+    key_level: str,
+    invalidation: str,
+    h1_in_h4: str,
+    m15_in_h1: str,
+    momentum: str,
     content: str,
     strategy_date: str,
     created_at: str,
@@ -68,9 +76,11 @@ def insert(
         """
         INSERT INTO market_outlooks (
           id, account_id, timeframe, trend, support_zone, resistance_zone,
-          special_note, content, strategy_date, created_at, updated_at
+          special_note, structure, current_leg, ema, key_level, invalidation,
+          h1_in_h4, m15_in_h1, momentum, content, strategy_date, created_at,
+          updated_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             outlook_id,
@@ -80,6 +90,14 @@ def insert(
             support_zone,
             resistance_zone,
             special_note,
+            structure,
+            current_leg,
+            ema,
+            key_level,
+            invalidation,
+            h1_in_h4,
+            m15_in_h1,
+            momentum,
             content,
             strategy_date,
             created_at,

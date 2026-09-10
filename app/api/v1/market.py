@@ -24,7 +24,7 @@ router = APIRouter(prefix="/market", tags=["market"])
 @router.get("/ai-analysis", response_model=None)
 def get_ai_analysis(ctx: RequestContext = Depends(get_context)) -> Response:
     today = ctx.now.astimezone(ctx.tz).date()
-    result = market_service.get_ai_analysis(ctx.db, ctx.account_id, ctx.locale, today)
+    result = market_service.get_ai_analysis(ctx.db, ctx.account_id, ctx.locale, today, ctx.now)
     if result is None:
         return Response(status_code=204)
     return Response(
@@ -41,7 +41,7 @@ def refresh_ai_analysis(
 ) -> dict:
     today = ctx.now.astimezone(ctx.tz).date()
     return market_service.refresh_ai_analysis(
-        ctx.db, limiter, providers.ai, account_id=ctx.account_id, locale=ctx.locale, today=today, now=ctx.now
+        ctx.db, limiter, providers.ai, candle_provider=providers.xau, account_id=ctx.account_id, locale=ctx.locale, today=today, now=ctx.now
     )
 
 

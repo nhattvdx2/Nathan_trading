@@ -58,11 +58,11 @@ class FakeAiProvider:
     def configured(self) -> bool:
         return True
 
-    def analyse_market(self, *, account_id: str, locale: str) -> dict:
+    def analyse_market(self, *, account_id: str, locale: str, context: dict) -> dict:
         self.calls += 1
         if self.should_fail:
             raise RuntimeError("ai unavailable")
-        return {"verdict": self.verdict, "summary": "tóm tắt giả", "impacts": [], "model": "fake"}
+        return {"summary": "tóm tắt giả", "observation": "Quan sát cấu trúc.", "poi": "Chờ vùng.", "scenario": "Nếu đủ điều kiện thì kiểm tra.", "model": "fake", "m15": "M15 đang hồi trong bối cảnh H4/H1. Chờ đúng POI."}
 
     def guidance(self, *, active_plan: dict, locale: str) -> dict:
         self.calls += 1
@@ -82,7 +82,30 @@ class FakeHotNewsProvider:
 
 
 @dataclass
+class FakeXauProvider:
+    should_fail: bool = False
+    stale: bool = False
+    calls: int = 0
+
+    def fetch(self, now):
+        import math
+        self.calls += 1
+        if self.should_fail:
+            raise RuntimeError('Bybit unavailable')
+        result = {'stale': self.stale}
+        for tf, duration in [('H4', 14400000), ('H1', 3600000), ('M15', 900000)]:
+            end = int(now.timestamp()*1000)//duration*duration
+            bars = []
+            for i in range(300):
+                close = 4000+i*.3+5*math.sin(i*math.pi/8)
+                bars.append(dict(time=end-(300-i)*duration, open=close-.2, high=close+1, low=close-1, close=close))
+            result[tf] = bars
+        return result
+
+
+@dataclass
 class FakeProviders:
+    xau: FakeXauProvider = field(default_factory=FakeXauProvider)
     news: FakeNewsProvider = field(default_factory=FakeNewsProvider)
     calendar: FakeCalendarProvider = field(default_factory=FakeCalendarProvider)
     translation: FakeTranslationProvider = field(default_factory=FakeTranslationProvider)

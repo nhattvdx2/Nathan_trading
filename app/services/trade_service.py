@@ -8,7 +8,7 @@ lúc mở, không join sang symbols lúc đọc — nếu nhà môi giới đổ
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from app.core.errors import AppError
 from app.core.i18n import day_bounds, iso_utc, parse_iso, range_bounds
@@ -19,6 +19,60 @@ from app.services import price_feed_service
 
 DEFAULT_HISTORY_DAYS = 90
 STALE_AFTER_SECONDS = 120
+
+
+def _current_action(conn: sqlite3.Connection, account_id: str, now: datetime) -> dict:
+    """Tính hành động từ các *vị thế*, không tính riêng từng lệnh.
+
+    Một vị thế gồm lệnh khởi đầu và mọi lệnh nhồi trỏ tới nó. Vị thế chỉ hoàn
+    tất khi toàn bộ các lệnh đã đóng; kết quả ròng là tổng pnl + fee và thời
+    gian đóng là mốc đóng muộn nhất của nhóm.
+    """
+    positions: dict[str, list[sqlite3.Row]] = {}
+    for leg in trade_repo.list_position_legs(conn, account_id):
+        root_id = leg["parent_trade_id"] or leg["id"]
+        positions.setdefault(root_id, []).append(leg)
+
+    open_positions = [legs for legs in positions.values() if any(leg["closed_at"] is None for leg in legs)]
+    if open_positions:
+        has_addon = any(
+            leg["parent_trade_id"] is not None
+            for legs in open_positions
+            for leg in legs
+        )
+        return {
+            "code": "check_plan" if has_addon else "watch_ema50_m5",
+            "cooldown_minutes": None,
+            "available_at": None,
+        }
+
+    completed: list[tuple[datetime, float]] = []
+    for legs in positions.values():
+        if not legs or any(leg["closed_at"] is None for leg in legs):
+            continue
+        closed_at = max(parse_iso(leg["closed_at"]) for leg in legs)
+        net_pnl = sum(float(leg["pnl"] or 0) + float(leg["fee"] or 0) for leg in legs)
+        completed.append((closed_at, net_pnl))
+
+    if not completed:
+        return {"code": "entry_allowed", "cooldown_minutes": None, "available_at": None}
+
+    completed.sort(key=lambda item: item[0], reverse=True)
+    latest_closed_at, latest_pnl = completed[0]
+    if latest_pnl >= 0:
+        cooldown_minutes = 15
+    elif len(completed) >= 2 and completed[1][1] >= 0:
+        cooldown_minutes = 30
+    else:
+        # Không có vị thế trước nữa cũng dùng mức thận trọng nhất sau một lệnh lỗ.
+        cooldown_minutes = 60
+
+    available_at = latest_closed_at + timedelta(minutes=cooldown_minutes)
+    return {
+        "code": "entry_allowed" if now >= available_at else "observe_market",
+        "cooldown_minutes": cooldown_minutes,
+        "available_at": iso_utc(available_at),
+    }
 
 
 # --------------------------------------------------------------------- output
@@ -151,6 +205,7 @@ def list_open(
         "quotes_as_of": iso_utc(oldest_quote_at) if oldest_quote_at else None,
         "quotes_stale": is_stale,
         "quotes_age_seconds": age_seconds,
+        "current_action": _current_action(conn, account_id, now),
     }
 
 

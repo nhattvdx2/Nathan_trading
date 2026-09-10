@@ -458,7 +458,12 @@ def _where(account_id: str, f: TradeFilters) -&gt; tuple[str, list]:
   "totalFloatingPnl": 169.00,
   "quotesAsOf": "2026-08-22T04:11:40Z",
   "quotesStale": false,        <span class="cm">// true khi báo giá cũ hơn 120 giây</span>
-  "quotesAgeSeconds": 20
+  "quotesAgeSeconds": 20,
+  "currentAction": {
+    "code": "watch_ema50_m5",
+    "cooldownMinutes": null,
+    "availableAt": null
+  }
 }</pre>
 
   <div class="tw">
@@ -468,7 +473,7 @@ def _where(account_id: str, f: TradeFilters) -&gt; tuple[str, list]:
         <tr><td class="k">Giá và lãi lỗ</td><td class="m">closePrice · pnl · fee</td><td class="m">currentPrice · floatingPnl</td></tr>
         <tr><td class="k">Tổng hợp</td><td class="m">summary</td><td class="m">totalFloatingPnl</td></tr>
         <tr><td class="k">Phân trang</td><td>có</td><td><strong>không</strong> — số lệnh mở luôn nhỏ</td></tr>
-        <tr><td class="k">Trường riêng</td><td class="dim">—</td><td class="m">quotesAsOf · quotesStale · quotesAgeSeconds</td></tr>
+        <tr><td class="k">Trường riêng</td><td class="dim">—</td><td class="m">quotesAsOf · quotesStale · quotesAgeSeconds · currentAction</td></tr>
       </tbody>
     </table>
   </div>

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from app.schemas.common import ApiModel, StrictApiModel
+from app.schemas.xau_analysis import XauAnalysis
 
 
 class ImpactOut(ApiModel):
@@ -19,6 +20,7 @@ class AiAnalysisOut(ApiModel):
     model: str
     created_at: str
     impacts: list[ImpactOut]
+    xau: XauAnalysis | None = None
 
 
 class NewsItemOut(ApiModel):

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 
 def _open(auth, **overrides):
     body = {
@@ -10,6 +12,84 @@ def _open(auth, **overrides):
     resp = auth.post("/api/v1/trades", json=body)
     assert resp.status_code == 201, resp.text
     return resp.json()
+
+
+def _minutes_ago(minutes: int) -> str:
+    value = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=minutes)
+    return value.isoformat().replace("+00:00", "Z")
+
+
+def _closed_position(auth, *, close_minutes_ago: int, profitable: bool):
+    close_price = 2001.0 if profitable else 1999.0
+    resp = auth.post("/api/v1/trades", json={
+        "symbolCode": "XAU/USD", "direction": "buy", "size": 0.1,
+        "openPrice": 2000.0, "openedAt": _minutes_ago(close_minutes_ago + 5),
+        "closePrice": close_price, "closedAt": _minutes_ago(close_minutes_ago),
+    })
+    assert resp.status_code == 201, resp.text
+    return resp.json()
+
+
+def test_current_action_allows_entry_without_trade_history(auth):
+    action = auth.get("/api/v1/trades?status=open").json()["currentAction"]
+    assert action == {"code": "entry_allowed", "cooldownMinutes": None, "availableAt": None}
+
+
+def test_current_action_changes_when_open_position_gets_addon(auth):
+    initial = _open(auth, symbolCode="EUR/USD", size=0.01, openPrice=1.1, openedAt=None)
+    action = auth.get("/api/v1/trades?status=open").json()["currentAction"]
+    assert action["code"] == "watch_ema50_m5"
+
+    _open(
+        auth, symbolCode="EUR/USD", size=0.01, openPrice=1.1,
+        openedAt=None, parentTradeId=initial["id"],
+    )
+    action = auth.get("/api/v1/trades?status=open").json()["currentAction"]
+    assert action["code"] == "check_plan"
+
+
+def test_current_action_uses_aggregate_pnl_and_latest_close_of_position(auth):
+    # Lệnh đầu lỗ 100, lệnh nhồi lãi 200: cả vị thế vẫn là lãi. Mốc đóng của
+    # lệnh nhồi (10 phút trước) là mốc bắt đầu thời gian chờ 15 phút.
+    initial = auth.post("/api/v1/trades", json={
+        "symbolCode": "XAU/USD", "direction": "buy", "size": 0.1,
+        "openPrice": 2000.0, "openedAt": _minutes_ago(20),
+        "closePrice": 1990.0, "closedAt": _minutes_ago(12),
+    }).json()
+    addon = auth.post("/api/v1/trades", json={
+        "symbolCode": "XAU/USD", "direction": "buy", "size": 0.1,
+        "openPrice": 2000.0, "openedAt": _minutes_ago(18),
+        "closePrice": 2020.0, "closedAt": _minutes_ago(10),
+        "parentTradeId": initial["id"],
+    })
+    assert addon.status_code == 201, addon.text
+
+    action = auth.get("/api/v1/trades?status=open").json()["currentAction"]
+    assert action["code"] == "observe_market"
+    assert action["cooldownMinutes"] == 15
+
+
+def test_current_action_waits_30_minutes_after_loss_following_win(auth):
+    _closed_position(auth, close_minutes_ago=90, profitable=True)
+    _closed_position(auth, close_minutes_ago=20, profitable=False)
+
+    action = auth.get("/api/v1/trades?status=open").json()["currentAction"]
+    assert action["code"] == "observe_market"
+    assert action["cooldownMinutes"] == 30
+
+
+def test_current_action_waits_60_minutes_after_two_losses(auth):
+    _closed_position(auth, close_minutes_ago=120, profitable=False)
+    _closed_position(auth, close_minutes_ago=70, profitable=False)
+    action = auth.get("/api/v1/trades?status=open").json()["currentAction"]
+    assert action["code"] == "entry_allowed"
+    assert action["cooldownMinutes"] == 60
+
+    # Một vị thế lỗ mới hơn đưa hệ thống trở lại thời gian quan sát.
+    _closed_position(auth, close_minutes_ago=40, profitable=False)
+    action = auth.get("/api/v1/trades?status=open").json()["currentAction"]
+    assert action["code"] == "observe_market"
+    assert action["cooldownMinutes"] == 60
 
 
 def test_open_then_close_buy_pnl(auth):

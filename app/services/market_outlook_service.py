@@ -27,6 +27,21 @@ from app.db.connection import transaction
 from app.repositories import market_outlook_repo
 
 TIMEFRAME_ORDER = ("D", "4H", "1H", "15M", "5M")
+CONTEXT_FIELDS = (
+    "structure",
+    "current_leg",
+    "ema",
+    "key_level",
+    "invalidation",
+    "h1_in_h4",
+    "m15_in_h1",
+    "momentum",
+)
+CONTEXT_FIELDS_BY_TIMEFRAME = {
+    "4H": {"structure", "current_leg", "ema", "key_level", "invalidation"},
+    "1H": {"structure", "current_leg", "ema", "h1_in_h4", "momentum"},
+    "15M": {"structure", "current_leg", "ema", "m15_in_h1", "momentum"},
+}
 
 
 def _shape(row: sqlite3.Row) -> dict:
@@ -38,6 +53,14 @@ def _shape(row: sqlite3.Row) -> dict:
         "support_zone": row["support_zone"],
         "resistance_zone": row["resistance_zone"],
         "special_note": row["special_note"],
+        "structure": row["structure"],
+        "current_leg": row["current_leg"],
+        "ema": row["ema"],
+        "key_level": row["key_level"],
+        "invalidation": row["invalidation"],
+        "h1_in_h4": row["h1_in_h4"],
+        "m15_in_h1": row["m15_in_h1"],
+        "momentum": row["momentum"],
         "strategy_date": row["strategy_date"],
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
@@ -47,6 +70,24 @@ def _shape(row: sqlite3.Row) -> dict:
 
 def today(now: datetime, tz: ZoneInfo) -> str:
     return local_day(now, tz).isoformat()
+
+
+def _context_for_create(timeframe: str, body: dict) -> dict[str, str]:
+    allowed = CONTEXT_FIELDS_BY_TIMEFRAME.get(timeframe, set())
+    return {field: body.get(field, "") if field in allowed else "" for field in CONTEXT_FIELDS}
+
+
+def _context_for_update(current: sqlite3.Row, fields: dict) -> dict:
+    """Không để dữ liệu riêng của khung cũ đi theo khi người dùng đổi khung."""
+    target_timeframe = fields.get("timeframe", current["timeframe"])
+    allowed = CONTEXT_FIELDS_BY_TIMEFRAME.get(target_timeframe, set())
+    normalized = dict(fields)
+    for field in CONTEXT_FIELDS:
+        if field not in allowed:
+            normalized[field] = ""
+        elif field in normalized and normalized[field] is None:
+            normalized[field] = ""
+    return normalized
 
 
 def active(conn: sqlite3.Connection, account_id: str) -> list[dict]:
@@ -64,6 +105,7 @@ def expired(conn: sqlite3.Connection, account_id: str) -> list[dict]:
 def create(conn: sqlite3.Connection, account_id: str, body: dict, now: datetime, tz: ZoneInfo) -> dict:
     outlook_id = new_id()
     created_at = iso_utc(now)
+    context = _context_for_create(body["timeframe"], body)
     with transaction(conn):
         # Thẻ mới của khung này là thẻ hiệu lực duy nhất — chuyển hết hiệu lực
         # thẻ đang hiệu lực trước đó của CÙNG khung (nếu có), bất kể ngày tạo.
@@ -79,6 +121,7 @@ def create(conn: sqlite3.Connection, account_id: str, body: dict, now: datetime,
             support_zone=body.get("support_zone", ""),
             resistance_zone=body.get("resistance_zone", ""),
             special_note=body.get("special_note", ""),
+            **context,
             content=body["content"],
             strategy_date=today(now, tz),
             created_at=created_at,
@@ -96,6 +139,7 @@ def update(
             "market_outlook_not_found", 404, message=f"market outlook {outlook_id} not found"
         )
 
+    fields = _context_for_update(current, fields)
     updated_at = iso_utc(now)
     with transaction(conn):
         new_timeframe = fields.get("timeframe")

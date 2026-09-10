@@ -31,10 +31,10 @@ logger = logging.getLogger(__name__)
 
 
 async def _hot_news_poll_loop(settings: Settings, provider: HotNewsProvider) -> None:
-    """Vòng lặp poll NỀN duy nhất trong BE — mọi nội dung khác (báo giá, tin
+    """Vòng lặp poll tin nóng — các nội dung (báo giá, tin
     tức chung, lịch kinh tế) đều làm mới theo yêu cầu (đọc-lười hoặc nút bấm
     tay), xem app/services/price_feed_service.py và app/services/
-    market_service.py. Tin nóng là ngoại lệ có chủ đích: cần luôn sẵn tin mới
+    market_service.py. Nến XAU có lịch lưu riêng mỗi 4 giờ. Cần luôn sẵn tin mới
     nhất cho MỌI người xem mà không đợi ai chủ động làm mới.
 
     Một kết nối DB riêng mỗi lượt (mở/đóng ngay trong lượt đó), giống
@@ -56,6 +56,16 @@ async def _hot_news_poll_loop(settings: Settings, provider: HotNewsProvider) -> 
         await asyncio.sleep(settings.hot_news_poll_interval_seconds)
 
 
+async def _xau_poll_loop(provider) -> None:
+    while True:
+        try:
+            await asyncio.to_thread(provider.sync_due, utcnow())
+        except Exception:
+            logger.exception('XAU candle sync failed')
+        # The persisted sync timestamp enforces the four-hour fetch interval.
+        await asyncio.sleep(60)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
 
@@ -71,7 +81,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if settings.hot_news_poll_enabled:
             poll_task = asyncio.create_task(_hot_news_poll_loop(settings, app.state.providers.hot_news))
 
+        from app.providers.bybit_xau import BybitXauProvider
+        xau_task = (asyncio.create_task(_xau_poll_loop(app.state.providers.xau))
+                    if settings.xau_poll_enabled and isinstance(app.state.providers.xau, BybitXauProvider) else None)
+
         yield
+
+        if xau_task is not None:
+            xau_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await xau_task
 
         if poll_task is not None:
             poll_task.cancel()

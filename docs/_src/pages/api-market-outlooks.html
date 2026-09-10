@@ -46,6 +46,9 @@
       "id": "mo_04", "timeframe": "1H", "trend": "up",
       "supportZone": "2380-2385", "resistanceZone": "2400-2405",
       "specialNote": "Chờ NFP tối nay",
+      "structure": "Cấu trúc tăng", "currentLeg": "Nhịp hồi giảm",
+      "ema": "Giá quanh EMA 50", "h1InH4": "Hồi trong nhịp tăng H4",
+      "momentum": "Giảm", "keyLevel": "", "invalidation": "", "m15InH1": "",
       "content": "Chỉ vào lệnh khi giá đóng nến H4 phá vùng 2380-2390.",
       "strategyDate": "2026-08-29",
       "createdAt": "2026-08-29T02:00:00Z", "updatedAt": "2026-08-29T02:00:00Z",
@@ -81,6 +84,9 @@
   "timeframe": "1H", "trend": "up",
   "supportZone": "2380-2385", "resistanceZone": "2400-2405",
   "specialNote": "Chờ NFP tối nay",
+  "structure": "Cấu trúc tăng", "currentLeg": "Nhịp hồi giảm",
+  "ema": "Giá quanh EMA 50", "h1InH4": "Hồi trong nhịp tăng H4",
+  "momentum": "Giảm",
   "content": "Chỉ vào lệnh khi giá đóng nến H4 phá vùng 2380-2390."
 }
 <span class="cm">// nhận về 201 — bản ghi hoàn chỉnh, strategyDate server tự gán = hôm nay</span></pre>
@@ -93,12 +99,18 @@
         <tr><td class="k m">trend</td><td class="m">up · down · sideway</td><td>Bắt buộc</td></tr>
         <tr><td class="k m">supportZone · resistanceZone</td><td class="m">string</td><td>Tuỳ chọn, mặc định chuỗi rỗng, ≤ 200 ký tự</td></tr>
         <tr><td class="k m">specialNote</td><td class="m">string</td><td>Tuỳ chọn, mặc định chuỗi rỗng, ≤ 100 ký tự</td></tr>
+        <tr><td class="k m">structure · currentLeg · ema</td><td class="m">string</td><td>Tuỳ chọn cho 4H, 1H và 15M; mỗi trường ≤ 2.000 ký tự</td></tr>
+        <tr><td class="k m">keyLevel · invalidation</td><td class="m">string</td><td>Tuỳ chọn, chỉ dùng cho khung 4H; mỗi trường ≤ 2.000 ký tự</td></tr>
+        <tr><td class="k m">h1InH4 · momentum</td><td class="m">string</td><td>Tuỳ chọn, chỉ dùng cho khung 1H; mỗi trường ≤ 2.000 ký tự</td></tr>
+        <tr><td class="k m">m15InH1 · momentum</td><td class="m">string</td><td>Tuỳ chọn, chỉ dùng cho khung 15M; mỗi trường ≤ 2.000 ký tự</td></tr>
         <tr><td class="k m">content</td><td class="m">string</td><td>Bắt buộc, 1 – 20.000 ký tự</td></tr>
       </tbody>
     </table>
   </div>
 
   <p><code>strategyDate</code> <strong>không</strong> nằm trong body tạo — server luôn tự gán ngày hiện tại theo múi giờ người dùng, không cho client chọn ngày khác.</p>
+
+  <p>Các trường theo khung không áp dụng được chuẩn hoá thành chuỗi rỗng. Khi PATCH đổi khung, dữ liệu chỉ thuộc khung cũ như <code>keyLevel</code>, <code>invalidation</code>, <code>h1InH4</code> hoặc <code>m15InH1</code> được xoá để không xuất hiện dưới ngữ cảnh sai.</p>
 
   <div class="note warn">
     <div class="note-label">Thẻ mới của một khung tự động thay thế thẻ cũ CÙNG khung</div>
@@ -142,10 +154,12 @@
     <li><code>supportZone</code>/<code>resistanceZone</code>/<code>specialNote</code> bỏ trống → mặc định chuỗi rỗng, không phải lỗi.</li>
     <li><code>specialNote</code> quá 100 ký tự → 422.</li>
     <li><code>content</code> rỗng → 422.</li>
+    <li>Tạo thẻ 4H/1H/15M → lưu đúng năm trường riêng của từng khung; trường của khung khác trả chuỗi rỗng.</li>
     <li>Danh sách đang hiệu lực chỉ trả bản mới nhất của mỗi khung, sắp đúng thứ tự D · 4H · 1H · 15M · 5M.</li>
     <li>Tạo thẻ thứ hai cùng khung → thẻ đầu chuyển sang <code>status=expired</code> với <code>invalidatedAt</code> khác <code>null</code>, thẻ mới là thẻ hiệu lực duy nhất của khung đó.</li>
     <li>PATCH sửa <code>supportZone</code>/<code>specialNote</code> → chỉ hai trường đó đổi, các trường khác giữ nguyên.</li>
     <li>PATCH đổi <code>timeframe</code> của thẻ đang hiệu lực sang khung đã có thẻ hiệu lực khác → thẻ khung đích cũ bị thay thế (<code>expired</code>), thẻ đang sửa trở thành thẻ hiệu lực duy nhất của khung mới.</li>
+    <li>PATCH đổi khung → xoá các trường chỉ thuộc khung cũ, giữ các trường chung <code>structure/currentLeg/ema</code>.</li>
     <li>PATCH/invalidate/DELETE một id không tồn tại → 404 <code>market_outlook_not_found</code>.</li>
     <li>Invalidate một thẻ → <code>invalidatedAt</code> khác <code>null</code>, thẻ chuyển từ danh sách <code>active</code> sang <code>expired</code>.</li>
     <li>Xoá một thẻ → biến mất khỏi cả hai danh sách <code>active</code> và <code>expired</code>.</li>

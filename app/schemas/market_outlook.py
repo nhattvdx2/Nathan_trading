@@ -19,6 +19,14 @@ class MarketOutlookOut(ApiModel):
     support_zone: str
     resistance_zone: str
     special_note: str
+    structure: str
+    current_leg: str
+    ema: str
+    key_level: str
+    invalidation: str
+    h1_in_h4: str
+    m15_in_h1: str
+    momentum: str
     strategy_date: str
     created_at: str
     updated_at: str
@@ -38,6 +46,14 @@ class MarketOutlookCreate(StrictApiModel):
     support_zone: str = Field(default="", max_length=200)
     resistance_zone: str = Field(default="", max_length=200)
     special_note: str = Field(default="", max_length=100)
+    structure: str = Field(default="", max_length=2_000)
+    current_leg: str = Field(default="", max_length=2_000)
+    ema: str = Field(default="", max_length=2_000)
+    key_level: str = Field(default="", max_length=2_000)
+    invalidation: str = Field(default="", max_length=2_000)
+    h1_in_h4: str = Field(default="", max_length=2_000)
+    m15_in_h1: str = Field(default="", max_length=2_000)
+    momentum: str = Field(default="", max_length=2_000)
     content: str = Field(min_length=1, max_length=20_000)
 
 
@@ -49,4 +65,12 @@ class MarketOutlookPatch(StrictApiModel):
     support_zone: str | None = Field(default=None, max_length=200)
     resistance_zone: str | None = Field(default=None, max_length=200)
     special_note: str | None = Field(default=None, max_length=100)
+    structure: str | None = Field(default=None, max_length=2_000)
+    current_leg: str | None = Field(default=None, max_length=2_000)
+    ema: str | None = Field(default=None, max_length=2_000)
+    key_level: str | None = Field(default=None, max_length=2_000)
+    invalidation: str | None = Field(default=None, max_length=2_000)
+    h1_in_h4: str | None = Field(default=None, max_length=2_000)
+    m15_in_h1: str | None = Field(default=None, max_length=2_000)
+    momentum: str | None = Field(default=None, max_length=2_000)
     content: str | None = Field(default=None, min_length=1, max_length=20_000)

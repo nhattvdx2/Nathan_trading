@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     )
     provider_timeout: float = 15.0
     ai_timeout: float = 20.0
+    xau_ai_timeout: float = 90.0
+    xau_poll_enabled: bool = True
 
     # Báo giá XAU/USD tự động (thay nhập tay) — nguồn miễn phí, không cần khoá,
     # nên mặc định TẮT: bật rõ ràng qua env, không để test/máy dev vô tình gọi

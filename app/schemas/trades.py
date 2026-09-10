@@ -59,6 +59,12 @@ class OpenTradeOut(ApiModel):
     parent_trade_id: str | None
 
 
+class CurrentActionOut(ApiModel):
+    code: Literal["watch_ema50_m5", "check_plan", "observe_market", "entry_allowed"]
+    cooldown_minutes: int | None
+    available_at: str | None
+
+
 class OpenTradeListOut(ApiModel):
     """quotesAsOf là báo giá CŨ NHẤT trong tập, không phải mới nhất."""
 
@@ -67,6 +73,7 @@ class OpenTradeListOut(ApiModel):
     quotes_as_of: str | None
     quotes_stale: bool
     quotes_age_seconds: int | None
+    current_action: CurrentActionOut
 
 
 class InitialTradeOut(ApiModel):

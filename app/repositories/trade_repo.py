@@ -110,6 +110,23 @@ def list_open(conn: sqlite3.Connection, account_id: str) -> list[sqlite3.Row]:
     ).fetchall()
 
 
+def list_position_legs(conn: sqlite3.Connection, account_id: str) -> list[sqlite3.Row]:
+    """Các trường tối thiểu để gom lệnh khởi đầu và lệnh nhồi thành vị thế.
+
+    Không giới hạn theo khoảng lịch sử: action hiện tại luôn cần hai vị thế
+    hoàn tất gần nhất, kể cả khi chúng nằm ngoài trang lịch sử mặc định.
+    """
+    return conn.execute(
+        """
+        SELECT id, parent_trade_id, closed_at, pnl, fee
+          FROM trades
+         WHERE account_id = ?
+         ORDER BY opened_at ASC
+        """,
+        (account_id,),
+    ).fetchall()
+
+
 def list_entered_since(conn: sqlite3.Connection, account_id: str, since_utc: str) -> list[sqlite3.Row]:
     """Mọi lệnh (mở lẫn đóng) có `opened_at >= since_utc` — CÙNG điều kiện với
     `session_count`, nuôi popup chi tiết của thẻ "LỆNH ĐÃ VÀO" ở Tổng quan

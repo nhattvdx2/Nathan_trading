@@ -26,6 +26,89 @@ def test_create_market_outlook(auth):
     assert body["content"] == "Chỉ vào lệnh khi giá đóng nến H4 phá vùng 2380-2390."
 
 
+def test_create_h4_outlook_saves_h4_fields(auth):
+    resp = auth.post(
+        "/api/v1/market-outlooks",
+        json=_body(
+            timeframe="4H",
+            structure="Tăng",
+            currentLeg="Nhịp đẩy tăng",
+            ema="Giá trên EMA 20/50/200",
+            keyLevel="2385",
+            invalidation="Đóng H4 dưới 2378",
+        ),
+    )
+    assert resp.status_code == 201, resp.text
+    body = resp.json()
+    assert body["structure"] == "Tăng"
+    assert body["currentLeg"] == "Nhịp đẩy tăng"
+    assert body["ema"] == "Giá trên EMA 20/50/200"
+    assert body["keyLevel"] == "2385"
+    assert body["invalidation"] == "Đóng H4 dưới 2378"
+    assert body["h1InH4"] == ""
+    assert body["m15InH1"] == ""
+    assert body["momentum"] == ""
+
+
+def test_create_h1_outlook_saves_h1_fields(auth):
+    resp = auth.post(
+        "/api/v1/market-outlooks",
+        json=_body(
+            timeframe="1H",
+            structure="Sideway",
+            currentLeg="Hồi giảm",
+            ema="Giá quanh EMA 50",
+            h1InH4="Hồi về vùng discount H4",
+            momentum="Giảm",
+        ),
+    )
+    assert resp.status_code == 201, resp.text
+    body = resp.json()
+    assert body["structure"] == "Sideway"
+    assert body["currentLeg"] == "Hồi giảm"
+    assert body["ema"] == "Giá quanh EMA 50"
+    assert body["h1InH4"] == "Hồi về vùng discount H4"
+    assert body["momentum"] == "Giảm"
+    assert body["keyLevel"] == ""
+    assert body["invalidation"] == ""
+    assert body["m15InH1"] == ""
+
+
+def test_create_m15_outlook_saves_m15_fields(auth):
+    resp = auth.post(
+        "/api/v1/market-outlooks",
+        json=_body(
+            timeframe="15M",
+            structure="Tăng",
+            currentLeg="Tích lũy",
+            ema="EMA 20 cắt lên EMA 50",
+            m15InH1="M15 đồng thuận với nhịp H1",
+            momentum="Tăng",
+        ),
+    )
+    assert resp.status_code == 201, resp.text
+    body = resp.json()
+    assert body["structure"] == "Tăng"
+    assert body["currentLeg"] == "Tích lũy"
+    assert body["ema"] == "EMA 20 cắt lên EMA 50"
+    assert body["m15InH1"] == "M15 đồng thuận với nhịp H1"
+    assert body["momentum"] == "Tăng"
+    assert body["keyLevel"] == ""
+    assert body["invalidation"] == ""
+    assert body["h1InH4"] == ""
+
+
+def test_create_ignores_context_fields_not_used_by_timeframe(auth):
+    resp = auth.post(
+        "/api/v1/market-outlooks",
+        json=_body(timeframe="4H", h1InH4="không hợp lệ", momentum="không hợp lệ"),
+    )
+    assert resp.status_code == 201, resp.text
+    body = resp.json()
+    assert body["h1InH4"] == ""
+    assert body["momentum"] == ""
+
+
 def test_create_zones_and_note_default_to_empty(auth):
     resp = auth.post(
         "/api/v1/market-outlooks",
@@ -82,6 +165,34 @@ def test_update_edits_zones_and_note_in_place(auth):
     assert body["specialNote"] == "Đã huỷ tin"
     assert body["resistanceZone"] == created["resistanceZone"]  # trường không gửi giữ nguyên
     assert body["content"] == created["content"]
+
+
+def test_update_timeframe_clears_fields_from_previous_timeframe(auth):
+    created = auth.post(
+        "/api/v1/market-outlooks",
+        json=_body(
+            timeframe="4H",
+            structure="Tăng",
+            currentLeg="Nhịp đẩy",
+            ema="Trên EMA 50",
+            keyLevel="2385",
+            invalidation="2378",
+        ),
+    ).json()
+
+    resp = auth.patch(
+        f"/api/v1/market-outlooks/{created['id']}",
+        json={"timeframe": "1H", "h1InH4": "Đang hồi trong H4", "momentum": "Giảm"},
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["structure"] == "Tăng"
+    assert body["currentLeg"] == "Nhịp đẩy"
+    assert body["ema"] == "Trên EMA 50"
+    assert body["keyLevel"] == ""
+    assert body["invalidation"] == ""
+    assert body["h1InH4"] == "Đang hồi trong H4"
+    assert body["momentum"] == "Giảm"
 
 
 def test_update_changing_timeframe_supersedes_target_timeframe_active(auth):

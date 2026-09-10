@@ -16,30 +16,52 @@ from app.core.i18n import iso_utc
 from app.core.ratelimit import AI_REFRESH_LIMIT, AI_REFRESH_WINDOW, RateLimiter
 from app.core.security import new_id
 from app.repositories import ai_repo, calendar_repo, news_repo
+from app.services import xau_analysis_service as xau_service
+from app.schemas.xau_analysis import XauAnalysis
 
 
 # --------------------------------------------------------------------- AI
 
-def get_ai_analysis(conn: sqlite3.Connection, account_id: str, locale: str, today: date) -> dict | None:
+def get_ai_analysis(conn: sqlite3.Connection, account_id: str, locale: str, today: date, now: datetime | None = None) -> dict | None:
     row = ai_repo.get(conn, account_id, "market", today.isoformat(), locale)
     if row is None:
         return None
     payload = json.loads(row["payload_json"])
+    report = payload.get("xau")
+    if not report or report.get("version") != "zen1-xau-v3":
+        return None
+    if report.get("strategy_digest") != xau_service.strategy_digest(xau_service.load_strategy(conn, account_id)):
+        return None
+    summary = row["summary"]
+    verdict = row["verdict"]
+    if report["data_status"] == "ready" and now is not None:
+        stale = any((now - datetime.fromisoformat(frame["as_of"])).total_seconds() >
+                    (30*60 if frame["timeframe"] == "M15" else 90*60)
+                    for frame in report["frames"] if frame["timeframe"] in ("H1", "M15"))
+        if stale:
+            report.update(data_status="stale", bias="no_trade", score=0, poi_low=None, poi_high=None, target=None, scenario="")
+            summary = "Báo cáo đã cũ. Kiểm tra lại dữ liệu Bybit trước phiên phân tích mới." if locale == "vi" else "This report is stale. Verify Bybit data before a new analysis session."
+            verdict = "no_data"
+            for frame in report["frames"]:
+                frame["commentary"] = ""
+            for step in report["routine"]:
+                step["detail"] = step["detail"].split("\n\n")[0]
     return {
         "id": row["id"],
-        "verdict": row["verdict"],
+        "verdict": verdict,
         "lang": locale,
         "is_fallback_lang": False,
-        "summary": row["summary"],
+        "summary": summary,
         "model": row["model"],
         "created_at": row["created_at"],
         "impacts": payload.get("impacts", []),
+        "xau": report,
     }
 
 
 def refresh_ai_analysis(
     conn: sqlite3.Connection, limiter: RateLimiter, provider, *,
-    account_id: str, locale: str, today: date, now: datetime,
+    account_id: str, locale: str, today: date, now: datetime, candle_provider,
 ) -> dict:
     rate_key = f"ai-refresh:{account_id}"
     wait = limiter.check(rate_key, limit=AI_REFRESH_LIMIT, window_seconds=AI_REFRESH_WINDOW, now=now.timestamp())
@@ -51,13 +73,27 @@ def refresh_ai_analysis(
         )
     limiter.hit(rate_key, window_seconds=AI_REFRESH_WINDOW, now=now.timestamp())
 
-    try:
-        result = provider.analyse_market(account_id=account_id, locale=locale)
-    except Exception as error:
-        raise AppError(
-            "ai_provider_unavailable", 503,
-            message=f"ai provider failed for {account_id}: {error}",
-        ) from error
+    report, notes = xau_service.prepare(conn, account_id, locale, now, candle_provider)
+    result = {"summary": report["limitations"][0], "model": "zen1-rules"}
+    if report["data_status"] == "ready" and not provider.configured:
+        report["commentary_status"] = "rules_only"
+        report["limitations"].insert(0, "Chưa cấu hình AI_API_KEY. Báo cáo này được tính bằng quy tắc, chưa có diễn giải từ mô hình AI." if locale == "vi" else "AI_API_KEY is not configured. This is a rules-based report without AI commentary.")
+        h4, h1, m15 = report["frames"]
+        result["summary"] = (f"XAUUSD.s · H4: {h4['structure']}; H1: {h1['structure']}. Bias: {report['bias'].upper()}. " + ("Chờ hoàn tất các điều kiện Zen-1. Diễn giải AI chưa được cấu hình." if locale == "vi" else "Wait for the Zen-1 conditions. AI commentary is not configured."))
+    elif report["data_status"] == "ready":
+        try:
+            result = provider.analyse_market(account_id=account_id, locale=locale, context={
+                "symbol": "XAUUSD.s", "strategy_notes": notes, "evidence": report,
+            })
+            report["commentary_status"] = "ai"
+            report["frames"][2]["commentary"] = result["m15"]
+            for index, key in ((0, "observation"), (1, "poi"), (2, "scenario")):
+                report["routine"][index]["detail"] += "\n\n" + result[key]
+        except Exception as error:
+            raise AppError("ai_provider_unavailable", 503,
+                           message="XAU AI commentary provider unavailable") from error
+    report = XauAnalysis.model_validate(report).model_dump()
+    verdict = "no_data" if report["data_status"] != "ready" else "partial_match" if report["bias"] == "no_trade" else "match"
 
     analysis_id = new_id()
     ai_repo.upsert(
@@ -67,22 +103,14 @@ def refresh_ai_analysis(
         scope="market",
         target_date=today.isoformat(),
         locale=locale,
-        verdict=result.get("verdict", "no_data"),
+        verdict=verdict,
         summary=result.get("summary", ""),
-        payload_json=json.dumps({"impacts": result.get("impacts", [])}),
+        payload_json=json.dumps({"impacts": [], "xau": report}, ensure_ascii=False),
         model=result.get("model", "unknown"),
         now=iso_utc(now),
     )
-    return {
-        "id": analysis_id,
-        "verdict": result.get("verdict", "no_data"),
-        "lang": locale,
-        "is_fallback_lang": False,
-        "summary": result.get("summary", ""),
-        "model": result.get("model", "unknown"),
-        "created_at": iso_utc(now),
-        "impacts": result.get("impacts", []),
-    }
+    return get_ai_analysis(conn, account_id, locale, today)
+
 
 
 # --------------------------------------------------------------------- news

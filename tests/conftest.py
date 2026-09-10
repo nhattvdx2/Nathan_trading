@@ -78,6 +78,7 @@ def app(db_path, seeded, monkeypatch):
     # mạng thật tapchiphowall.com và treo/chậm cả suite — không giống
     # QUOTE_FEED_ENABLED (chỉ gọi lười khi có request chạm đúng endpoint).
     monkeypatch.setenv("HOT_NEWS_POLL_ENABLED", "false")
+    monkeypatch.setenv("XAU_POLL_ENABLED", "false")
     from app.main import create_app
 
     settings = load_settings()
@@ -116,6 +117,11 @@ def fake_providers(app):
 
 @pytest.fixture()
 def market_auth(auth, fake_providers):
+    from app.services.xau_analysis_service import TITLES
+    routine = '## 9. Routin hoàn chỉnh\n' + '\n'.join(f'{i}. {title}' for i, title in enumerate(TITLES, 2))
+    for title, content in [('Ichigyo zammai', routine), ('H4/H1', 'Structure before EMA'), ('Current leg', 'Correction is not reversal')]:
+        response = auth.post('/api/v1/strategy-notes', json={'kind': 'strategy', 'title': title, 'content': content})
+        assert response.status_code == 201
     return auth
 
 
